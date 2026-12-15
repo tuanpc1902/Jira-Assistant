@@ -1,6 +1,6 @@
 import { tr } from './i18n';
 import { ticketAction } from '../shared/tickets';
-import { detail, mutate, search, week, type JiraConnection } from '../shared/jira';
+import { detail, mutate, report, search, week, type JiraConnection } from '../shared/jira';
 import type { User } from './model';
 
 export const isExtension = location.protocol === 'chrome-extension:';
@@ -179,6 +179,7 @@ export async function browserApi(route: string, b: any) {
   const me = await s.request('/myself');
   if (me.accountId !== s.user.id) throw Error(tr('errors:accountChanged'));
   if (route === 'week') return week(s, b.start, b.end);
+  if (route === 'report') return report(s, b.start, b.end);
   if (route === 'ticket') return ticketAction(s, b);
   if (route === 'detail') return detail(s, b.key);
   if (route === 'issues') return search(s, b.jql);

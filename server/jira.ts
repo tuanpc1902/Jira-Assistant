@@ -1,1 +1,1 @@
-export { detail, mutate } from '../shared/jira.ts';
+export { detail, mutate, report } from '../shared/jira.ts';

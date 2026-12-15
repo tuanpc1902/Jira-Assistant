@@ -793,6 +793,21 @@ aside {
 .sheet {
   margin-top: 22px;
 }
+.report-page { display: grid; gap: 16px; margin-top: 20px; }
+.report-filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 16px; }
+.report-filters label { flex: 1 1 145px; margin: 0; }
+.report-filters input { width: 100%; }
+.report-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.report-metrics article { display: grid; gap: 8px; padding: 18px; }
+.report-metrics strong { font-size: 23px; }
+.report-section { padding: 20px; }
+.report-section h2 { margin: 0 0 14px; font-size: 16px; }
+.report-bars { display: grid; gap: 8px; margin-bottom: 12px; }
+.report-bar-row { display: grid; grid-template-columns: 100px minmax(70px, 1fr) 75px; align-items: center; gap: 12px; font-size: 12px; }
+.report-bar-row > div { height: 9px; overflow: hidden; border-radius: 99px; background: var(--surface-muted); }
+.report-bar-row i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.report-alerts { margin: 0; padding-left: 20px; line-height: 1.9; }
+.report-summary { margin-top: 12px; white-space: pre-wrap; color: var(--text-muted); font-family: inherit; font-size: 12px; line-height: 1.7; }
 .scroll {
   overflow: auto;
 }
@@ -1076,6 +1091,7 @@ footer {
   }
 }
 @media (max-width: 895px) {
+  .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bar {
     height: auto;
     display: grid;

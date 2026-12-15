@@ -146,6 +146,38 @@ export async function week(s: JiraConnection, start: number, end: number) {
   return logs;
 }
 
+export async function report(s: JiraConnection, start: number, end: number) {
+  requireValue(
+    Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > start && end - start <= 366 * 86400000,
+    'errors:week',
+  );
+  const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const { items } = await search(
+    s,
+    `worklogAuthor = currentUser() AND worklogDate >= "${date(start - 86400000)}" AND worklogDate <= "${date(end + 86400000)}"`,
+    true,
+  );
+  const logs: ReturnType<typeof log>[] = [];
+  for (let i = 0; i < items.length; i += 4) {
+    const batch = await Promise.all(items.slice(i, i + 4).map(async (ticket) => {
+      const rows: ReturnType<typeof log>[] = [];
+      let offset = 0;
+      while (true) {
+        const page = await api(s, `/issue/${encodeURIComponent(ticket.key)}/worklog?startedAfter=${start - 1}&startedBefore=${end}&maxResults=100&startAt=${offset}`);
+        for (const worklog of page.worklogs) {
+          if (worklog.author?.accountId === s.user.id && Date.parse(worklog.started) >= start && Date.parse(worklog.started) < end)
+            rows.push(log(worklog, ticket));
+        }
+        offset += page.worklogs.length;
+        if (offset >= page.total || !page.worklogs.length) break;
+      }
+      return rows;
+    }));
+    logs.push(...batch.flat());
+  }
+  return { logs, issues: items };
+}
+
 export async function mutate(s: JiraConnection, b: any) {
   const { key, id, seconds, start, note, updated, action } = b;
   requireValue(/^[A-Z][A-Z0-9_]*-\d+$/.test(key), 'errors:key');

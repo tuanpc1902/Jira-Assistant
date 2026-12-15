@@ -1,5 +1,6 @@
 import { tr } from './i18n';
 import { Calendar } from './Calendar';
+import { Report } from './Report';
 import { TicketDetails } from './TicketDetails';
 import { CalendarRange, Monitor, Languages } from 'lucide-react';
 import { language, setLanguage } from './i18n';
@@ -8,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import {
   BookOpenCheck,
   CalendarDays,
+  ChartNoAxesCombined,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -228,8 +230,8 @@ function App() {
 }
 function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) => void }) {
   const [, redraw] = useState(language);
-  const tabs = [tr('common:worklog'), tr('ticket:issues'), tr('common:sheet'), tr('common:calendar')];
-  const titles = [tr('worklog:title'), tr('ticket:title'), tr('worklog:weekly'), tr('calendar:title')];
+  const tabs = [tr('common:worklog'), tr('ticket:issues'), tr('common:sheet'), tr('common:calendar'), tr('report:title')];
+  const titles = [tr('worklog:title'), tr('ticket:title'), tr('worklog:weekly'), tr('calendar:title'), tr('report:title')];
   const offline = !user && inCsvMode();
   const localAction = tr('csv:save');
   const [now, setNow] = useState(Date.now()),
@@ -576,7 +578,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
             </div>
           </div>
           <nav className="main-nav" aria-label={tr('common:nav')}>
-            {[BookOpenCheck, ListChecks, CalendarDays, CalendarRange].map((Icon, i) => (
+            {[BookOpenCheck, ListChecks, CalendarDays, CalendarRange, ChartNoAxesCombined].map((Icon, i) => (
               <button
                 key={i}
                 className={tab === i ? 'nav-tab active' : 'nav-tab'}
@@ -654,7 +656,9 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                   ? tr('ticket:subtitle')
                   : tab === 3
                     ? tr('calendar:subtitle')
-                    : tr('worklog:sheetIntro')}
+                    : tab === 4
+                      ? tr('report:subtitle')
+                      : tr('worklog:sheetIntro')}
             </div>
           </div>
           <div className="row actions">
@@ -664,10 +668,10 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                 {tr('csv:export')}
               </button>
             )}
-            <button className="button button-primary" onClick={() => create()}>
+            {tab !== 4 && <button className="button button-primary" onClick={() => create()}>
               <Plus />
               {tr('worklog:add')}
-            </button>
+            </button>}
           </div>
         </div>
         {user?.currentIssue && (
@@ -1157,6 +1161,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
             </div>
           </section>
         )}
+        {tab === 4 && <Report user={user} drafts={store.logs} />}
       </main>
       {popup === 'ticket' && user && (
         <TicketDetails
