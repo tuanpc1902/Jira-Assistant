@@ -1,0 +1,23 @@
+.report-feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.report-feature-card { min-width: 0; padding: 20px; }
+.report-feature-card h2 { margin: 0 0 14px; font-size: 16px; }
+.report-feature-card h3 { margin: 16px 0 8px; font-size: 13px; }
+.report-feature-card > label { display: grid; gap: 6px; max-width: 260px; font-size: 12px; }
+.report-feature-card input:not([type="checkbox"]), .report-feature-heading select { min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.report-feature-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.report-feature-days label { display: grid; gap: 5px; font-size: 11px; }
+.report-feature-days input { width: 100%; }
+.report-feature-save, .report-feature-preset, .report-feature-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.report-feature-save input { flex: 1; }
+.report-feature-card button { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
+.report-feature-card button:disabled { opacity: .5; cursor: default; }
+.report-feature-preset { margin-top: 8px; }
+.report-feature-preset button:first-child { flex: 1; text-align: left; }
+.report-feature-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.report-feature-columns label { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.report-feature-breakdown { grid-column: 1 / -1; }
+.report-feature-heading h2 { margin: 0; }
+.report-feature-table-wrap { overflow-x: auto; }
+.report-feature-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; }
+.report-feature-table-wrap th, .report-feature-table-wrap td { padding: 9px 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
+@media (max-width: 680px) { .report-feature-grid { grid-template-columns: 1fr; } .report-feature-breakdown { grid-column: auto; } .report-feature-days { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

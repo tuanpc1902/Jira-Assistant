@@ -53,5 +53,10 @@
   "estimate": "· Dự kiến",
   "total": "· Tổng đã ghi",
   "noMatch": "Chưa có công việc phù hợp.",
-  "parent": "Ticket cha"
+  "parent": "Ticket cha",
+  "project": "Dự án",
+  "created": "Ngày tạo",
+  "startDate": "Ngày bắt đầu",
+  "devDueDate": "Hạn phát triển",
+  "emptyValue": "Chưa đặt"
 }

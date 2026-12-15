@@ -1,0 +1,17 @@
+{
+  "title": "Phân tích báo cáo",
+  "periodComparison": "So sánh kỳ",
+  "previousPeriod": "Kỳ tương đương trước đó",
+  "previousUnavailable": "Cung cấp worklog kỳ trước để so sánh.",
+  "unchanged": "Không thay đổi",
+  "newPeriod": "Kỳ mới",
+  "budgets": "Ngân sách thời gian",
+  "noBudgets": "Thiết lập ngân sách theo project hoặc issue để xem mức sử dụng.",
+  "budgetUsed": "ngân sách đã dùng",
+  "budgetNear": "Sắp chạm ngân sách",
+  "budgetExceeded": "Đã vượt ngân sách",
+  "estimateRisks": "Rủi ro estimate",
+  "noEstimateRisks": "Không có issue nào gần hoặc vượt estimate.",
+  "estimateAtRisk": "Có nguy cơ vượt",
+  "estimateOverrun": "Đã vượt estimate"
+}

@@ -1161,7 +1161,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
             </div>
           </section>
         )}
-        {tab === 4 && <Report user={user} drafts={store.logs} />}
+        {tab === 4 && <Report user={user} drafts={store.logs} openIssue={details} />}
       </main>
       {popup === 'ticket' && user && (
         <TicketDetails

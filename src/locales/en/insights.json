@@ -1,0 +1,17 @@
+{
+  "title": "Report insights",
+  "periodComparison": "Period comparison",
+  "previousPeriod": "Previous equivalent period",
+  "previousUnavailable": "Provide the previous period worklogs to compare.",
+  "unchanged": "No change",
+  "newPeriod": "New period",
+  "budgets": "Time budgets",
+  "noBudgets": "Set project or issue budgets to see usage.",
+  "budgetUsed": "budget used",
+  "budgetNear": "Approaching budget",
+  "budgetExceeded": "Budget exceeded",
+  "estimateRisks": "Estimate risks",
+  "noEstimateRisks": "No issues are near or over their estimate.",
+  "estimateAtRisk": "At risk",
+  "estimateOverrun": "Estimate exceeded"
+}

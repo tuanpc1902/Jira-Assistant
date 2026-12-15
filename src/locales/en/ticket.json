@@ -53,5 +53,10 @@
   "estimate": "· Estimate",
   "total": "· Total logged",
   "noMatch": "No matching issues.",
-  "parent": "Parent"
+  "parent": "Parent",
+  "project": "Project",
+  "created": "Created",
+  "startDate": "Start date",
+  "devDueDate": "Developer due date",
+  "emptyValue": "Not set"
 }

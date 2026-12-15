@@ -16,6 +16,8 @@ export type Issue = {
   kind: string;
   status: string;
   category: string;
+  project?: string;
+  labels?: string[];
   priority?: string;
   estimate?: number;
   spent?: number;

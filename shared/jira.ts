@@ -24,6 +24,8 @@ function issue(x: any) {
     title: f.summary,
     status: f.status?.name,
     category: f.status?.statusCategory?.key,
+    project: f.project?.name,
+    labels: f.labels,
     kind: f.issuetype?.name,
     priority: f.priority?.name,
     estimate: f.timeoriginalestimate,
@@ -39,7 +41,7 @@ export async function search(s: JiraConnection, jql: string, all = false) {
       jql,
       maxResults: all ? 100 : 50,
       nextPageToken,
-      fields: ['summary', 'status', 'issuetype', 'priority', 'timeoriginalestimate', 'timespent'],
+      fields: ['summary', 'status', 'issuetype', 'priority', 'timeoriginalestimate', 'timespent', 'project', 'labels'],
     });
     items.push(...r.issues.map(issue));
     nextPageToken = r.nextPageToken;
@@ -49,7 +51,7 @@ export async function search(s: JiraConnection, jql: string, all = false) {
 export async function detail(s: JiraConnection, key: string) {
   requireValue(typeof key === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/.test(key), 'errors:key');
   const fields =
-    'summary,status,issuetype,priority,timeoriginalestimate,timespent,description,assignee,reporter,parent,components,labels,duedate,updated,timeestimate,fixVersions';
+    'summary,status,issuetype,priority,timeoriginalestimate,timespent,description,assignee,reporter,parent,components,labels,duedate,updated,timeestimate,fixVersions,created,project';
   const data = await s.request('/issue/' + key + '?fields=' + fields);
   const f = data.fields;
   return {
@@ -61,6 +63,8 @@ export async function detail(s: JiraConnection, key: string) {
     components: f.components?.map((c: any) => c.name),
     labels: f.labels,
     due: f.duedate,
+    created: f.created,
+    project: f.project?.name,
     updated: f.updated,
     remaining: f.timeestimate,
     versions: f.fixVersions?.map((v: any) => v.name),

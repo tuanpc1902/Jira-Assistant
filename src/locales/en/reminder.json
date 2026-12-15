@@ -1,0 +1,13 @@
+{
+  "title": "Worklog reminders",
+  "description": "A local reminder for missing worklogs and drafts that have not been submitted.",
+  "enabled": "Enable reminders",
+  "time": "Remind me at",
+  "enableNotifications": "Allow browser notifications",
+  "notificationsEnabled": "Browser notifications are enabled.",
+  "permissionDenied": "Notifications are blocked in browser settings. In-app reminders remain available while this page is open.",
+  "inAppFallback": "In-app reminder is active while this page is open.",
+  "message": "Review today's worklog and submit any unsubmitted drafts. Missing worklog: {{missing}}; drafts: {{drafts}}.",
+  "yes": "yes",
+  "no": "no"
+}

@@ -1604,6 +1604,18 @@ dialog:has(.detail-nav) {
   overflow-wrap: anywhere;
   font-weight: 540;
 }
+.inline-value {
+  min-height: 28px;
+  padding: 3px 7px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border-color: transparent;
+}
+.inline-value:hover { border-color: var(--border); background: var(--surface-muted); }
+.inline-edit { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; }
+.inline-edit label { flex: 1 1 180px; margin: 0; }
+.issue-key { margin: -8px 0 12px; }
 .ticket-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

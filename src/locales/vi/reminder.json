@@ -1,0 +1,13 @@
+{
+  "title": "Nhắc ghi worklog",
+  "description": "Nhắc trên thiết bị này khi thiếu worklog hoặc còn bản nháp chưa gửi.",
+  "enabled": "Bật nhắc nhở",
+  "time": "Nhắc lúc",
+  "enableNotifications": "Cho phép thông báo trình duyệt",
+  "notificationsEnabled": "Đã bật thông báo trình duyệt.",
+  "permissionDenied": "Thông báo đang bị chặn trong cài đặt trình duyệt. Nhắc trong ứng dụng vẫn hoạt động khi trang đang mở.",
+  "inAppFallback": "Nhắc trong ứng dụng hoạt động khi trang đang mở.",
+  "message": "Hãy kiểm tra worklog hôm nay và gửi các bản nháp còn lại. Thiếu worklog: {{missing}}; bản nháp: {{drafts}}.",
+  "yes": "có",
+  "no": "không"
+}

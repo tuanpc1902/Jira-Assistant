@@ -23,14 +23,15 @@ function editable(meta: Record<string, any>, transition = false) {
   for (const [id, f] of Object.entries(meta)) {
     const kind = f.schema?.type;
     const date = kind === 'date' || kind === 'datetime';
-    const schedule = /\bETA\b|estimated time of arrival|start date|due date/i.test(f.name);
+    const schedule = /\bETA\b|estimated time of arrival|start date|due date|dev(?:elopment)?[ -]due/i.test(f.name);
     const options = f.allowedValues
       ?.filter?.((x: any) => x?.id)
       .map((x: any) => ({ id: String(x.id), name: x.name || x.value }));
     const supported =
       /^(customfield_\d+|duedate|priority|resolution|summary)$/.test(id) &&
       (f.operations?.includes('set') || (transition && !f.operations)) &&
-      (date ||
+      ((id === 'summary' && kind === 'string') ||
+        (date && (id === 'duedate' || schedule)) ||
         ((schedule || transition) &&
           ['number', 'string'].includes(kind) &&
           !f.schema.custom?.endsWith(':textarea')) ||

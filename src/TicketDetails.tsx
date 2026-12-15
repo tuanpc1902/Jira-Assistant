@@ -16,6 +16,8 @@ type Detail = Issue & {
   remaining?: number;
   updated?: string;
   due?: string;
+  created?: string;
+  project?: string;
 };
 function initial(f: Field, v = '') {
   if (f.kind !== 'datetime' || !v) return v;
@@ -75,6 +77,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
     [body, comment] = useState('');
   const [edits, edit] = useState<Record<string, string>>({}),
     [form, fill] = useState<Record<string, string>>({});
+  const [inline, setInline] = useState('');
   const payload = { scope: user?.scope, key: ticket };
   async function load() {
     const [info, options] = await Promise.all([
@@ -104,6 +107,67 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
   const move = options?.moves.find((m) => m.id === id);
   const original = (f: Field) => initial(f, options?.values[f.id]);
   const dirty = options?.fields.filter((f) => edits[f.id] != null && edits[f.id] !== original(f)) || [];
+  const field = (id: string) => options?.fields.find((f) => f.id === id);
+  const scheduleField = (pattern: RegExp) =>
+    options?.fields.find(
+      (f) => f.id.startsWith('customfield_') && f.kind === 'date' && pattern.test(f.name),
+    );
+  const startField = scheduleField(/start date/i);
+  const devDueField = scheduleField(/dev(?:elopment)?[ -]due/i);
+  function inlineValue(f: Field) {
+    const label =
+      f.id === 'summary'
+        ? tr('ticket:summary')
+        : f.id === 'duedate'
+          ? tr('ticket:due')
+            : f.id === startField?.id
+              ? tr('ticket:startDate')
+              : f.id === devDueField?.id
+                ? tr('ticket:devDueDate')
+                : f.name;
+    return (
+      <dd>
+        {inline === f.id ? (
+          <div className="inline-edit">
+            <FieldInput
+              field={{ ...f, name: label }}
+              value={edits[f.id] ?? original(f)}
+              change={(v) => edit({ ...edits, [f.id]: v })}
+            />
+            <button
+              type="button"
+              disabled={busy || !dirty.some((item) => item.id === f.id)}
+              onClick={() => void save('fields')}
+            >
+              {tr('ticket:save')}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                edit({ ...edits, [f.id]: original(f) });
+                setInline('');
+              }}
+            >
+              {tr('common:cancel')}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="inline-value"
+            disabled={busy}
+            onClick={() => {
+              edit({ ...edits, [f.id]: original(f) });
+              setInline(f.id);
+            }}
+          >
+            {original(f) || tr('ticket:emptyValue')}
+          </button>
+        )}
+      </dd>
+    );
+  }
   async function save(action: string) {
     if (busy || !options) return;
     wait(true);
@@ -128,6 +192,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
       notify(tr('ticket:saved'));
       if (action === 'comment') comment('');
       if (action === 'fields') edit({});
+      if (action === 'fields') setInline('');
       if (action === 'move') {
         transition('');
         fill({});
@@ -142,7 +207,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
     }
   }
   return (
-    <Modal title={ticket} close={() => !busy && close()}>
+    <Modal title={data?.title || ticket} close={() => !busy && close()}>
       {error && (
         <p className="warn" role="alert">
           {error}
@@ -160,7 +225,20 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
               </a>
             )}
           </div>
-          <h3 className="issue-summary">{data.title}</h3>
+          <p className="muted issue-key">
+            {data.key}
+            {data.project ? ' · ' + data.project : ''}
+          </p>
+          {field('summary') ? (
+            <dl className="ticket-info">
+              <div>
+                <dt>{tr('ticket:summary')}</dt>
+                {inlineValue(field('summary')!)}
+              </div>
+            </dl>
+          ) : (
+            <h3 className="issue-summary">{data.title}</h3>
+          )}
           <div className="detail-nav">
             {[tr('ticket:details'), tr('ticket:fields'), tr('ticket:status'), tr('ticket:comments')].map(
               (name, i) => (
@@ -185,15 +263,19 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
             <>
               <dl className="ticket-info">
                 {[
+                  [tr('ticket:project'), data.project],
                   [tr('ticket:type'), data.kind],
                   [tr('ticket:assignee'), data.assignee],
                   [tr('ticket:reporter'), data.reporter],
-                  [tr('ticket:priority'), data.priority],
                   [tr('ticket:parent'), data.parent],
                   [tr('ticket:original'), hours(data.estimate)],
                   [tr('ticket:spent'), hours(data.spent)],
                   [tr('ticket:remaining'), hours(data.remaining)],
-                  [tr('ticket:due'), data.due],
+                  [
+                    tr('ticket:created'),
+                    data.created &&
+                      new Date(data.created).toLocaleDateString(document.documentElement.lang),
+                  ],
                   [tr('ticket:components'), data.components?.join(', ')],
                   [tr('ticket:labels'), data.labels?.join(', ')],
                   [tr('ticket:versions'), data.versions?.join(', ')],
@@ -208,6 +290,26 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                   </div>
                 ))}
               </dl>
+              {(field('priority') || field('duedate') || startField || devDueField) && (
+                <dl className="ticket-info">
+                  {[field('priority'), field('duedate'), startField, devDueField]
+                    .filter((f): f is Field => !!f)
+                    .map((f) => (
+                      <div key={f.id}>
+                        <dt>
+                          {f.id === 'priority'
+                            ? tr('ticket:priority')
+                            : f.id === 'duedate'
+                            ? tr('ticket:due')
+                            : f.id === startField?.id
+                              ? tr('ticket:startDate')
+                              : tr('ticket:devDueDate')}
+                        </dt>
+                        {inlineValue(f)}
+                      </div>
+                    ))}
+                </dl>
+              )}
               <strong>{tr('ticket:description')}</strong>
               <p className="ticket-body">{data.description || tr('ticket:empty')}</p>
               <footer>
