@@ -1,0 +1,21 @@
+{
+  "today": "Hôm nay",
+  "previous": "Trước",
+  "chooseDate": "Chọn ngày",
+  "day": "Ngày",
+  "workWeek": "Tuần làm việc",
+  "week": "Tuần",
+  "title": "Lịch làm việc",
+  "subtitle": "Bấm hoặc kéo trên lịch để chọn khoảng giờ. Mỗi ô là 15 phút.",
+  "last": "Tuần trước",
+  "nextWeek": "Tuần sau",
+  "mon": "Thứ 2",
+  "tue": "Thứ 3",
+  "wed": "Thứ 4",
+  "thu": "Thứ 5",
+  "fri": "Thứ 6",
+  "sat": "Thứ 7",
+  "sun": "CN",
+  "next": "Sau",
+  "future": "Bạn có thể lưu nháp và gửi khi đến giờ bắt đầu."
+}

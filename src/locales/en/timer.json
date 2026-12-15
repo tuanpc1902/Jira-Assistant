@@ -1,0 +1,10 @@
+{
+  "title": "Timer",
+  "cancel": "Cancel timer",
+  "confirm": "Cancel the timer and discard unsaved time?",
+  "finish": "Stop and log time",
+  "pause": "Pause",
+  "select": "Pick an issue to start",
+  "stop": "Stop the current timer first.",
+  "rounded": "Draft saved to the nearest minute."
+}

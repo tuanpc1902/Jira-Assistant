@@ -1,0 +1,21 @@
+{
+  "today": "Today",
+  "previous": "Previous",
+  "chooseDate": "Choose date",
+  "day": "Day",
+  "workWeek": "Work week",
+  "week": "Week",
+  "title": "Work calendar",
+  "subtitle": "Click or drag to select time in 15-minute steps.",
+  "last": "Previous week",
+  "nextWeek": "Next week",
+  "mon": "Mon",
+  "tue": "Tue",
+  "wed": "Wed",
+  "thu": "Thu",
+  "fri": "Fri",
+  "sat": "Sat",
+  "sun": "Sun",
+  "next": "Next",
+  "future": "Future entries can be saved as drafts until their start time."
+}

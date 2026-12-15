@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+*.log
+*.db*
+.local/
+
+dist-extension/
+Jira-Assistant-Chrome.zip
