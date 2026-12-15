@@ -61,6 +61,8 @@ import {
 import { Connection, Editor, Kind, Modal, Picker, Stopwatch, timePassed } from './components';
 import { inCsvMode, savedIssues, setCsvMode } from './offline';
 import { isExtension } from './browserJira';
+import { validateWorklogPolicy } from './worklogPolicy';
+import { recordWorklogAction } from './worklogAudit';
 
 function applyTheme(dark: boolean) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -270,11 +272,37 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
     [err, error] = useState('');
   const [chosen, choose] = useState<string[]>([]);
   const [ticket, viewTicket] = useState('');
+  const [timerIdle, setTimerIdle] = useState(false);
   function details(key: string) {
     viewTicket(key);
     show('ticket');
   }
   const timer = store.timer;
+  useEffect(() => {
+    if (!timer?.running) {
+      setTimerIdle(false);
+      return;
+    }
+    let lastActivity = Date.now();
+    const activity = () => {
+      lastActivity = Date.now();
+      setTimerIdle(false);
+    };
+    const checkIdle = () => setTimerIdle(Date.now() - lastActivity >= 45 * 60 * 1000);
+    const events = ['pointerdown', 'keydown', 'mousemove', 'touchstart'];
+    events.forEach((name) => window.addEventListener(name, activity, { passive: true }));
+    const interval = window.setInterval(checkIdle, 30_000);
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, activity));
+      window.clearInterval(interval);
+    };
+  }, [timer?.running, timer?.start]);
+  function pauseIdleTimer() {
+    const active = current.current.timer;
+    if (!active?.running) return;
+    save({ ...current.current, timer: { ...active, elapsed: timePassed(active), running: 0 } });
+    setTimerIdle(false);
+  }
   useEffect(() => {
     if (user && location.hash.startsWith('#oauth-')) history.replaceState(null, '', '/');
   }, [user]);
@@ -391,7 +419,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
     go(0);
     changeDate(day(start));
   }
-  function create(i?: Issue, d = date, selectedStart?: number, duration = 3600) {
+  function create(i?: Issue, d = date, selectedStart?: number, duration = 3600, note = '') {
     const start = d === day(Date.now()) ? Math.floor(Date.now() / 60000) * 60000 : local(d, '09:00');
     edit({
       id: crypto.randomUUID(),
@@ -399,7 +427,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
       title: i?.title || '',
       start: selectedStart ?? start,
       seconds: duration,
-      note: '',
+      note,
       synced: false,
     });
     show('editor');
@@ -424,8 +452,20 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
     tell(tr('timer:rounded'));
   }
   async function send(l: Log, action: string) {
+    if (action === 'create') {
+      const policyError = validateWorklogPolicy(l);
+      if (policyError) throw Error(policyError);
+    }
     if (!user) return { ...l, synced: true };
-    return api<Log>('worklog', { ...l, scope: user.scope, action });
+    const result = await api<Log | null>('worklog', { ...l, scope: user.scope, action });
+    recordWorklogAction(user.id, {
+      id: result?.id || l.id,
+      issue: l.key,
+      action: action as 'create' | 'edit' | 'delete',
+      occurredAt: Date.now(),
+      duration: l.seconds,
+    });
+    return result as Log;
   }
   async function perform(fn: () => Promise<void>) {
     if (lock.current) return;
@@ -639,6 +679,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
         </div>
       </header>
       <main className="wrap">
+        {timerIdle && !!timer?.running && <div className="warning timer-idle-warning"><span>{tr('timerIdle:message')}</span><button onClick={pauseIdleTimer}>{tr('timerIdle:pause')}</button></div>}
         <div className="section-heading heading">
           <div>
             <div className="row">
@@ -1161,7 +1202,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
             </div>
           </section>
         )}
-        {tab === 4 && <Report user={user} drafts={store.logs} openIssue={details} />}
+        {tab === 4 && <Report user={user} drafts={store.logs} openIssue={details} recentIssues={issues} createDraft={(issue, start = Date.now(), seconds = 1800, note = '') => create(issue, day(start), start, seconds, note)} />}
       </main>
       {popup === 'ticket' && user && (
         <TicketDetails

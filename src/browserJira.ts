@@ -182,7 +182,7 @@ export async function browserApi(route: string, b: any) {
   if (route === 'report') return report(s, b.start, b.end);
   if (route === 'ticket') return ticketAction(s, b);
   if (route === 'detail') return detail(s, b.key);
-  if (route === 'issues') return search(s, b.jql);
+  if (route === 'issues') return search(s, b.jql, b.all === true);
   if (route === 'worklog') return mutate(s, b);
   throw Error(tr('errors:unsupported'));
 }

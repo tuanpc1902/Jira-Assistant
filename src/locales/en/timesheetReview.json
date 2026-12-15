@@ -1,0 +1,15 @@
+{
+  "title": "Timesheet handoff and review",
+  "description": "Export a worklog snapshot for review, or import a packet and export the reviewer decision. This file handoff does not update Jira.",
+  "export": "Export review packet",
+  "import": "Import packet",
+  "entries": "entries",
+  "reviewer": "Reviewer name",
+  "decision": "Decision",
+  "approved": "Approved",
+  "changes": "Changes requested",
+  "note": "Review note",
+  "exportDecision": "Export decision",
+  "invalid": "The selected review packet is not valid.",
+  "previousDecision": "Previous review"
+}

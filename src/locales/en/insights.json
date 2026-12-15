@@ -13,5 +13,9 @@
   "estimateRisks": "Estimate risks",
   "noEstimateRisks": "No issues are near or over their estimate.",
   "estimateAtRisk": "At risk",
-  "estimateOverrun": "Estimate exceeded"
+  "estimateOverrun": "Estimate exceeded",
+  "forecast": "Completion forecast at recent pace",
+  "noForecast": "No remaining estimates or recent worklog pace available.",
+  "workdays": "workdays",
+  "remainingEstimate": "Remaining estimate"
 }

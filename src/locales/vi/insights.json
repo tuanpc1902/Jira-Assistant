@@ -1,4 +1,8 @@
 {
+  "forecast": "Dự báo hoàn thành theo tốc độ gần đây",
+  "noForecast": "Chưa có estimate còn lại hoặc dữ liệu worklog để dự báo.",
+  "workdays": "ngày làm việc",
+  "remainingEstimate": "Estimate còn lại",
   "title": "Phân tích báo cáo",
   "periodComparison": "So sánh kỳ",
   "previousPeriod": "Kỳ tương đương trước đó",

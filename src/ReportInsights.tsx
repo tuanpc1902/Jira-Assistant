@@ -87,6 +87,14 @@ export function ReportInsights({ logs, issues, periodStart, periodEnd, previousL
     .map((issue) => ({ ...issue, ratio: (issue.spent || 0) / (issue.estimate || 1) }))
     .filter((issue) => issue.ratio >= (budgets.warningRatio ?? 0.8))
     .sort((a, b) => b.ratio - a.ratio);
+  const forecastRows = issues.map((issue) => {
+    const logged = logs.filter((entry) => entry.synced && entry.key === issue.key && entry.start >= currentPeriod.from && entry.start < currentPeriod.to)
+      .reduce((sum, entry) => sum + entry.seconds, 0);
+    const workDays = new Set(logs.filter((entry) => entry.synced && entry.key === issue.key && entry.start >= currentPeriod.from && entry.start < currentPeriod.to)
+      .map((entry) => day(entry.start))).size;
+    const dailyPace = workDays ? logged / workDays : 0;
+    return { ...issue, days: issue.remaining && dailyPace ? Math.ceil(issue.remaining / dailyPace) : 0 };
+  }).filter((issue) => issue.days > 0).sort((a, b) => a.days - b.days).slice(0, 6);
 
   const warningRatio = budgets.warningRatio ?? 0.8;
   const criticalRatio = budgets.criticalRatio ?? 1;
@@ -128,6 +136,11 @@ export function ReportInsights({ logs, issues, periodStart, periodEnd, previousL
             <small>{overrun ? localized('estimateOverrun') : localized('estimateAtRisk')}: {fmt(issue.spent || 0)} / {fmt(issue.estimate || 0)}</small>
           </div>;
         })}
+      </article>
+      <article className="report-insights-card" style={styles.card}>
+        <h3>{localized('forecast')}</h3>
+        {!forecastRows.length && <p className="muted">{localized('noForecast')}</p>}
+        {forecastRows.map((issue) => <div className="report-insights-risk" key={issue.key}><div style={styles.row}><strong>{issue.key}</strong><span>{issue.days} {localized('workdays')}</span></div><p>{issue.title}</p><small>{localized('remainingEstimate')}: {fmt(issue.remaining || 0)}</small></div>)}
       </article>
     </div>
   </section>;

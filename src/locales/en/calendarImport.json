@@ -1,0 +1,9 @@
+{
+  "title": "Import calendar events to draft worklogs",
+  "description": "Choose a local .ics file. Events stay on this device and create drafts only after you select an issue.",
+  "file": "Calendar file (.ics)",
+  "issue": "Issue",
+  "chooseIssue": "Choose an issue",
+  "createDraft": "Create draft",
+  "noEvents": "No past timed events with a valid duration were found."
+}

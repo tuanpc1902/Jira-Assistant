@@ -123,7 +123,7 @@ createServer(async (req, res) => {
       res.setHeader('Set-Cookie', 'ja=; Max-Age=0; Path=/api; HttpOnly; SameSite=Strict');
       return send(null);
     }
-    if (url === '/api/issues') return send(await search(s, b.jql));
+    if (url === '/api/issues') return send(await search(s, b.jql, b.all === true));
     if (url === '/api/ticket') return send(await ticketAction(s, b));
     if (url === '/api/detail') return send(await detail(s, b.key));
     if (url === '/api/week') return send(await week(s, b.start, b.end));

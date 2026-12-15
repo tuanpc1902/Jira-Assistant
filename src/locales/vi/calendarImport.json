@@ -1,0 +1,9 @@
+{
+  "title": "Nhập sự kiện lịch thành worklog nháp",
+  "description": "Chọn file .ics trên máy. Sự kiện không được tải lên; chỉ tạo nháp sau khi chọn ticket.",
+  "file": "Tệp lịch (.ics)",
+  "issue": "Ticket",
+  "chooseIssue": "Chọn ticket",
+  "createDraft": "Tạo bản nháp",
+  "noEvents": "Không tìm thấy sự kiện đã diễn ra có thời lượng hợp lệ."
+}

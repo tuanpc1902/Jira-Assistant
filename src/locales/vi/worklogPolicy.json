@@ -1,0 +1,13 @@
+{
+  "title": "Quy tắc worklog trên thiết bị này",
+  "requireNote": "Bắt buộc có ghi chú trước khi gửi worklog",
+  "maxDuration": "Thời lượng tối đa mỗi bản ghi (phút)",
+  "localOnly": "Quy tắc được lưu trên máy và không thay đổi quyền Jira.",
+  "noteRequired": "Hãy thêm ghi chú trước khi gửi worklog.",
+  "durationExceeded": "Worklog vượt giới hạn {minutes} phút đã đặt trên máy.",
+  "auditTitle": "Lịch sử worklog cá nhân gần đây",
+  "noAudit": "Chưa có thay đổi worklog nào được ghi trên thiết bị này.",
+  "create": "Đã tạo",
+  "edit": "Đã sửa",
+  "delete": "Đã xóa"
+}

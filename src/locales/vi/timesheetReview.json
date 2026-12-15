@@ -1,0 +1,15 @@
+{
+  "title": "Gửi và duyệt bảng giờ",
+  "description": "Xuất bản sao worklog để review hoặc nhập gói và xuất quyết định duyệt. Trao đổi qua tệp, không cập nhật Jira.",
+  "export": "Xuất gói review",
+  "import": "Nhập gói",
+  "entries": "bản ghi",
+  "reviewer": "Tên người duyệt",
+  "decision": "Quyết định",
+  "approved": "Đã duyệt",
+  "changes": "Yêu cầu chỉnh sửa",
+  "note": "Ghi chú review",
+  "exportDecision": "Xuất quyết định",
+  "invalid": "Gói review không hợp lệ.",
+  "previousDecision": "Review trước"
+}

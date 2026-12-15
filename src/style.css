@@ -797,6 +797,25 @@ aside {
 .report-filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 16px; }
 .report-filters label { flex: 1 1 145px; margin: 0; }
 .report-filters input { width: 100%; }
+.report-sprint-filter { display: flex; align-items: end; gap: 8px; flex: 1 1 260px; }
+.report-sprint-filter label { flex: 1; }
+.report-sprint-active { color: var(--text-muted); font-size: 12px; }
+.report-suggestions { display: grid; gap: 8px; margin-top: 12px; }
+.report-suggestions article { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.report-suggestions article > div { display: grid; gap: 4px; }
+.report-budget-settings label { max-width: 440px; }
+.report-budget-settings textarea { min-height: 74px; resize: vertical; }
+.calendar-import h2 { display: flex; align-items: center; gap: 8px; }
+.calendar-import-event { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(160px, 1fr) auto; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); }
+.calendar-import-event > div { display: grid; gap: 4px; }
+.policy-check { display: flex; align-items: center; gap: 8px; }
+.audit-row { display: grid; grid-template-columns: 120px 1fr minmax(150px, auto); gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); }
+.timesheet-review .review-actions { margin: 12px 0; flex-wrap: wrap; }
+.timesheet-review .review-actions label { display: inline-flex; align-items: center; margin: 0; }
+.timesheet-review .review-actions input[type='file'] { max-width: 190px; font-size: 11px; }
+.review-packet { display: grid; gap: 12px; margin-top: 16px; }
+.review-result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.review-result label:nth-child(3) { grid-column: 1/-1; }
 .report-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .report-metrics article { display: grid; gap: 8px; padding: 18px; }
 .report-metrics strong { font-size: 23px; }

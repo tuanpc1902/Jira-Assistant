@@ -18,9 +18,11 @@ export type Issue = {
   category: string;
   project?: string;
   labels?: string[];
+  updated?: string;
   priority?: string;
   estimate?: number;
   spent?: number;
+  remaining?: number;
 };
 export type Log = {
   id: string;
@@ -31,6 +33,7 @@ export type Log = {
   note: string;
   synced: boolean;
   updated?: string;
+  created?: string;
   rich?: boolean;
 };
 export type Timer = { key: string; title: string; start: number; elapsed: number; running: number };

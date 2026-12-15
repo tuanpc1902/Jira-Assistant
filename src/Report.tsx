@@ -5,6 +5,10 @@ import { api, day, errorText, fmt, local, type Issue, type Log, type User } from
 import { ReportFeatures, type ReportColumn, type ReportPreset, type WorkdayTargets, loadWorkdayTargets } from './ReportFeatures';
 import { ReportInsights } from './ReportInsights';
 import { WorklogReminders } from './WorklogReminders';
+import { CalendarDraftImport } from './CalendarDraftImport';
+import { WorklogPolicySettings } from './WorklogPolicySettings';
+import { readWorklogAudit, subscribeWorklogAudit, type WorklogAuditEntry } from './worklogAudit';
+import { TimesheetReview } from './TimesheetReview';
 
 type ReportData = { logs: Log[]; issues: Issue[] };
 const dateToday = day(Date.now());
@@ -12,7 +16,7 @@ const initial = (() => {
   try {
     const value = JSON.parse(localStorage.getItem('ja-report-filter') || 'null');
     return value && typeof value.start === 'string' && typeof value.end === 'string'
-      ? { start: value.start, end: value.end, issue: typeof value.issue === 'string' ? value.issue : '' }
+      ? { start: value.start, end: value.end, issue: typeof value.issue === 'string' ? value.issue : '', sprint: typeof value.sprint === 'string' ? value.sprint : '' }
       : null;
   } catch {
     return null;
@@ -33,10 +37,14 @@ function budgetValues(value: string) {
   return Object.fromEntries(value.split(/\r?\n/).map((line) => line.split('=').map((part) => part.trim())).filter(([key, hours]) => !!key && Number(hours) > 0).map(([key, hours]) => [key, Number(hours) * 3600]));
 }
 
-export function Report({ user, drafts, openIssue }: { user: User | null; drafts: Log[]; openIssue: (key: string) => void }) {
+export function Report({ user, drafts, openIssue, recentIssues, createDraft }: { user: User | null; drafts: Log[]; openIssue: (key: string) => void; recentIssues: Issue[]; createDraft: (issue: Issue, start?: number, seconds?: number, note?: string) => void }) {
   const [start, setStart] = useState(initial?.start || dateToday.slice(0, 8) + '01');
   const [end, setEnd] = useState(initial?.end || dateToday);
   const [filter, setFilter] = useState(initial?.issue || '');
+  const [sprintId, setSprintId] = useState(initial?.sprint || '');
+  const [sprintInput, setSprintInput] = useState(initial?.sprint || '');
+  const [sprintKeys, setSprintKeys] = useState<string[] | null>(null);
+  const [sprintLoading, setSprintLoading] = useState(false);
   const [data, setData] = useState<ReportData>({ logs: [], issues: [] });
   const [previousLogs, setPreviousLogs] = useState<Log[]>([]);
   const [columns, setColumns] = useState<ReportColumn[]>(['date', 'issue', 'summary', 'duration', 'note', 'status']);
@@ -46,17 +54,29 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
   const [budgets, setBudgets] = useState(savedBudgets);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [audit, setAudit] = useState<WorklogAuditEntry[]>(() => user ? readWorklogAudit(user.id) : []);
   const inclusiveEnd = new Date(local(end));
   inclusiveEnd.setDate(inclusiveEnd.getDate() + 1);
   const endExclusive = local(day(inclusiveEnd.getTime()));
 
   useEffect(() => {
-    localStorage.setItem('ja-report-filter', JSON.stringify({ start, end, issue: filter }));
-  }, [start, end, filter]);
+    localStorage.setItem('ja-report-filter', JSON.stringify({ start, end, issue: filter, sprint: sprintId }));
+  }, [start, end, filter, sprintId]);
 
   useEffect(() => {
     localStorage.setItem('ja-report-budgets', JSON.stringify(budgets));
   }, [budgets]);
+
+  useEffect(() => {
+    if (!user) { setAudit([]); return; }
+    const refreshAudit = () => setAudit(readWorklogAudit(user.id));
+    refreshAudit();
+    return subscribeWorklogAudit(refreshAudit);
+  }, [user]);
+
+  useEffect(() => {
+    if (user && sprintId && sprintKeys === null) void loadSprint(sprintId);
+  }, [user, sprintId]);
 
   useEffect(() => {
     let active = true;
@@ -81,12 +101,13 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
     return () => { active = false; };
   }, [user, start, end, endExclusive, drafts]);
 
-  const logs = useMemo(() => data.logs.filter((entry) => !filter || `${entry.key} ${entry.title}`.toLowerCase().includes(filter.toLowerCase())), [data.logs, filter]);
+  const logs = useMemo(() => data.logs.filter((entry) => (!filter || `${entry.key} ${entry.title}`.toLowerCase().includes(filter.toLowerCase())) && (!sprintKeys || sprintKeys.includes(entry.key))), [data.logs, filter, sprintKeys]);
+  const reportIssues = data.issues.filter((issue) => !sprintKeys || sprintKeys.includes(issue.key));
   const totalSeconds = logs.filter((entry) => entry.synced).reduce((sum, entry) => sum + entry.seconds, 0);
   const draftCount = logs.filter((entry) => !entry.synced).length;
   const byTicket = Array.from(new Set(logs.map((entry) => entry.key))).map((key) => {
     const entries = logs.filter((entry) => entry.key === key);
-    const ticket = data.issues.find((issue) => issue.key === key);
+    const ticket = reportIssues.find((issue) => issue.key === key);
     return { key, title: entries[0].title, seconds: entries.reduce((sum, entry) => sum + (entry.synced ? entry.seconds : 0), 0), estimate: ticket?.estimate || 0, spent: ticket?.spent || 0 };
   }).sort((a, b) => b.seconds - a.seconds);
   const daily = new Map<string, number>();
@@ -100,6 +121,15 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
   const todayMissing = start <= dateToday && end >= dateToday && todayTarget > 0 && (daily.get(dateToday) || 0) < todayTarget;
   const overlaps = logs.filter((entry, index) => logs.slice(index + 1).some((other) => entry.start < other.start + other.seconds * 1000 && other.start < entry.start + entry.seconds * 1000));
   const blankNotes = logs.filter((entry) => entry.synced && !entry.note.trim());
+  const longEntries = logs.filter((entry) => entry.synced && entry.seconds >= 8 * 3600);
+  const longDays = [...daily.entries()].filter(([, seconds]) => seconds > 12 * 3600);
+  const oldEntries = logs.filter((entry) => entry.synced && entry.created && Date.parse(entry.created) - entry.start > 7 * 86400000);
+  const sameNoteGroups = new Map<string, number>();
+  for (const entry of logs.filter((row) => row.synced && row.note.trim())) {
+    const key = `${day(entry.start)}|${entry.key}|${entry.note.trim().toLowerCase()}`;
+    sameNoteGroups.set(key, (sameNoteGroups.get(key) || 0) + 1);
+  }
+  const duplicateGroups = [...sameNoteGroups.values()].filter((count) => count > 1).length;
   const weeks = new Map<string, Log[]>();
   for (const entry of logs.filter((row) => row.synced)) {
     const date = new Date(local(day(entry.start)));
@@ -118,6 +148,10 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
     const ticketSummary = [...byIssue].map(([key, row]) => `${key} - ${row.title} - ${fmt(row.seconds)}${row.notes.size ? ` - ${[...row.notes].slice(0, 3).join('; ')}` : ''}`).join('\n');
     return `${weekStart}: ${fmt(entries.reduce((sum, entry) => sum + entry.seconds, 0))}\n${ticketSummary}`;
   }).join('\n');
+  const weeklyTrend = [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([weekStart, entries]) => ({
+    weekStart,
+    seconds: entries.reduce((sum, entry) => sum + entry.seconds, 0),
+  }));
 
   function exportCsv() {
     const headings: Record<ReportColumn, string> = { date: tr('calendar:day'), issue: tr('ticket:issues'), summary: tr('ticket:summary'), duration: tr('worklog:duration'), note: tr('worklog:note'), status: tr('worklog:logged') };
@@ -139,7 +173,25 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
     setStart(preset.filters.start || start);
     setEnd(preset.filters.end || end);
     setFilter(preset.filters.issue || '');
+    setSprintInput(preset.filters.sprint || '');
+    void loadSprint(preset.filters.sprint || '');
     setColumns(preset.columns);
+  }
+  async function loadSprint(sprintValue = sprintInput) {
+    const value = sprintValue.trim();
+    if (!value) { setSprintId(''); setSprintKeys(null); return; }
+    if (!/^\d+$/.test(value) || !user) return;
+    setSprintLoading(true);
+    setError('');
+    try {
+      const result = await api<{ items: Issue[] }>('issues', { scope: user.scope, all: true, jql: `sprint = ${value} AND worklogAuthor = currentUser()` });
+      setSprintId(value);
+      setSprintKeys(result.items.map((issue) => issue.key));
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setSprintLoading(false);
+    }
   }
   function updateBudget(projects: Record<string, number>, issues: Record<string, number>) {
     setBudgets({ projects, issues });
@@ -150,10 +202,12 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
       <label>{tr('report:from')}<input type="date" value={start} max={end} onChange={(event) => setStart(event.target.value)} /></label>
       <label>{tr('report:to')}<input type="date" value={end} min={start} max={dateToday} onChange={(event) => setEnd(event.target.value)} /></label>
       <label>{tr('report:issueFilter')}<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={tr('ticket:filter')} /></label>
+      {user && <form className="report-sprint-filter" onSubmit={(event) => { event.preventDefault(); void loadSprint(); }}><label>{tr('report:sprintId')}<input inputMode="numeric" pattern="[0-9]*" value={sprintInput} onChange={(event) => setSprintInput(event.target.value)} placeholder="123" /></label><button disabled={sprintLoading || (!!sprintInput && !/^\d+$/.test(sprintInput))}>{sprintLoading ? tr('report:loading') : tr('report:applySprint')}</button>{sprintId && <button type="button" onClick={() => { setSprintId(''); setSprintInput(''); setSprintKeys(null); }}>{tr('common:reset')}</button>}</form>}
       <button className="button button-secondary" onClick={exportCsv} disabled={!logs.length}><Download />{tr('csv:export')}</button>
       <button className="icon" onClick={() => { setStart(dateToday.slice(0, 8) + '01'); setEnd(dateToday); }} title={tr('report:thisMonth')}><RefreshCw /></button>
     </section>
-    <ReportFeatures logs={logs} issues={data.issues} filters={{ start, end, issue: filter }} columns={columns} onApplyPreset={applyPreset} onChangeColumns={setColumns} onTargetsChange={setTargets} locale={language} />
+    {sprintId && <p className="report-sprint-active">{tr('report:sprintApplied')} {sprintId} · {sprintKeys?.length || 0} {tr('report:tickets')}</p>}
+    <ReportFeatures logs={logs} issues={reportIssues} filters={{ start, end, issue: filter, sprint: sprintId }} columns={columns} onApplyPreset={applyPreset} onChangeColumns={setColumns} onTargetsChange={setTargets} locale={language} />
     {error && <div className="warning">{error}</div>}
     {loading && <p className="muted">{tr('report:loading')}</p>}
     <section className="report-metrics">
@@ -168,6 +222,17 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
       <small>{tr('report:dailyTarget')} · {targets.weeklyHours}h {tr('report:weeklyTarget')}</small>
     </section>
     <section className="workspace-card report-section">
+      <h2>{tr('report:weeklyTrend')}</h2>
+      <div className="report-bars">{weeklyTrend.map((week) => <div className="report-bar-row" key={week.weekStart}><span>{week.weekStart}</span><div><i style={{ width: `${targets.weeklyHours ? Math.min(100, week.seconds / (targets.weeklyHours * 3600) * 100) : 0}%` }} /></div><strong>{fmt(week.seconds)}</strong></div>)}</div>
+    </section>
+    <section className="workspace-card report-section">
+      <h2>{tr('report:activitySuggestions')}</h2>
+      <p className="muted">{tr('report:activitySuggestionHint')}</p>
+      <div className="report-suggestions">{recentIssues.filter((issue) => issue.updated && Date.now() - Date.parse(issue.updated) <= 14 * 86400000).sort((a, b) => Date.parse(b.updated || '') - Date.parse(a.updated || '')).slice(0, 6).map((issue) => <article key={issue.key}><div><strong>{issue.key} · {issue.title}</strong><small>{issue.status} · {new Date(issue.updated!).toLocaleDateString(document.documentElement.lang)}</small></div><button onClick={() => createDraft(issue)}>{tr('report:createDraft')}</button></article>)}</div>
+      {!recentIssues.some((issue) => issue.updated && Date.now() - Date.parse(issue.updated) <= 14 * 86400000) && <p className="muted">{tr('report:noRecentIssues')}</p>}
+    </section>
+    <CalendarDraftImport issues={[...new Map([...recentIssues, ...data.issues].map((issue) => [issue.key, issue])).values()]} createDraft={(issue, eventStart, seconds, note) => createDraft(issue, eventStart, seconds, note)} />
+    <section className="workspace-card report-section">
       <h2>{tr('report:byTicket')}</h2>
       <div className="scroll"><table><thead><tr><th>{tr('ticket:issues')}</th><th>{tr('report:periodTime')}</th><th>{tr('ticket:original')}</th><th>{tr('ticket:spent')}</th><th>{tr('report:estimateProgress')}</th></tr></thead><tbody>{byTicket.map((ticket) => <tr key={ticket.key}><td><strong>{ticket.key}</strong><br />{ticket.title}</td><td>{fmt(ticket.seconds)}</td><td>{ticket.estimate ? fmt(ticket.estimate) : '—'}</td><td>{ticket.spent ? fmt(ticket.spent) : '—'}</td><td>{ticket.estimate ? `${Math.round(ticket.spent / ticket.estimate * 100)}%` : '—'}</td></tr>)}</tbody></table></div>
     </section>
@@ -177,7 +242,7 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
     </section>
     <section className="workspace-card report-section">
       <h2>{tr('report:alerts')}</h2>
-      <ul className="report-alerts"><li>{tr('report:underGoal')}: {missingDays.length ? missingDays.join(', ') : tr('report:none')}</li><li>{tr('report:blankNotes')}: {blankNotes.length}</li><li>{tr('report:overlaps')}: {overlaps.length}</li><li>{tr('report:unsentDrafts')}: {draftCount}</li></ul>
+      <ul className="report-alerts"><li>{tr('report:underGoal')}: {missingDays.length ? missingDays.join(', ') : tr('report:none')}</li><li>{tr('report:blankNotes')}: {blankNotes.length}</li><li>{tr('report:overlaps')}: {overlaps.length}</li><li>{tr('report:unsentDrafts')}: {draftCount}</li><li>{tr('report:longEntries')}: {longEntries.length}</li><li>{tr('report:longDays')}: {longDays.map(([date]) => date).join(', ') || tr('report:none')}</li><li>{tr('report:duplicates')}: {duplicateGroups}</li><li>{tr('report:backdated')}: {oldEntries.length}</li></ul>
     </section>
     <section className="workspace-card report-section report-budget-settings">
       <h2>{tr('insights:budgets')}</h2>
@@ -187,6 +252,9 @@ export function Report({ user, drafts, openIssue }: { user: User | null; drafts:
     </section>
     <ReportInsights logs={logs} issues={data.issues} periodStart={start} periodEnd={end} previousLogs={previousLogs.filter((entry) => !filter || `${entry.key} ${entry.title}`.toLowerCase().includes(filter.toLowerCase()))} budgets={budgets} />
     <WorklogReminders missingWorklog={todayMissing} unsubmittedDrafts={draftCount} />
+    <WorklogPolicySettings />
+    {user && <section className="workspace-card report-section"><h2>{tr('worklogPolicy:auditTitle')}</h2>{audit.slice(0, 20).map((entry) => <div className="audit-row" key={`${entry.occurredAt}-${entry.id}`}><strong>{entry.issue}</strong><span>{tr(`worklogPolicy:${entry.action}`)}</span><small>{new Date(entry.occurredAt).toLocaleString(document.documentElement.lang)}</small></div>)}{!audit.length && <p className="muted">{tr('worklogPolicy:noAudit')}</p>}</section>}
+    <TimesheetReview user={user} start={start} end={end} logs={logs} />
     <section className="workspace-card report-section">
       <div className="between"><h2>{tr('report:weeklySummary')}</h2><button className="button button-secondary" onClick={() => void copySummary()} disabled={!summary}><Download />{tr('report:copySummary')}</button></div>
       <pre className="report-summary">{summary || tr('report:noSummary')}</pre>

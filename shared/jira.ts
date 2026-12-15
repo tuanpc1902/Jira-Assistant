@@ -26,10 +26,12 @@ function issue(x: any) {
     category: f.status?.statusCategory?.key,
     project: f.project?.name,
     labels: f.labels,
+    updated: f.updated,
     kind: f.issuetype?.name,
     priority: f.priority?.name,
     estimate: f.timeoriginalestimate,
     spent: f.timespent,
+    remaining: f.timeestimate,
   };
 }
 export async function search(s: JiraConnection, jql: string, all = false) {
@@ -41,7 +43,7 @@ export async function search(s: JiraConnection, jql: string, all = false) {
       jql,
       maxResults: all ? 100 : 50,
       nextPageToken,
-      fields: ['summary', 'status', 'issuetype', 'priority', 'timeoriginalestimate', 'timespent', 'project', 'labels'],
+      fields: ['summary', 'status', 'issuetype', 'priority', 'timeoriginalestimate', 'timespent', 'timeestimate', 'project', 'labels', 'updated'],
     });
     items.push(...r.issues.map(issue));
     nextPageToken = r.nextPageToken;
@@ -99,6 +101,7 @@ export function log(w: any, t: any) {
     seconds: w.timeSpentSeconds,
     note: text(w.comment),
     updated: w.updated,
+    created: w.created,
     rich: !!w.comment?.content?.some(
       (p: any) =>
         p.type !== 'paragraph' || p.content?.some((n: any) => n.type !== 'text' || n.marks?.length),

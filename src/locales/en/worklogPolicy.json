@@ -1,0 +1,13 @@
+{
+  "title": "Worklog rules for this device",
+  "requireNote": "Require a note before submitting a worklog",
+  "maxDuration": "Maximum duration per entry (minutes)",
+  "localOnly": "These rules are stored locally and do not change Jira permissions.",
+  "noteRequired": "Add a note before submitting this worklog.",
+  "durationExceeded": "This worklog exceeds the local limit of {minutes} minutes.",
+  "auditTitle": "Recent personal worklog changes",
+  "noAudit": "No worklog changes recorded on this device yet.",
+  "create": "Created",
+  "edit": "Edited",
+  "delete": "Deleted"
+}
