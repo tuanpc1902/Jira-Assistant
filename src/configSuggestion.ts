@@ -27,7 +27,8 @@ type ConfigSuggestion = {
 type SuggestionError = 'missingScope' | 'invalidName' | 'invalidTicket' | 'missingValue' | 'invalidValue' | 'missingEnvironment' | 'invalidProcedure';
 
 function kebabCase(text: string) {
-  return text.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 export function scopeFromSummary(summary: string) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { reviewComment } from '../src/assistantChecks.ts';
+import { inferTicketConfig } from '../src/ticketConfig.ts';
 import { defaultProcedure, scopeFromSummary, suggestConfig, type ConfigEnvironment } from '../src/configSuggestion.ts';
 
 const flag = {
@@ -15,6 +16,27 @@ const flag = {
   environments: ['STG-ENV', 'DEV-ENV', 'QAT-ENV'] as ConfigEnvironment[],
   procedure: defaultProcedure,
 };
+
+test('infers the reference flag from Jira ticket information only', () => {
+  const inferred = inferTicketConfig({ key: 'KAN-1', title: flag.issueSummary });
+  assert.equal(inferred.type, 'flag');
+  assert.equal(inferred.scope, 'partner');
+  const result = suggestConfig({ ...flag, ...inferred, kind: 'flag' });
+  assert.ok('suggestion' in result);
+  assert.equal(result.suggestion.key, 'ff.partner.user-login-history-date-range-filter.enabled');
+  assert.equal(inferTicketConfig({ key: 'KAN-4', title: '[PSBO] Fix typo in help text' }).type, '');
+});
+
+test('reads an explicit config value without making up a missing or conflicting value', () => {
+  const ticket = { key: 'KAN-2', title: '[PSBO] Add request timeout config' };
+  const config = inferTicketConfig({ ...ticket, description: 'Config key: config.partner.request-timeout\nDefault value: 0' });
+  assert.equal(config.type, 'config');
+  assert.equal(config.name, 'request-timeout');
+  assert.equal(config.valueType, 'number');
+  assert.equal(config.value, '0');
+  assert.equal(inferTicketConfig({ ...ticket, description: 'Value: 20\nDefault: 30' }).value, '');
+  assert.equal(inferTicketConfig({ ...ticket, description: 'Timeout is configurable.' }).value, '');
+});
 
 test('matches the legacy ON/OFF files, scope mapping, and six argument order', () => {
   const result = suggestConfig(flag);

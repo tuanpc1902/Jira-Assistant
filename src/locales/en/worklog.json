@@ -25,7 +25,7 @@
   "removed": "Entry deleted.",
   "updated": "Time updated.",
   "saved": "Draft saved.",
-  "partial": "Sent entries were removed from drafts. Sync and check Jira before retrying.",
+  "partial": "Only confirmed entries were removed from drafts.",
   "sent": "Time logged in Jira.",
   "minutes": "Minutes",
   "subtitle": "Track your time and log work against each issue.",

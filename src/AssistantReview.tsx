@@ -1,7 +1,10 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Copy, FileCheck2 } from 'lucide-react';
 import { tr } from './i18n';
 import { reviewComment } from './assistantChecks';
+import { api, errorText, type Issue, type User } from './model';
+import { text } from '../shared/jira';
+import { inferTicketConfig } from './ticketConfig';
 import { configEnvironments, defaultProcedure, suggestConfig, type ConfigEnvironment, type ConfigKind, type ConfigValueType } from './configSuggestion';
 import './assistant-review.css';
 
@@ -26,95 +29,150 @@ function CopyText({ text }: { text: string }) {
 
 const defaultTargets: ConfigEnvironment[] = ['DEV-ENV', 'QAT-ENV', 'STG-ENV'];
 
-function ConfigGenerator({ ticketKey, ticketSummary }: { ticketKey?: string; ticketSummary?: string }) {
+function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] }) {
   const id = useId();
-  const [kind, setKind] = useState<ConfigKind>('flag');
+  const [kind, setKind] = useState<ConfigKind | ''>('');
   const [valueType, setValueType] = useState<ConfigValueType>('string');
-  const [summary, setSummary] = useState<string>();
   const [targets, setTargets] = useState(defaultTargets);
   const [result, setResult] = useState<ReturnType<typeof suggestConfig> | null>(null);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const requestId = useRef(0);
 
-  function generate(form: HTMLFormElement) {
+  async function generate(form: HTMLFormElement) {
     const values = new FormData(form);
     const input = (key: string) => String(values.get(key) ?? '');
-    setResult(suggestConfig({
-      kind,
-      scope: input('scope'),
-      name: input('name'),
-      value: input('value'),
-      valueType,
-      description: input('description'),
-      issueKey: input('issueKey'),
-      issueSummary: input('issueSummary'),
-      environments: targets,
-      procedure: input('procedure'),
-    }));
+    const key = input('issueKey').trim().toUpperCase();
+    const summary = input('issueSummary').trim();
+    const description = input('description').trim();
+    const request = ++requestId.current;
+    setResult(null);
+    setError('');
+    setPending(true);
+    try {
+      if (key && !/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) {
+        setError(tr('assistant:invalidTicket'));
+        return;
+      }
+      const issue = key && user
+        ? await api<Issue & { description?: unknown }>('detail', { key, scope: user.scope })
+        : issues.find((item) => item.key === key);
+      if (request !== requestId.current) return;
+      const title = summary || issue?.title || '';
+      if (!title) {
+        setError(tr('assistant:ticketRequired'));
+        return;
+      }
+      const jiraDescription = issue && 'description' in issue ? text(issue.description) : '';
+      const inferred = inferTicketConfig({ key, title, labels: issue?.labels, description: `${jiraDescription}\n${description}` });
+      const selectedKind = kind || inferred.type;
+      if (!selectedKind) {
+        setError(tr('assistant:ambiguousKind'));
+        return;
+      }
+      const overrideValue = kind === 'config' && (valueType === 'null' || input('value').trim() !== '');
+      setResult(suggestConfig({
+        kind: selectedKind,
+        scope: input('scope') || inferred.scope,
+        name: input('name') || inferred.name,
+        value: overrideValue ? input('value') : inferred.value,
+        valueType: overrideValue ? valueType : inferred.valueType,
+        description: description || inferred.description,
+        issueKey: issue?.key || key,
+        issueSummary: title,
+        environments: targets,
+        procedure: input('procedure'),
+      }));
+    } catch (reason) {
+      if (request === requestId.current) setError(errorText(reason));
+    } finally {
+      if (request === requestId.current) setPending(false);
+    }
   }
 
   const suggestion = result && 'suggestion' in result ? result.suggestion : null;
   return (
     <div className="assistant-config">
-      <form onChange={() => setResult(null)} onSubmit={(event) => {
+      <form onChange={() => {
+        requestId.current++;
+        setPending(false);
+        setResult(null);
+        setError('');
+      }} onSubmit={(event) => {
         event.preventDefault();
-        generate(event.currentTarget);
+        void generate(event.currentTarget);
       }}>
-        <div className="assistant-controls">
-          <div className="assistant-control">
-            <label htmlFor={`${id}-type`}>{tr('assistant:configType')}</label>
-            <select id={`${id}-type`} value={kind} onChange={(event) => setKind(event.target.value as ConfigKind)}>
-              <option value="flag">{tr('assistant:featureFlag')}</option>
-              <option value="config">{tr('assistant:configuration')}</option>
-            </select>
-          </div>
-        </div>
-        <div className="assistant-inputs">
-          <label>{tr('assistant:issueKey')}<input name="issueKey" defaultValue={ticketKey} placeholder="ABC-123" maxLength={40} /></label>
-          <label>{tr('assistant:issueSummary')}<input name="issueSummary" value={summary ?? ticketSummary ?? ''}
-            onChange={(event) => setSummary(event.target.value)} placeholder="[PSBO] …" maxLength={255} /></label>
-          <label>{tr('assistant:scope')}<input name="scope" placeholder="partner" maxLength={50} /></label>
-          <label>{tr('assistant:featureName')}<input name="name" placeholder="new-checkout" maxLength={80} required /></label>
-        </div>
-        <p className="muted">{tr(kind === 'flag' ? 'assistant:flagRuleHint' : 'assistant:configRuleHint')}</p>
-        {kind === 'config' && <div className="assistant-inputs">
-          <div className="assistant-control">
-            <label htmlFor={`${id}-value-type`}>{tr('assistant:valueType')}</label>
-            <select id={`${id}-value-type`} value={valueType} onChange={(event) => setValueType(event.target.value as ConfigValueType)}>
-              {(['string', 'number', 'boolean', 'null'] as const).map((type) => (
-                <option key={type} value={type}>{tr(`assistant:value_${type}`)}</option>
-              ))}
-            </select>
-          </div>
-          {valueType !== 'null' && <div className="assistant-control" key={valueType}>
-            <label htmlFor={`${id}-value`}>{tr('assistant:configValue')}</label>
-            {valueType === 'boolean' ? <select id={`${id}-value`} name="value" defaultValue="" required>
-              <option value="" disabled>{tr('assistant:selectValue')}</option><option value="false">false</option><option value="true">true</option>
-            </select> : <input id={`${id}-value`} name="value" maxLength={2000} required />}
-          </div>}
-        </div>}
-        <div className="assistant-control">
-          <label htmlFor={`${id}-description`}>{tr('assistant:description')}</label>
-          <textarea id={`${id}-description`} name="description" rows={3} maxLength={1000} />
-        </div>
-        <fieldset className="assistant-targets">
-          <legend>{tr('assistant:environment')}</legend>
-          {configEnvironments.map((env) => (
-            <label key={env}><input type="checkbox" checked={targets.includes(env)} onChange={(event) => {
-              setTargets(event.target.checked ? [...targets, env] : targets.filter((target) => target !== env));
-            }} />
-              <span>{env}<small className="muted">{tr(`assistant:env_${env}`)}</small></span>
-            </label>
-          ))}
-        </fieldset>
+        <label>{tr('assistant:selectTicket')}
+          <input name="issueKey" defaultValue={user?.currentIssue} list={`${id}-tickets`} placeholder="ABC-123" maxLength={40} />
+        </label>
+        <datalist id={`${id}-tickets`}>
+          {issues.map((issue) => <option key={issue.key} value={issue.key}>{issue.title}</option>)}
+        </datalist>
+        <p className="muted">{tr('assistant:ticketGenerateHint')}</p>
         <details>
-          <summary>{tr('assistant:procedureTemplate')}</summary>
-          <div className="assistant-control">
-            <label htmlFor={`${id}-procedure`}>{tr('assistant:procedure')}</label>
-            <input id={`${id}-procedure`} name="procedure" spellCheck={false} maxLength={120} defaultValue={defaultProcedure} required />
-            <p className="muted">{tr('assistant:procedureHint')}</p>
+          <summary>{tr('assistant:overrides')}</summary>
+          <div className="assistant-overrides">
+            <div className="assistant-controls">
+              <div className="assistant-control">
+                <label htmlFor={`${id}-type`}>{tr('assistant:configType')}</label>
+                <select id={`${id}-type`} value={kind} onChange={(event) => setKind(event.target.value as ConfigKind | '')}>
+                  <option value="">{tr('assistant:autoKind')}</option>
+                  <option value="flag">{tr('assistant:featureFlag')}</option>
+                  <option value="config">{tr('assistant:configuration')}</option>
+                </select>
+              </div>
+            </div>
+            <div className="assistant-inputs">
+              <label>{tr('assistant:issueSummary')}<input name="issueSummary" placeholder="[PSBO] …" maxLength={255} /></label>
+              <label>{tr('assistant:scope')}<input name="scope" placeholder="partner" maxLength={50} /></label>
+              <label>{tr('assistant:featureName')}<input name="name" placeholder="new-checkout" maxLength={80} /></label>
+            </div>
+            <p className="muted">{tr(kind === 'flag' ? 'assistant:flagRuleHint' : 'assistant:configRuleHint')}</p>
+            {kind === 'config' && <div className="assistant-inputs">
+              <div className="assistant-control">
+                <label htmlFor={`${id}-value-type`}>{tr('assistant:valueType')}</label>
+                <select id={`${id}-value-type`} value={valueType} onChange={(event) => setValueType(event.target.value as ConfigValueType)}>
+                  {(['string', 'number', 'boolean', 'null'] as const).map((type) => (
+                    <option key={type} value={type}>{tr(`assistant:value_${type}`)}</option>
+                  ))}
+                </select>
+              </div>
+              {valueType !== 'null' && <div className="assistant-control" key={valueType}>
+                <label htmlFor={`${id}-value`}>{tr('assistant:configValue')}</label>
+                {valueType === 'boolean' ? <select id={`${id}-value`} name="value" defaultValue="">
+                  <option value="" disabled>{tr('assistant:selectValue')}</option><option value="false">false</option><option value="true">true</option>
+                </select> : <input id={`${id}-value`} name="value" maxLength={2000} />}
+              </div>}
+            </div>}
+            <div className="assistant-control">
+              <label htmlFor={`${id}-description`}>{tr('assistant:description')}</label>
+              <textarea id={`${id}-description`} name="description" rows={3} maxLength={1000} />
+            </div>
+            <fieldset className="assistant-targets">
+              <legend>{tr('assistant:environment')}</legend>
+              {configEnvironments.map((env) => (
+                <label key={env}><input type="checkbox" checked={targets.includes(env)} onChange={(event) => {
+                  setTargets(event.target.checked ? [...targets, env] : targets.filter((target) => target !== env));
+                }} />
+                  <span>{env}<small className="muted">{tr(`assistant:env_${env}`)}</small></span>
+                </label>
+              ))}
+            </fieldset>
+            <details>
+              <summary>{tr('assistant:procedureTemplate')}</summary>
+              <div className="assistant-control">
+                <label htmlFor={`${id}-procedure`}>{tr('assistant:procedure')}</label>
+                <input id={`${id}-procedure`} name="procedure" spellCheck={false} maxLength={120} defaultValue={defaultProcedure} required />
+                <p className="muted">{tr('assistant:procedureHint')}</p>
+              </div>
+            </details>
           </div>
         </details>
+        {error && <p className="warn" role="alert">{error}</p>}
         {result && 'error' in result && <p className="warn" role="alert">{tr(`assistant:${result.error}`)}</p>}
-        <button className="button button-primary"><FileCheck2 aria-hidden="true" />{tr('assistant:generate')}</button>
+        <button className="button button-primary" disabled={pending}><FileCheck2 aria-hidden="true" />
+          {tr(pending ? 'assistant:readingTicket' : 'assistant:generate')}
+        </button>
       </form>
       {suggestion && <div className="assistant-result">
         <strong role="status">{tr('assistant:suggestedConfig')}</strong>
@@ -174,7 +232,7 @@ export function CommentReview({ draft, onApply }: { draft: string; onApply?: (te
   );
 }
 
-export function AssistantReview({ ticketKey, ticketSummary }: { ticketKey?: string; ticketSummary?: string }) {
+export function AssistantReview({ user, issues }: { user: User | null; issues: Issue[] }) {
   const draftId = useId();
   const [mode, setMode] = useState<'config' | 'comment'>('config');
   const [draft, setDraft] = useState('');
@@ -186,7 +244,7 @@ export function AssistantReview({ ticketKey, ticketSummary }: { ticketKey?: stri
         <button type="button" aria-pressed={mode === 'config'} onClick={() => setMode('config')}>{tr('assistant:configTitle')}</button>
         <button type="button" aria-pressed={mode === 'comment'} onClick={() => setMode('comment')}>{tr('assistant:commentTitle')}</button>
       </div>
-      <div hidden={mode !== 'config'}><ConfigGenerator ticketKey={ticketKey} ticketSummary={ticketSummary} /></div>
+      <div hidden={mode !== 'config'}><ConfigGenerator user={user} issues={issues} /></div>
       <div hidden={mode !== 'comment'}>
         <div className="assistant-control">
           <label htmlFor={draftId}>{tr('assistant:originalDraft')}</label>

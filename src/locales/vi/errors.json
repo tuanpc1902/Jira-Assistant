@@ -1,4 +1,6 @@
 {
+  "worklogUnconfirmed": "Chưa xác nhận được worklog trên Jira. Gửi lại cùng bản nháp chỉ để đối chiếu bản ghi đã có, không tạo thêm.",
+  "worklogStorage": "Một phần dữ liệu ghi giờ đã lưu không đọc được. Các mục đọc được vẫn sử dụng được. Dữ liệu gốc sẽ được sao lưu trước lần lưu tiếp theo.",
   "tab": "Không còn quyền với tab Jira.",
   "network": "Không nhận được phản hồi. Kiểm tra mạng và đồng bộ lại trước khi gửi thêm.",
   "rejected": "Jira không chấp nhận yêu cầu. Kiểm tra JQL, các trường bắt buộc hoặc dữ liệu worklog.",

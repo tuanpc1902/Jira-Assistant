@@ -1,7 +1,7 @@
 import { tr } from './i18n';
 import { capacityAction } from '../shared/capacityJira';
 import { ticketAction } from '../shared/tickets';
-import { detail, mutate, report, search, sprintDetails, week, type JiraConnection } from '../shared/jira';
+import { detail, mutate, Problem, report, search, sprintDetails, week, type JiraConnection } from '../shared/jira';
 import type { User } from './model';
 
 export const isExtension = location.protocol === 'chrome-extension:';
@@ -48,7 +48,7 @@ async function jiraRequest(
   const read =
     method === 'GET' &&
     (path === '/myself' ||
-      /^\/issue\/[A-Z][A-Z0-9_]*-\d+\/worklog(?:\/\d+|\?startedAfter=\d+&startedBefore=\d+&maxResults=100&startAt=\d+)$/.test(
+      /^\/issue\/[A-Z][A-Z0-9_]*-\d+\/worklog(?:\/\d+|\?startedAfter=\d+&startedBefore=\d+&maxResults=100&startAt=\d+(?:&expand=properties)?)$/.test(
         path,
       ));
   const query = method === 'POST' && path === '/search/jql';
@@ -124,7 +124,7 @@ async function request(site: string, path: string, method = 'GET', body: unknown
     409: tr('errors:changed'),
     429: tr('errors:rateLimit'),
   };
-  throw Error(messages[result?.status ?? 0] || tr('errors:http') + ' ' + result?.status);
+  throw new Problem(result.status, messages[result.status] || tr('errors:http') + ' ' + result.status);
 }
 async function start(site: string): Promise<BrowserSession> {
   const issue = launch.get('issue') || '';

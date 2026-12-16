@@ -1,5 +1,6 @@
 import { tr } from './i18n';
 import { browserApi, isExtension } from './browserJira';
+import { Problem } from '../shared/jira';
 export type User = {
   name: string;
   id: string;
@@ -96,7 +97,7 @@ export async function api<T>(route: string, payload: unknown = {}): Promise<T> {
     body: JSON.stringify(payload),
   });
   const result = await res.json();
-  if (!res.ok) throw Error(result.error || tr('errors:connection'));
+  if (!res.ok) throw new Problem(res.status, result.error || tr('errors:connection'));
   return result;
 }
 export const defaults = 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC';

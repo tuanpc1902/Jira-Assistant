@@ -68,6 +68,8 @@ import { inCsvMode, savedIssues, setCsvMode } from './offline';
 import { isExtension } from './browserJira';
 import { validateWorklogPolicy } from './worklogPolicy';
 import { recordWorklogAction } from './worklogAudit';
+import { readWorkStore, submitWorklogDraft } from './worklogStorage';
+import { Problem } from '../shared/jira.ts';
 import { buildIssueJql, readIssueJqlPresets, type IssueJqlFields, type IssueJqlPreset } from './jqlBuilder';
 import { PanelLeftClose, Settings } from 'lucide-react';
 import { useUIPreferences, WorkspaceSettings } from './WorkspaceSettings';
@@ -408,10 +410,9 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     days = weekdays().map((_, i) => add(first, i)),
     next = add(first, 7);
   const key = 'ja-v1-' + (user ? user.site + '-' + user.id : 'offline-csv');
-  const [store, setStore] = useState<Store>(() => {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : { logs: [] };
-  });
+  const [startingStore] = useState(() => readWorkStore(localStorage.getItem(key)));
+  const [store, setStore] = useState<Store>(startingStore.store);
+  const [damagedStore, setDamagedStore] = useState(startingStore.damaged);
   const current = useRef(store);
   const [server, setServer] = useState<Log[]>([]),
     [issues, setIssues] = useState<Issue[]>(() => (user ? [] : savedIssues()));
@@ -533,9 +534,14 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   }, [user]);
   const lock = useRef(false);
   function save(v: Store) {
+    const previous = localStorage.getItem(key);
+    if (previous !== null && readWorkStore(previous).damaged) {
+      localStorage.setItem(`${key}:recovery:${Date.now()}`, previous);
+    }
     localStorage.setItem(key, JSON.stringify(v));
     current.current = v;
     setStore(v);
+    setDamagedStore(false);
   }
   function close() {
     if (lock.current) return;
@@ -551,7 +557,9 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   useEffect(() => {
     function changed(e: StorageEvent) {
       if (e.key === key && e.newValue) {
-        const state = JSON.parse(e.newValue);
+        const { store: state, damaged } = readWorkStore(e.newValue);
+        setDamagedStore(damaged);
+        if (damaged) return;
         current.current = state;
         setStore(state);
       }
@@ -672,18 +680,29 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     tell(tr('timer:rounded'), { tone: 'info' });
   }
   async function send(l: Log, action: string) {
-    if (action === 'create') {
+    const validate = () => {
       const policyError = validateWorklogPolicy(l);
-      if (policyError) throw Error(policyError);
+      if (policyError) throw new Problem(400, policyError);
+    };
+    if (!user) {
+      if (action === 'create') validate();
+      return { ...l, synced: true };
     }
-    if (!user) return { ...l, synced: true };
-    const result = await api<Log | null>('worklog', { ...l, scope: user.scope, action });
+    const payload = { ...l, scope: user.scope, action };
+    const journalKey = `${key}:worklog-attempt:${l.id}`;
+    const create = () => submitWorklogDraft(localStorage, journalKey, { key: l.key, start: l.start },
+      async (attempt) => {
+        if (!attempt.reconcile) validate();
+        return api<Log>('worklog', { ...payload, ...attempt });
+      });
+    const result = action !== 'create' ? await api<Log | null>('worklog', payload)
+      : navigator.locks ? await navigator.locks.request(journalKey, create) : await create();
     recordWorklogAction(user.id, {
       id: result?.id || l.id,
-      issue: l.key,
+      issue: result?.key || l.key,
       action: action as 'create' | 'edit' | 'delete',
       occurredAt: Date.now(),
-      duration: l.seconds,
+      duration: result?.seconds ?? l.seconds,
     });
     return result as Log;
   }
@@ -723,6 +742,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   }
   function postFromCalendar(entry: Log) {
     return perform(async () => {
+      const draftStore = current.current;
+      save({ ...draftStore, logs: [...draftStore.logs.filter((row) => row.id !== entry.id), entry] });
       const result = await send(entry, 'create');
       setServer((list) => [...list.filter((row) => row.id !== result.id), result]);
       const state = current.current;
@@ -949,6 +970,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
           </div>
       </header>
       <main id="workspace-content" className="dashboard-main" tabIndex={-1}>
+        {damagedStore && <div className="warning" role="alert">{tr('errors:worklogStorage')}</div>}
         {timerIdle && !!timer?.running && <div className="warning timer-idle-warning"><span>{tr('timerIdle:message')}</span><button onClick={pauseIdleTimer}>{tr('timerIdle:pause')}</button></div>}
         {tab < 5 && user?.currentIssue && (
           <div className="between current-ticket">
@@ -1519,7 +1541,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         {tab === 5 && <CapacityPlanner key={key} user={user} recentIssues={issues} openIssue={details} />}
         {tab === 6 && <WorkspaceSettings {...ui} theme={theme} changeTheme={changeTheme} changeLanguage={(value) => { changeLanguage(value); redraw(value); tell(''); }} syncMode={syncMode} changeSyncMode={changeSyncMode} showSync={!!user} />}
         <div hidden={tab !== 7}>
-          <AssistantReview ticketKey={user?.currentIssue} ticketSummary={issues.find((issue) => issue.key === user?.currentIssue)?.title} />
+          <AssistantReview user={user} issues={issues} />
         </div>
       </main>
       {popup === 'ticket' && user && (

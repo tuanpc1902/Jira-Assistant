@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { language, tr } from './i18n';
 import { api, day, errorText, fmt, local, type Issue, type Log, type User } from './model';
@@ -49,6 +49,7 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
   const [sprintDetails, setSprintDetails] = useState<SprintDetails | null>(null);
   const [sprintDetailsError, setSprintDetailsError] = useState('');
   const [sprintLoading, setSprintLoading] = useState(false);
+  const sprintRequest = useRef(0);
   const [data, setData] = useState<ReportData>({ logs: [], issues: [] });
   const [previousLogs, setPreviousLogs] = useState<Log[]>([]);
   const [columns, setColumns] = useState<ReportColumn[]>(['date', 'issue', 'summary', 'duration', 'note', 'status']);
@@ -191,10 +192,21 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
     void loadSprint(preset.filters.sprint || '');
     setColumns(preset.columns);
   }
+  function resetSprint() {
+    sprintRequest.current++;
+    setSprintId('');
+    setSprintInput('');
+    setSprintKeys(null);
+    setSprintIssues([]);
+    setSprintDetails(null);
+    setSprintDetailsError('');
+    setSprintLoading(false);
+  }
   async function loadSprint(sprintValue = sprintInput) {
     const value = sprintValue.trim();
-    if (!value) { setSprintId(''); setSprintKeys(null); setSprintIssues([]); setSprintDetails(null); setSprintDetailsError(''); return; }
+    if (!value) { resetSprint(); return; }
     if (!/^\d+$/.test(value) || !user) return;
+    const request = ++sprintRequest.current;
     setSprintLoading(true);
     setError('');
     try {
@@ -202,6 +214,7 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
         api<{ items: Issue[] }>('issues', { scope: user.scope, all: true, jql: `sprint = ${value}` }),
         api<SprintDetails>('sprint', { scope: user.scope, id: value }),
       ]);
+      if (request !== sprintRequest.current) return;
       if (issuesResult.status === 'rejected') throw issuesResult.reason;
       const result = issuesResult.value;
       setSprintId(value);
@@ -215,9 +228,9 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
         setSprintDetailsError(errorText(sprintResult.reason));
       }
     } catch (reason) {
-      setError(errorText(reason));
+      if (request === sprintRequest.current) setError(errorText(reason));
     } finally {
-      setSprintLoading(false);
+      if (request === sprintRequest.current) setSprintLoading(false);
     }
   }
   function updateBudget(projects: Record<string, number>, issues: Record<string, number>) {
@@ -229,7 +242,7 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
       <label>{tr('report:from')}<input type="date" value={start} max={end} onChange={(event) => setStart(event.target.value)} /></label>
       <label>{tr('report:to')}<input type="date" value={end} min={start} max={dateToday} onChange={(event) => setEnd(event.target.value)} /></label>
       <label>{tr('report:issueFilter')}<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={tr('ticket:filter')} /></label>
-      {user && <form className="report-sprint-filter" onSubmit={(event) => { event.preventDefault(); void loadSprint(); }}><label>{tr('report:sprintId')}<input inputMode="numeric" pattern="[0-9]*" value={sprintInput} onChange={(event) => setSprintInput(event.target.value)} placeholder="123" /></label><button disabled={sprintLoading || (!!sprintInput && !/^\d+$/.test(sprintInput))}>{sprintLoading ? tr('report:loading') : tr('report:applySprint')}</button>{sprintId && <button type="button" onClick={() => { setSprintId(''); setSprintInput(''); setSprintKeys(null); setSprintIssues([]); setSprintDetails(null); setSprintDetailsError(''); }}>{tr('common:reset')}</button>}</form>}
+      {user && <form className="report-sprint-filter" onSubmit={(event) => { event.preventDefault(); void loadSprint(); }}><label>{tr('report:sprintId')}<input inputMode="numeric" pattern="[0-9]*" value={sprintInput} onChange={(event) => setSprintInput(event.target.value)} placeholder="123" /></label><button disabled={sprintLoading || (!!sprintInput && !/^\d+$/.test(sprintInput))}>{sprintLoading ? tr('report:loading') : tr('report:applySprint')}</button>{(sprintId || sprintLoading) && <button type="button" onClick={resetSprint}>{tr('common:reset')}</button>}</form>}
       <button className="button button-secondary" onClick={exportCsv} disabled={!logs.length}><Download />{tr('csv:export')}</button>
       <button className="icon" onClick={() => { setStart(dateToday.slice(0, 8) + '01'); setEnd(dateToday); }} title={tr('report:thisMonth')}><RefreshCw /></button>
     </section>

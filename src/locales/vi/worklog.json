@@ -25,7 +25,7 @@
   "removed": "Đã xóa bản ghi.",
   "updated": "Đã cập nhật giờ.",
   "saved": "Đã lưu nháp.",
-  "partial": "Các mục thành công đã được tách khỏi nháp. Đồng bộ và kiểm tra Jira trước khi gửi lại.",
+  "partial": "Chỉ các mục đã xác nhận mới được bỏ khỏi danh sách nháp.",
   "sent": "Đã ghi giờ lên Jira.",
   "minutes": "Phút",
   "subtitle": "Theo dõi thời gian và ghi giờ cho từng công việc.",

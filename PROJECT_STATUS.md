@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật lần cuối: 2026-12-15
+Cập nhật lần cuối: 2026-12-16
 
 Tài liệu bàn giao nhanh cho người phát triển và AI. README là hướng dẫn sử dụng; hãy cập nhật file này khi thay đổi trạng thái task, kiến trúc hoặc giới hạn đã biết.
 
@@ -95,8 +95,13 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 - Ứng dụng không sao chép mọi trình sửa trường và màn hình workflow của Jira. Chỉ các dạng metadata nêu trên được xử lý; trường bắt buộc khác vẫn cần hoàn tất trong Jira.
 - Tùy chọn giới hạn bình luận không tự tải danh sách nhóm/vai trò. Cần nhập đúng tên Jira và có quyền tương ứng.
 - Lịch sử bình luận tải theo yêu cầu, mỗi lần 20 mục, để tránh tải toàn bộ lịch sử không giới hạn khi mở ticket.
+- Nếu Jira không xác nhận lần tạo worklog và chưa tìm thấy dấu của bản nháp, ứng dụng không gửi lại lệnh tạo. Lần gửi lại cùng nháp chỉ kiểm tra Jira. Dấu gửi lưu theo hồ sơ trình duyệt và không còn nếu xóa dữ liệu site.
 
 ## Kiểm tra đã chạy
+
+- Đã sửa bốn lỗi phát hiện khi rà soát: chống gửi trùng worklog bằng dấu trên Jira và lịch sử lần gửi cục bộ; cứu dữ liệu worklog còn đọc được và sao lưu dữ liệu hỏng trước lần lưu tiếp theo; bỏ phản hồi sprint cũ sau khi đặt lại; cho phép ảnh Jira từ các miền Atlassian quy định trong CSP bản web. `tsc --noEmit`, `git diff --check`, chẩn đoán các tệp TypeScript đã sửa và 23 test Node đạt (gồm 4 test hồi quy worklog). Chrome headless dùng Jira giả lập đã kiểm tra Dashboard khi dữ liệu hỏng, sao lưu dữ liệu, giữ nháp khi gửi trực tiếp từ Calendar, đối chiếu thay vì gửi lần hai sau reload và reset sprint khi phản hồi đến muộn. Đã kiểm tra header CSP trên máy chủ web cục bộ. Chưa build web/extension và chưa kiểm tra trên Jira thật; còn cần xác nhận Jira trả về dấu worklog khi đối chiếu và ảnh hồ sơ tải được với tài khoản thật.
+- Flag/Config có luồng chọn ticket Jira rồi tạo đề xuất: đọc detail (tiêu đề, mô tả ADF, nhãn), suy ra theo rule cục bộ, giữ phần chỉnh tay tùy chọn. Không tự đặt scope/giá trị Config nếu thiếu dữ liệu, không ghi Jira/DB. TypeScript, `git diff --check` và 19 test Node đạt; Chrome headless 390 px với Jira giả lập xác nhận ticket hiện tại tự điền, sinh ON/OFF, sinh CONFIG giá trị 0 và không sinh SQL khi thiếu giá trị. Chưa build extension hoặc thử Jira thật.
+- Rà soát dự án: Chrome headless đã mở cả tám mục điều hướng ở 1440 px/100% và 390 px/150% với API giả lập, không lỗi JS hoặc cuộn ngoài Dashboard. Bốn lỗi phát hiện khi rà soát đã sửa và kiểm tra ở lượt tiếp theo như ghi ở trên.
 
 - AI Assistant: tăng khoảng cách giữa các nhóm nhập/nút thao tác, tách khối SQL và nút sao chép, xếp form một cột khi vùng nội dung hẹp. Chrome headless với Jira giả lập đã đo khoảng cách ở 1440 px/100% và 390 px/150% cho Flag/Config và Review Comment; không tràn ngang. `tsc --noEmit`, `git diff --check` và chẩn đoán CSS đạt. Chưa build extension hoặc thử Jira thật.
 

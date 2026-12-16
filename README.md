@@ -76,7 +76,8 @@ Danh sách kết quả hiển thị thêm project, người được giao và av
 
 Mục **AI Assistant** chạy kiểm tra cục bộ, không kết nối mô hình AI và không tự ghi Jira.
 
-- **Flag / Config** dùng quy tắc từ Nex Dev Assistant v0.3.0: feature flag theo `ff.<scope>.<feature>.enabled`, sinh hai file SQL ON/OFF; config theo `config.<scope>.<description>`, sinh một file SQL và không tự đặt giá trị mặc định. Nhập phạm vi hoặc dùng marker trên tiêu đề Jira (ví dụ `[PSBO]` → `partner`). Chọn các đích DEV-ENV, QAT-ENV, STG-ENV, IW hoặc PSG.
+- **Flag / Config:** chọn ticket từ danh sách, nhập mã Jira hoặc dùng ticket hiện tại đã điền sẵn. Công cụ đọc tiêu đề, mô tả và nhãn; áp dụng quy tắc Nex Dev Assistant v0.3.0 để sinh hai file SQL ON/OFF theo `ff.<scope>.<feature>.enabled` hoặc một file theo `config.<scope>.<description>`. Ví dụ, marker `[PSBO]` là `partner`; trong mô tả có thể dùng `Scope: partner`, `Type: config`, `Config key: config.partner.request-timeout` và `Default value: 0` để cung cấp dữ liệu rõ ràng.
+- Nếu ticket thiếu phạm vi, loại không rõ hoặc Config chưa nêu giá trị, công cụ không tạo SQL giả định. Bổ sung dữ liệu ở **Điều chỉnh tùy chọn**, nơi cũng có thể đổi môi trường và procedure. Mặc định chọn DEV-ENV, QAT-ENV và STG-ENV, có thể chọn thêm IW hoặc PSG.
 - SQL dùng sáu tham số theo extension cũ. Các môi trường được gộp bằng dấu phẩy; `LAST_UPDATE_BY` lấy mã ticket hoặc `NULL`. Tên procedure mặc định là `up_dba_insert` và có thể đổi cho repo dùng tên khác. Có thể sao chép từng file SQL hoặc lệnh PowerShell tạo file theo cấu trúc repo cũ. Ứng dụng không tự tạo file, chạy PowerShell, kết nối DB hay thực thi procedure.
 - **Rà soát bình luận:** dùng trong AI Assistant hoặc từ ô soạn bình luận trong **Chi tiết ticket**. Checklist chỉ phát hiện dấu hiệu nhắc đến môi trường, bằng chứng và bước tiếp theo; không xác minh các tuyên bố. Có thể xem và áp dụng đề xuất bỏ dòng trống ở đầu/cuối bản nháp. Công cụ không tự đăng và không thay đổi phạm vi hiển thị bình luận.
 
@@ -126,15 +127,15 @@ Nhãn **CSV · Chỉ trên máy** cho biết giờ và ticket lưu tại trình 
 - **Worklog** có mục tiêu 8 giờ/ngày và 40 giờ/tuần, từ thứ Hai đến Chủ nhật theo giờ trên máy. Chọn ngày cần ghi. Giờ nháp có màu vàng, chưa tính vào mục tiêu.
 - **Ghi giờ** nhận `1.5h`, `1,5`, `1h30m`, `90m`, `1:30` hoặc giờ bắt đầu/kết thúc cùng ngày và số phút nghỉ. Khoảng nghỉ được trừ khỏi tổng số phút. Cảnh báo trùng giờ so sánh các khoảng từ lúc bắt đầu đến lúc bắt đầu cộng thời lượng làm việc trong tuần đang tải.
 - **Bộ đếm** cho phép tạm dừng, tiếp tục và dừng. Khi dừng, thời gian thực làm được làm tròn tới phút gần nhất, tối thiểu một phút. Bản nháp có thể chỉnh lại. Worklog được tính vào ngày bắt đầu.
-- **Gửi lên Jira** cho phép chọn từng nháp của tuần. Mỗi mục được gửi riêng. Nếu lỗi, hãy đồng bộ và đối chiếu trước khi gửi lại vì Jira có thể đã nhận yêu cầu. Việc sửa hoặc xóa giờ đã ghi tác động trực tiếp tới Jira. Ứng dụng giữ nguyên Remaining Estimate.
+- **Gửi lên Jira** cho phép chọn từng nháp của tuần. Mỗi mục được gửi riêng; gửi trực tiếp từ Calendar cũng lưu nháp trước để không mất sau khi tải lại. Nếu Jira chưa xác nhận kết quả, gửi lại cùng nháp chỉ đối chiếu bản ghi cũ, không tạo thêm. Nếu vẫn không xác nhận được, hãy kiểm tra ticket trong Jira trước khi tạo nháp mới. Việc sửa hoặc xóa giờ đã ghi tác động trực tiếp tới Jira. Ứng dụng giữ nguyên Remaining Estimate.
 - **Bảng giờ** nhóm theo ticket, chỉ cộng worklog của bạn. CSV gồm cả nháp với cột trạng thái riêng. **Sao chép ngày** tạo nội dung báo cáo từ các bản ghi trong ngày.
 - **Mẫu ghi chú**: trong trình sửa worklog, chọn ghi chú gần đây của cùng project trong tuần đang xem hoặc lưu ghi chú hiện tại thành mẫu có tên. Mẫu được lưu cục bộ theo site/tài khoản và có thể xóa; chúng chỉ điền vào bản nháp, không tự gửi Jira.
 
-Nháp và bộ đếm lưu trong localStorage của hồ sơ trình duyệt theo site và tài khoản. Dữ liệu này có thể gồm tiêu đề ticket và ghi chú. Xóa dữ liệu site trong trình duyệt sẽ xóa nháp cục bộ. Sử dụng một tab khi xử lý nháp. Ứng dụng không gửi dữ liệu đến dịch vụ AI.
+Nháp, bộ đếm và dấu lần gửi lưu trong localStorage của hồ sơ trình duyệt theo site và tài khoản. Khi dữ liệu worklog bị hỏng, Dashboard vẫn mở được và hiển thị phần dữ liệu đọc được. Trước lần lưu tiếp theo, dữ liệu gốc được giữ ở khóa có hậu tố `:recovery:<timestamp>`. Dữ liệu có thể gồm tiêu đề ticket và ghi chú; xóa dữ liệu site cũng xóa nháp, bản sao và dấu lần gửi. Ứng dụng không gửi dữ liệu đến dịch vụ AI.
 
 ## Công cụ nâng cao trong báo cáo
 
-- **Dự báo sprint** tải issue và ngày sprint từ Jira, rồi so sánh estimate còn lại với worklog team trong 7 ngày gần nhất. Dự báo hoàn tất theo ngày làm việc và đánh dấu nguy cơ trễ khi sprint có ngày kết thúc. Phần worklog team giới hạn 100 issue.
+- **Dự báo sprint** tải issue và ngày sprint từ Jira, rồi so sánh estimate còn lại với worklog team trong 7 ngày gần nhất. Có thể đặt lại bộ lọc khi đang tải; phản hồi cũ không áp dụng lại bộ lọc. Dự báo hoàn tất theo ngày làm việc và đánh dấu nguy cơ trễ khi sprint có ngày kết thúc. Phần worklog team giới hạn 100 issue.
 - **Đối chiếu worklog** kiểm tra thủ công worklog của bạn trong khoảng ngày đang chọn. Lần đầu lưu baseline cục bộ; lần sau báo mục được thêm, sửa hoặc xóa. Tính năng chỉ đọc Jira và lưu snapshot metadata tối thiểu trong hồ sơ trình duyệt.
 - **Ticket tồn đọng** lọc ticket chưa hoàn thành trong tối đa 12 project, đánh dấu quá hạn, lâu chưa cập nhật, chưa giao hoặc có từ khóa trạng thái/nhãn thể hiện bị chặn. Tải tối đa 50 ticket mỗi lần.
 - Trang đang chọn được lưu theo site/tài khoản và phục hồi sau khi tải lại.

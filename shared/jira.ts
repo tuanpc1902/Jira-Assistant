@@ -11,7 +11,8 @@ export function requireValue(ok: unknown, message: string): asserts ok {
 
 export interface JiraConnection {
   user: { id: string };
-  sent: Map<string, Promise<any>>;
+  // null means Jira might have accepted the create; only reads may follow.
+  sent: Map<string, Promise<ReturnType<typeof log>> | null>;
   request: (path: string, method?: string, data?: unknown) => Promise<any>;
   requestAgile?: (path: string, method?: string, data?: unknown) => Promise<any>;
 }
@@ -212,11 +213,48 @@ export async function report(s: JiraConnection, start: number, end: number) {
   return { logs, issues: items };
 }
 
+const draftProperty = 'jira-assistant.worklog-draft.v1';
+
+export function worklogCreateRejected(error: unknown) {
+  return error instanceof Problem && [400, 401, 403, 404, 409, 413, 422, 429].includes(error.status);
+}
+
+async function reconcileWorklog(s: JiraConnection, path: string, entry: { id: string; start: number; key: string; title: string }) {
+  const { id, start } = entry;
+  requireValue(Number.isSafeInteger(start) && start > 0 && start <= Date.now(), 'errors:start');
+  let offset = 0;
+  while (true) {
+    const page = await api(s, `${path}?startedAfter=${Math.max(0, start - 1000)}&startedBefore=${start + 1000}&maxResults=100&startAt=${offset}&expand=properties`);
+    const rows: any[] = page.worklogs;
+    const match = rows.find((row) => row?.author?.accountId === s.user.id && row.id &&
+      Number.isFinite(Date.parse(row.started)) && Number.isFinite(row.timeSpentSeconds) &&
+      Array.isArray(row.properties) && row.properties.some((property: any) => property?.key === draftProperty && property.value?.id === id));
+    if (match) return log(match, entry);
+    offset += rows.length;
+    if (!rows.length || offset >= page.total) break;
+  }
+  throw new Problem(503, 'errors:worklogUnconfirmed');
+}
+
 export async function mutate(s: JiraConnection, b: any) {
   const { key, id, seconds, start, note, updated, action } = b;
   requireValue(/^[A-Z][A-Z0-9_]*-\d+$/.test(key), 'errors:key');
   const path = '/issue/' + key + '/worklog';
   const create = action === 'create';
+  if (create) {
+    requireValue(/^[a-f0-9-]{36}$/.test(id), 'errors:draft');
+    const previous = s.sent.get(id);
+    if (previous) return previous;
+    if (b.reconcile === true || previous === null) {
+      const reading = reconcileWorklog(s, path, b);
+      s.sent.set(id, reading);
+      try { return await reading; }
+      catch {
+        s.sent.set(id, null);
+        throw new Problem(503, 'errors:worklogUnconfirmed');
+      }
+    }
+  }
   if (!create) {
     requireValue(/^\d+$/.test(id) && ['edit', 'delete'].includes(action), 'errors:worklog');
     const old = await api(s, path + '/' + id);
@@ -257,20 +295,24 @@ export async function mutate(s: JiraConnection, b: any) {
       s,
       path + (create ? '' : '/' + id) + '?adjustEstimate=leave',
       create ? 'POST' : 'PUT',
-      data,
+      create ? { ...data, properties: [{ key: draftProperty, value: { id } }] } : data,
     );
+    if (create && (!r?.id || !Number.isFinite(Date.parse(r.started)) || !Number.isFinite(r.timeSpentSeconds))) {
+      throw new Problem(502, 'errors:response');
+    }
     return log(r, b);
   };
   if (!create) return submit();
-  requireValue(/^[a-f0-9-]{36}$/.test(id), 'errors:draft');
-  const previous = s.sent.get(id);
-  if (previous) return previous;
-  const sending = submit();
+  const sending = submit().catch((error) => {
+    if (worklogCreateRejected(error)) throw error;
+    return reconcileWorklog(s, path, b).catch(() => { throw new Problem(503, 'errors:worklogUnconfirmed'); });
+  });
   s.sent.set(id, sending);
   try {
     return await sending;
   } catch (e) {
-    s.sent.delete(id);
+    if (worklogCreateRejected(e)) s.sent.delete(id);
+    else s.sent.set(id, null);
     throw e;
   }
 }

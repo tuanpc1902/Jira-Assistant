@@ -6,7 +6,6 @@ export type Session = JiraConnection & {
   base: string;
   auth: () => Promise<string>;
   user: Account;
-  sent: Map<string, Promise<any>>;
   lastSeen: number;
 };
 
