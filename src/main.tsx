@@ -1,10 +1,12 @@
 import { tr } from './i18n';
 import { Calendar } from './Calendar';
 import { Report } from './Report';
+import { CapacityPlanner } from './CapacityPlanner';
+import { AssistantReview } from './AssistantReview';
 import { TicketDetails } from './TicketDetails';
 import { CalendarRange, Monitor, Languages } from 'lucide-react';
 import { language, setLanguage } from './i18n';
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   BookOpenCheck,
@@ -13,6 +15,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
   CircleCheck,
   Clock3,
   Cloud,
@@ -21,6 +24,7 @@ import {
   Download,
   ExternalLink,
   FilePenLine,
+  FileCheck2,
   Info,
   ListChecks,
   MoreHorizontal,
@@ -29,10 +33,11 @@ import {
   Play,
   Plus,
   RefreshCw,
-  Search,
   Send,
   Sun,
   Trash2,
+  TriangleAlert,
+  Users,
   X,
 } from 'lucide-react';
 import '@fontsource-variable/inter/index.css';
@@ -58,11 +63,115 @@ import {
   dateVN,
   overlaps,
 } from './model';
-import { Connection, Editor, Kind, Modal, Picker, Stopwatch, timePassed } from './components';
+import { AccountAvatar, Connection, Editor, Kind, LoadingStatus, Modal, Picker, Stopwatch, TicketSearchInput, ticketSuggestions, timePassed } from './components';
 import { inCsvMode, savedIssues, setCsvMode } from './offline';
 import { isExtension } from './browserJira';
 import { validateWorklogPolicy } from './worklogPolicy';
 import { recordWorklogAction } from './worklogAudit';
+import { buildIssueJql, readIssueJqlPresets, type IssueJqlFields, type IssueJqlPreset } from './jqlBuilder';
+import { PanelLeftClose, Settings } from 'lucide-react';
+import { useUIPreferences, WorkspaceSettings } from './WorkspaceSettings';
+import './dashboard.css';
+
+type ToastTone = 'success' | 'info' | 'warning' | 'error';
+type ToastAction = { label: string; onSelect: () => void };
+type ToastItem = {
+  id: number;
+  message: string;
+  tone: ToastTone;
+  duration: number;
+  count: number;
+  action?: ToastAction;
+};
+type ToastOptions = { tone?: ToastTone; action?: ToastAction };
+
+const toastDurations: Record<ToastTone, number> = {
+  success: 4800,
+  info: 6000,
+  warning: 9000,
+  error: 0,
+};
+
+function ToastCard({ item, queued, dismiss }: { item: ToastItem; queued: number; dismiss: (id: number) => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const remaining = useRef(item.duration);
+  const startedAt = useRef<number | null>(null);
+  const paused = hovered || focused;
+
+  useEffect(() => {
+    if (!item.duration || paused) return;
+    startedAt.current = performance.now();
+    const timer = window.setTimeout(() => dismiss(item.id), remaining.current);
+    return () => window.clearTimeout(timer);
+  }, [dismiss, item.duration, item.id, paused]);
+
+  function pauseTimer() {
+    if (!paused && item.duration && startedAt.current !== null) {
+      remaining.current = Math.max(0, remaining.current - (performance.now() - startedAt.current));
+    }
+  }
+
+  const Icon = item.tone === 'success'
+    ? CircleCheck
+    : item.tone === 'warning'
+      ? TriangleAlert
+      : item.tone === 'error'
+        ? CircleAlert
+        : Info;
+
+  return (
+    <div
+      className={`toast toast--${item.tone}`}
+      role={item.tone === 'error' ? 'alert' : 'status'}
+      aria-live={item.tone === 'error' ? 'assertive' : 'polite'}
+      aria-atomic="true"
+      onPointerEnter={() => { pauseTimer(); setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      onFocusCapture={() => { pauseTimer(); setFocused(true); }}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+      }}
+    >
+      <div className="toast-main">
+        <Icon aria-hidden="true" className="toast-icon" />
+        <div className="toast-copy">
+          <strong className="toast-title">{tr(`common:toast-${item.tone}`)}</strong>
+          <div className="toast-content-row">
+            <div className="toast-message">
+              {item.message}
+              {item.count > 1 && (
+                <span className="toast-repeat" aria-label={`${item.count} ${tr('common:times')}`}>
+                  ×{item.count}
+                </span>
+              )}
+              {queued > 0 && (
+                <span className="toast-queued" aria-label={`${queued} ${tr('common:notificationsWaiting')}`}>
+                  +{queued}
+                </span>
+              )}
+            </div>
+            {item.action && (
+              <button
+                type="button"
+                className="toast-action"
+                onClick={() => {
+                  dismiss(item.id);
+                  item.action?.onSelect();
+                }}
+              >
+                {item.action.label}<span aria-hidden="true"> →</span>
+              </button>
+            )}
+          </div>
+        </div>
+        <button type="button" className="icon toast-close" aria-label={tr('common:close')} onClick={() => dismiss(item.id)}>
+          <X aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function applyTheme(dark: boolean) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -136,41 +245,38 @@ function Preference({
     </details>
   );
 }
-function ThemeSwitch({ change }: { change: (v: 'vi' | 'en') => void }) {
-  const [theme, choose] = useState(preference);
+function ThemeSwitch({ change, theme, changeTheme }: {
+  change: (v: 'vi' | 'en') => void;
+  theme: string;
+  changeTheme: (v: string) => void;
+}) {
   return (
     <>
       <Preference
         label={tr('common:theme')}
         value={theme}
         options={['system', 'light', 'dark'].map((v) => [v, tr('common:' + v)])}
-        change={(v) => {
-          preference = v;
-          localStorage.setItem('ja-theme', v);
-          choose(v);
-          sync();
-        }}
+        change={changeTheme}
       >
         {theme === 'system' ? <Monitor /> : theme === 'dark' ? <Moon /> : <Sun />}
       </Preference>
-      <Preference
-        label={tr('common:language')}
-        value={language}
-        options={[
-          ['vi', 'Tiếng Việt'],
-          ['en', 'English'],
-        ]}
-        change={(v) => change(v === 'en' ? 'en' : 'vi')}
-      >
-        {language.toUpperCase()}
-      </Preference>
+      <button type="button" className="icon dashboard-language" title={tr('dashboard:switchLanguage')} aria-label={tr('dashboard:switchLanguage')} onClick={() => change(language === 'vi' ? 'en' : 'vi')}><img src={language === 'vi' ? '/assets/flag-vn.svg' : '/assets/flag-us.svg'} alt="" /></button>
     </>
   );
 }
 function App() {
+  const ui = useUIPreferences();
+  const [theme, chooseTheme] = useState(preference);
+  const [settingsOpen, showSettings] = useState(false);
+  function changeTheme(value: string) {
+    preference = ['light', 'dark'].includes(value) ? value : 'system';
+    try { localStorage.setItem('ja-theme', preference); } catch {}
+    chooseTheme(preference);
+    sync();
+  }
   const [user, set] = useState<User | null | undefined>();
   const [error, setError] = useState('');
-  const [connecting, showConnection] = useState(true);
+  const [connecting, showConnection] = useState(() => location.hash.startsWith('#oauth-'));
   const [, redraw] = useState(language);
   useEffect(() => {
     localStorage.removeItem('ja-v1-demo');
@@ -182,24 +288,39 @@ function App() {
         set(null);
       });
   }, []);
-  if (user === undefined) return <div className="loading">{tr('common:opening')}</div>;
+  if (user === undefined) return <div className="loading app-opening"><LoadingStatus label={tr('common:opening')} skeleton="dashboard" /></div>;
   if (!user && !inCsvMode())
     return (
-      <main className="wrap">
-        <div className="between">
-          <h1>Jira Assistant</h1>
-          <div className="row">
-            <ThemeSwitch
-              change={(v) => {
-                setLanguage(v);
-                redraw(v);
-              }}
-            />
+      <main className="welcome-shell">
+        <header className="welcome-header">
+          <a className="welcome-brand" href="/" aria-label="Jira Assistant">
+            <img src="/assets/sindri-mark.png" alt="" />
+            <span>Jira Assistant</span>
+          </a>
+          <div className="row welcome-tools">
+            <ThemeSwitch theme={theme} changeTheme={changeTheme} change={(v) => { setLanguage(v); redraw(v); }} />
+            <button type="button" className="icon" title={tr('dashboard:settings')} aria-label={tr('dashboard:settings')} onClick={() => showSettings(true)}><Settings /></button>
           </div>
-        </div>
-        <button className="button button-primary" onClick={() => showConnection(true)}>
-          {tr('connect:connect')}
-        </button>
+        </header>
+        <section className="welcome-content" aria-labelledby="welcome-title">
+          <div className="welcome-copy">
+            <h1 id="welcome-title">{tr('welcome:title')}</h1>
+            <p className="welcome-description">{tr('welcome:description')}</p>
+            <button type="button" className="button button-primary welcome-cta" onClick={() => showConnection(true)}>
+              <Cloud aria-hidden="true" />{tr('connect:connect')}<ChevronRight aria-hidden="true" />
+            </button>
+            {error && <p className="welcome-error" role="alert">{error}</p>}
+          </div>
+          <aside className="welcome-preview" aria-label={tr('welcome:previewLabel')}>
+            <div className="welcome-preview-top"><span><span className="welcome-online-dot" />{tr('welcome:previewStatus')}</span><span>•••</span></div>
+            <div className="welcome-preview-title"><div className="welcome-preview-logo"><img src="/assets/sindri-mark.png" alt="" /></div><div><strong>Jira Assistant</strong><small>{tr('welcome:previewSubtitle')}</small></div></div>
+            <div className="welcome-preview-rule" />
+            <div className="welcome-preview-metric"><div><small>{tr('welcome:previewMetric')}</small><strong>08:00 <span>/ 08:00</span></strong></div><div className="welcome-preview-ring"><CircleCheck aria-hidden="true" /></div></div>
+            <div className="welcome-preview-bar"><i /></div>
+            <div className="welcome-preview-task"><span><Check aria-hidden="true" /></span><div><small>JIRA-248</small><strong>{tr('welcome:previewTask')}</strong></div><b>2h 30m</b></div>
+            <div className="welcome-preview-task is-muted"><span><Clock3 aria-hidden="true" /></span><div><small>JIRA-251</small><strong>{tr('welcome:previewDraft')}</strong></div><b>1h 15m</b></div>
+          </aside>
+        </section>
         {connecting && (
           <Connection
             user={null}
@@ -216,12 +337,26 @@ function App() {
             }}
           />
         )}
+        {settingsOpen && (
+          <Modal title={tr('dashboard:settings')} close={() => showSettings(false)}>
+            <WorkspaceSettings
+              {...ui}
+              theme={theme}
+              changeTheme={changeTheme}
+              changeLanguage={(value) => { setLanguage(value); redraw(value); }}
+            />
+          </Modal>
+        )}
       </main>
     );
   return (
     <Work
       key={user?.scope || 'csv'}
       user={user}
+      ui={ui}
+      theme={theme}
+      changeTheme={changeTheme}
+      changeLanguage={(value) => { setLanguage(value); redraw(value); }}
       setUser={(u) => {
         setError('');
         showConnection(true);
@@ -230,16 +365,45 @@ function App() {
     />
   );
 }
-function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) => void }) {
+
+function readDashboardPage(key: string) {
+  try {
+    const value = Number(localStorage.getItem(key));
+    return Number.isInteger(value) && value >= 0 && value <= 7 ? value : 0;
+  } catch { return 0; }
+}
+function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
+  user: User | null;
+  setUser: (v: User | null) => void;
+  ui: ReturnType<typeof useUIPreferences>;
+  theme: string;
+  changeTheme: (v: string) => void;
+  changeLanguage: (v: 'vi' | 'en') => void;
+}) {
   const [, redraw] = useState(language);
-  const tabs = [tr('common:worklog'), tr('ticket:issues'), tr('common:sheet'), tr('common:calendar'), tr('report:title')];
-  const titles = [tr('worklog:title'), tr('ticket:title'), tr('worklog:weekly'), tr('calendar:title'), tr('report:title')];
+  const [pageInfoOpen, setPageInfoOpen] = useState(false);
+  const pageInfoRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (theme !== 'system') return;
+    const updateThemeIcon = () => redraw(language);
+    scheme.addEventListener('change', updateThemeIcon);
+    return () => scheme.removeEventListener('change', updateThemeIcon);
+  }, [theme]);
+  const darkTheme = document.documentElement.dataset.theme === 'dark';
+  const tabs = [tr('common:worklog'), tr('ticket:issues'), tr('common:sheet'), tr('common:calendar'), tr('report:title'), tr('capacity:title'), tr('dashboard:settings'), tr('assistant:title')];
+  const descriptions = [tr('worklog:subtitle'), tr('ticket:subtitle'), tr('worklog:sheetIntro'), tr('calendar:subtitle'), tr('report:subtitle'), tr('capacity:subtitle'), tr('dashboard:settingsSubtitle'), tr('assistant:subtitle')];
+  const tabIcons = [BookOpenCheck, ListChecks, CalendarDays, CalendarRange, ChartNoAxesCombined, Users, Settings, FileCheck2];
   const offline = !user && inCsvMode();
   const localAction = tr('csv:save');
+  const selectedPageKey = `ja-dashboard-page-v1:${user ? `${encodeURIComponent(user.site)}:${encodeURIComponent(user.id)}` : 'offline'}`;
   const [now, setNow] = useState(Date.now()),
     today = day(now);
   const [date, select] = useState(today),
-    [tab, go] = useState(0);
+    [tab, go] = useState(() => readDashboardPage(selectedPageKey));
+  useEffect(() => { setPageInfoOpen(false); }, [tab]);
+  useEffect(() => {
+    try { localStorage.setItem(selectedPageKey, String(tab)); } catch { /* Keep the selection for this page session. */ }
+  }, [selectedPageKey, tab]);
   const first = monday(date),
     days = weekdays().map((_, i) => add(first, i)),
     next = add(first, 7);
@@ -251,24 +415,85 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
   const current = useRef(store);
   const [server, setServer] = useState<Log[]>([]),
     [issues, setIssues] = useState<Issue[]>(() => (user ? [] : savedIssues()));
-  const [loading, load] = useState(false),
+  const [loading, load] = useState(!!user),
     [ready, mark] = useState(!user),
     [syncError, fail] = useState(''),
     [refresh, reload] = useState(0);
   const [query, type] = useState(''),
     [queryError, hint] = useState(''),
     [results, found] = useState<Issue[] | null>(null);
-  const [syncMode, setMode] = useState(() => localStorage.getItem('ja-sync') || 'manual');
+  const [searching, setSearching] = useState(false);
+  const searchVersion = useRef(0);
+  const presetStorageKey = `ja-jql-presets-v1:${encodeURIComponent(user?.site || 'offline')}:${encodeURIComponent(user?.id || 'local')}`;
+  const [jqlBuilderOpen, setJqlBuilderOpen] = useState(false),
+    [jqlFields, setJqlFields] = useState<IssueJqlFields>({ project: '', assignee: 'current', assigneeText: '', status: '', issueType: '', summary: '', includeDone: false }),
+    [jqlPresets, setJqlPresets] = useState<IssueJqlPreset[]>(() => readIssueJqlPresets(localStorage.getItem(presetStorageKey))),
+    [jqlPresetName, setJqlPresetName] = useState(''),
+    [selectedJqlPreset, setSelectedJqlPreset] = useState('');
+  const builtJql = buildIssueJql(jqlFields);
+  const jqlMode = !!user && query.trimStart().startsWith('jql:');
+  useEffect(() => {
+    try { localStorage.setItem(presetStorageKey, JSON.stringify(jqlPresets)); } catch { /* Presets remain available in this tab. */ }
+  }, [presetStorageKey, jqlPresets]);
+  const [syncMode, setMode] = useState(() => {
+    const saved = localStorage.getItem('ja-sync');
+    return saved === '3000' || saved === '5000' ? saved : 'manual';
+  });
+  function changeSyncMode(value: string) {
+    const next = value === '3000' || value === '5000' ? value : 'manual';
+    localStorage.setItem('ja-sync', next);
+    setMode(next);
+    stopPolling(false);
+  }
   const [pollFailed, stopPolling] = useState(false);
   const [popup, show] = useState(!user && location.hash.startsWith('#oauth-') ? 'connect' : ''),
     [editing, edit] = useState<Log | null>(null),
     [menu, open] = useState('');
-  const [notice, tell] = useState(
-      user && location.hash === '#oauth-connected'
-        ? tr('connect:connected') + ' ' + user.site + ' · OAuth'
-        : '',
-    ),
-    [busy, wait] = useState(false),
+  const toastSequence = useRef(1);
+  const [toasts, setToasts] = useState<ToastItem[]>(() => {
+    if (!user || location.hash !== '#oauth-connected') return [];
+    return [{
+      id: 0,
+      message: tr('connect:connected') + ' ' + user.site + ' · OAuth',
+      tone: 'success',
+      duration: toastDurations.success,
+      count: 1,
+    }];
+  });
+  const tell = useCallback((message: string, options: ToastOptions = {}) => {
+    if (!message) {
+      setToasts([]);
+      return;
+    }
+    const tone = options.tone || 'info';
+    const item: ToastItem = {
+      id: toastSequence.current++,
+      message,
+      tone,
+      duration: toastDurations[tone],
+      count: 1,
+      action: options.action,
+    };
+    setToasts((current) => {
+      const duplicate = current.find((entry) => entry.message === message && entry.tone === tone);
+      if (duplicate) {
+        return current.map((entry) => entry.id === duplicate.id ? { ...entry, count: entry.count + 1 } : entry);
+      }
+      const next = [...current, item];
+      if (next.length <= 4) return next;
+      const priority: Record<ToastTone, number> = { info: 0, success: 1, warning: 2, error: 3 };
+      let discard = 1;
+      for (let index = 2; index < next.length; index++) {
+        if (priority[next[index].tone] < priority[next[discard].tone]) discard = index;
+      }
+      if (priority[tone] <= priority[next[discard].tone]) return current;
+      return next.filter((_, index) => index !== discard);
+    });
+  }, []);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((item) => item.id !== id));
+  }, []);
+  const [busy, wait] = useState(false),
     [err, error] = useState('');
   const [chosen, choose] = useState<string[]>([]);
   const [ticket, viewTicket] = useState('');
@@ -323,11 +548,6 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
     const id = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => {
-    if (!notice) return;
-    const timeout = setTimeout(() => tell(''), 4200);
-    return () => clearTimeout(timeout);
-  }, [notice]);
   useEffect(() => {
     function changed(e: StorageEvent) {
       if (e.key === key && e.newValue) {
@@ -407,7 +627,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
   }
   function pick(i: Issue) {
     if (timer) {
-      tell(tr('timer:stop'));
+      tell(tr('timer:stop'), { tone: 'warning' });
       return;
     }
     const start = Date.now();
@@ -449,7 +669,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
     changeDate(day(timer.start));
     edit(l);
     show('editor');
-    tell(tr('timer:rounded'));
+    tell(tr('timer:rounded'), { tone: 'info' });
   }
   async function send(l: Log, action: string) {
     if (action === 'create') {
@@ -495,7 +715,10 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
       } else
         save({ ...state, logs: [...state.logs.filter((r) => r.id !== l.id), ...(remove ? [] : [l])] });
       changeDate(day(l.start));
-      tell(remove ? tr('worklog:removed') : l.synced ? tr('worklog:updated') : tr('worklog:saved'));
+      tell(remove ? tr('worklog:removed') : l.synced ? tr('worklog:updated') : tr('worklog:saved'), {
+        tone: 'success',
+        action: remove ? undefined : { label: tr('common:viewTimesheet'), onSelect: () => go(2) },
+      });
     });
   }
   function postFromCalendar(entry: Log) {
@@ -506,7 +729,10 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
       save({ ...state, logs: state.logs.filter((row) => row.id !== entry.id) });
       changeDate(day(entry.start));
       reload((n) => n + 1);
-      tell(tr('worklog:sent'));
+      tell(tr('worklog:sent'), {
+        tone: 'success',
+        action: { label: tr('common:viewTimesheet'), onSelect: () => go(2) },
+      });
     });
   }
   function submit() {
@@ -525,7 +751,10 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
           throw new Error(errorText(e) + ' ' + tr('worklog:partial'));
         }
       }
-      tell(user ? tr('worklog:sent') : tr('csv:saved'));
+      tell(user ? tr('worklog:sent') : tr('csv:saved'), {
+        tone: 'success',
+        action: { label: tr('common:viewTimesheet'), onSelect: () => go(2) },
+      });
     });
   }
   function review(list: Log[]) {
@@ -535,16 +764,18 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
   function link(k: string) {
     return 'https://' + user?.site + '/browse/' + encodeURIComponent(k);
   }
-  async function search() {
+  async function search(searchText = query) {
     if (!user) {
       found(
-        issues.filter((i) => (i.key + ' ' + i.title).toLowerCase().includes(query.trim().toLowerCase())),
+        issues.filter((i) => (i.key + ' ' + i.title).toLowerCase().includes(searchText.trim().toLowerCase())),
       );
       return;
     }
-    hint(tr('ticket:searching'));
+    const version = ++searchVersion.current;
+    hint('');
+    setSearching(true);
     try {
-      const q = query.trim();
+      const q = searchText.trim();
       const jql = !q
         ? defaults
         : /^[a-z][a-z0-9_]*-\d+$/i.test(q)
@@ -553,11 +784,27 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
             ? q.slice(4)
             : 'summary ~ ' + JSON.stringify(q) + ' ORDER BY updated DESC';
       const r = await api<{ items: Issue[]; more: boolean }>('issues', { scope: user.scope, jql });
+      if (version !== searchVersion.current) return;
       found(r.items);
       hint(r.more ? tr('ticket:limit') : '');
     } catch (e) {
-      hint(errorText(e));
+      if (version === searchVersion.current) hint(errorText(e));
+    } finally {
+      if (version === searchVersion.current) setSearching(false);
     }
+  }
+  function runJql(jql: string) {
+    const value = `jql: ${jql}`;
+    type(value);
+    void search(value);
+  }
+  function saveJqlPreset() {
+    const name = jqlPresetName.trim();
+    if (!name || !user) return;
+    const preset = { id: crypto.randomUUID(), name, jql: builtJql };
+    setJqlPresets([preset, ...jqlPresets.filter((row) => row.name !== name)].slice(0, 30));
+    setSelectedJqlPreset(preset.id);
+    setJqlPresetName('');
   }
   function csv() {
     const body = [
@@ -592,70 +839,93 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   const readyState = user && !ready;
+  const loadingWeek = loading && !!readyState && !syncError;
   const currentIssues = results ?? issues;
   const byTicket = Array.from(new Set(logs.map((x) => x.key)));
   const progress = Math.min(1, weektime / 144000);
   const dateIndex = days.indexOf(date);
   const percent = Math.min(1, dailytime / 28800);
+  const BrandElement = ui.settings.sidebar === 'icon' ? 'button' : 'div';
 
   return (
-    <div className="app-shell" onClick={() => open('')}>
-      <header className="topbar">
-        <div className="wrap bar">
-          <div className="brand-lockup">
+    <div className="app-shell dashboard-shell" data-nav={ui.settings.sidebar} data-content-width={ui.settings.contentWidth}
+      onClick={(event) => {
+        open('');
+        if (!pageInfoRef.current?.contains(event.target as Node)) setPageInfoOpen(false);
+      }}>
+      <a className="dashboard-skip" href="#workspace-content">{tr('dashboard:skip')}</a>
+      <div className="dashboard-sidebar">
+        <div className="dashboard-sidebar-head">
+          <BrandElement className="brand-lockup dashboard-brand" title={ui.settings.sidebar === 'icon' ? tr('dashboard:expand') : undefined} aria-label={ui.settings.sidebar === 'icon' ? tr('dashboard:expand') : undefined} onClick={ui.settings.sidebar === 'icon' ? () => ui.change({ sidebar: 'detail' }) : undefined}>
             <img
               className="brand-mark"
               width="38"
               height="38"
               src="/assets/sindri-mark.png"
-              alt="Sindri"
+              alt=""
             />
             <div>
               <div className="brand-name">Jira Assistant</div>
-              <div className="brand-caption">
-                {isExtension ? tr('common:extension') : tr('common:workspace')}
-              </div>
             </div>
-          </div>
-          <nav className="main-nav" aria-label={tr('common:nav')}>
-            {[BookOpenCheck, ListChecks, CalendarDays, CalendarRange, ChartNoAxesCombined].map((Icon, i) => (
-              <button
-                key={i}
-                className={tab === i ? 'nav-tab active' : 'nav-tab'}
-                aria-current={tab === i ? 'page' : undefined}
-                onClick={() => go(i)}
-              >
-                <Icon />
-                {tabs[i]}
-              </button>
-            ))}
+          </BrandElement>
+          <button type="button" className="dashboard-toggle" aria-label={tr('dashboard:collapse')} title={tr('dashboard:collapse')} onClick={() => ui.change({ sidebar: 'icon' })}>
+            <PanelLeftClose aria-hidden="true" />
+          </button>
+        </div>
+          <nav id="dashboard-navigation" className="dashboard-nav" aria-label={tr('common:nav')}>
+            {[0, 1, 2, 3, 4, 5, 7, 6].map((i) => {
+              const Icon = tabIcons[i];
+              return (
+                <button
+                  key={i}
+                  className={(tab === i ? 'dashboard-nav-item active' : 'dashboard-nav-item') + (i === 6 ? ' dashboard-settings-link' : '')}
+                  aria-current={tab === i ? 'page' : undefined}
+                  aria-label={tabs[i]}
+                  title={tabs[i]}
+                  onClick={(event) => { go(i); event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}
+                >
+                  <Icon aria-hidden="true" />
+                  <span className="dashboard-nav-label">{tabs[i]}</span>
+                </button>
+              );
+            })}
           </nav>
-          <div className="row account">
-            <ThemeSwitch
-              change={(v) => {
-                setLanguage(v);
-                redraw(v);
-                tell('');
-              }}
-            />
-            {user && (
-              <Preference
-                label={tr('connect:syncMode')}
-                value={syncMode}
-                options={[
-                  ['manual', tr('connect:manual')],
-                  ['3000', tr('connect:auto3')],
-                  ['5000', tr('connect:auto5')],
-                ]}
-                change={(v) => {
-                  localStorage.setItem('ja-sync', v);
-                  setMode(v);
-                  stopPolling(false);
-                }}
-              >
-                {syncMode === 'manual' ? <Clock3 /> : Number(syncMode) / 1000 + 's'}
-              </Preference>
-            )}
+          <div className="dashboard-sidebar-note"><span className="status-dot" /><span className="dashboard-nav-label">{offline ? tr('csv:device') : tr('dashboard:workspace')}</span></div>
+      </div>
+      <header className="dashboard-topbar">
+          <div className="dashboard-breadcrumb">
+            <span>{tr('dashboard:workspace')}</span><ChevronRight /><strong>{tabs[tab]}</strong>
+            <span
+              ref={pageInfoRef}
+              className="dashboard-page-info"
+              onPointerLeave={(event) => { if (event.pointerType !== 'touch') setPageInfoOpen(false); }}
+              onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPageInfoOpen(false); }}
+              onKeyDown={(event) => { if (event.key === 'Escape') setPageInfoOpen(false); }}
+            >
+              <button type="button" className="icon" aria-label={tr('dashboard:pageInfo')} aria-expanded={pageInfoOpen}
+                title={tr('dashboard:pageInfo')} onClick={() => setPageInfoOpen((open) => !open)}><Info /></button>
+              {pageInfoOpen && <span className="dashboard-page-info-popover" role="tooltip">{descriptions[tab]}</span>}
+            </span>
+          </div>
+          <div className="dashboard-header-actions">
+            {tab === 2 && <button type="button" onClick={csv} disabled={!!readyState || !logs.length}><Download />{tr('csv:export')}</button>}
+            {tab < 4 && <button type="button" className="button-primary" onClick={() => create()}><Plus />{tr('worklog:add')}</button>}
+            {offline && <button type="button" onClick={() => show('connect')}><Cloud />{tr('csv:device')}</button>}
+          </div>
+          <div className="row dashboard-account">
+            <button type="button"
+            className="icon dashboard-language"
+            title={tr('dashboard:switchLanguage')}
+            aria-label={tr('dashboard:switchLanguage')}
+            onClick={() => {
+              changeLanguage(language === 'vi' ? 'en' : 'vi');
+              redraw(language); tell('');
+              }}>
+                <img src={language === 'vi' ? '/assets/flag-vn.svg' : '/assets/flag-us.svg'} alt="" />
+                </button>
+            <button type="button" className="icon dashboard-theme-toggle" title={tr(darkTheme ? 'dashboard:themeLight' : 'dashboard:themeDark')} aria-label={tr(darkTheme ? 'dashboard:themeLight' : 'dashboard:themeDark')} aria-pressed={darkTheme} onClick={() => changeTheme(darkTheme ? 'light' : 'dark')}>
+              {darkTheme ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            </button>
             {user && (
               <button
                 className="icon"
@@ -668,54 +938,19 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                   type('');
                 }}
               >
-                <RefreshCw className={loading ? 'spin' : ''} />
+                <RefreshCw className={loading || searching ? 'spin' : ''} />
               </button>
             )}
-            <button className="connect button button-secondary" onClick={() => show('connect')}>
-              <Cloud />
-              <span>{user ? user.site : tr('connect:connect')}</span>
+            <button type="button" className="dashboard-jira-account" title={tr('connect:account')} aria-label={user ? `${tr('connect:account')}: ${user.name}, ${user.site}` : tr('connect:connect')} onClick={() => show('connect')}>
+              {user ? <AccountAvatar user={user} /> : <Cloud aria-hidden="true" />}
+              <span className="dashboard-account-text"><strong>{user ? user.name : tr('connect:connect')}</strong>{user && <small>{user.site}</small>}</span>
             </button>
+            <button className="icon dashboard-settings-shortcut" aria-label={tr('dashboard:settings')} title={tr('dashboard:settings')} onClick={() => go(6)}><Settings /></button>
           </div>
-        </div>
       </header>
-      <main className="wrap">
+      <main id="workspace-content" className="dashboard-main" tabIndex={-1}>
         {timerIdle && !!timer?.running && <div className="warning timer-idle-warning"><span>{tr('timerIdle:message')}</span><button onClick={pauseIdleTimer}>{tr('timerIdle:pause')}</button></div>}
-        <div className="section-heading heading">
-          <div>
-            <div className="row">
-              <h1>{titles[tab]}</h1>
-              {offline && (
-                <button className="sample" onClick={() => show('connect')}>
-                  {tr('csv:device')}
-                </button>
-              )}
-            </div>
-            <div className="subtitle">
-              {tab === 0
-                ? tr('worklog:subtitle')
-                : tab === 1
-                  ? tr('ticket:subtitle')
-                  : tab === 3
-                    ? tr('calendar:subtitle')
-                    : tab === 4
-                      ? tr('report:subtitle')
-                      : tr('worklog:sheetIntro')}
-            </div>
-          </div>
-          <div className="row actions">
-            {tab === 2 && (
-              <button onClick={csv} disabled={!!readyState || !logs.length}>
-                <Download />
-                {tr('csv:export')}
-              </button>
-            )}
-            {tab !== 4 && <button className="button button-primary" onClick={() => create()}>
-              <Plus />
-              {tr('worklog:add')}
-            </button>}
-          </div>
-        </div>
-        {user?.currentIssue && (
+        {tab < 5 && user?.currentIssue && (
           <div className="between current-ticket">
             <span>
               {tr('ticket:current')} <strong>{user.currentIssue}</strong>
@@ -732,6 +967,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
         )}
         {tab === 3 && (
           <Calendar
+            zoom={ui.settings.zoom}
             now={now}
             date={date}
             days={days}
@@ -812,9 +1048,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                   </div>
                   <small>
                     {readyState
-                      ? loading
-                        ? tr('common:loading')
-                        : tr('connect:unsynced')
+                      ? loading ? null : tr('connect:unsynced')
                       : weektime < 144000
                         ? tr('worklog:left') + ' ' + fmt(144000 - weektime)
                         : tr('worklog:target')}
@@ -961,13 +1195,11 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                   </div>
                 </div>
               ))}
-              {!daily.length && (
+              {!loadingWeek && !daily.length && (
                 <div className="empty">
                   <Clock3 />
                   <strong>
-                    {loading
-                      ? tr('worklog:loading')
-                      : syncError
+                    {syncError
                         ? tr('worklog:failed')
                         : tr('worklog:empty')}
                   </strong>
@@ -1000,9 +1232,9 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                           ),
                         ].join('\n'),
                       );
-                      tell(tr('worklog:copied'));
+                      tell(tr('worklog:copied'), { tone: 'success' });
                     } catch {
-                      tell(tr('common:clipboard'));
+                      tell(tr('common:clipboard'), { tone: 'error' });
                     }
                   }}
                   disabled={!daily.length}
@@ -1066,19 +1298,32 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                 void search();
               }}
             >
-              <div className="inputicon search">
-                <Search />
-                <input
-                  value={query}
-                  onChange={(e) => type(e.target.value)}
-                  placeholder={user ? tr('ticket:lookup') : tr('ticket:filter')}
-                />
-              </div>
+              <TicketSearchInput
+                value={query}
+                onChange={type}
+                help={tr(user ? 'ticket:searchExampleJql' : 'ticket:searchExample')}
+                suggestions={jqlMode
+                  ? jqlPresets.filter(({ name, jql }) => `${name} ${jql}`.toLowerCase().includes(query.trimStart().slice(4).trim().toLowerCase()))
+                    .slice(0, 5).map(({ id, name, jql }) => ({ key: id, title: `${name} · ${jql}` }))
+                    .concat(query.trim() === 'jql:' ? [{ key: 'example', title: 'project = ABC ORDER BY updated DESC' }] : [])
+                  : ticketSuggestions(issues, query).map((issue) => ({ ...issue, prefix: issue.key }))}
+                onSelect={(key) => {
+                  if (jqlMode) {
+                    const jql = key === 'example' ? 'project = ABC ORDER BY updated DESC' : jqlPresets.find((preset) => preset.id === key)?.jql;
+                    if (jql) type(`jql: ${jql}`);
+                  } else {
+                    type(key);
+                    void search(key);
+                  }
+                }}
+              />
               <button className="button button-primary">{tr('common:search')}</button>
               {results && (
                 <button
                   type="button"
                   onClick={() => {
+                    searchVersion.current++;
+                    setSearching(false);
                     found(null);
                     type('');
                     hint('');
@@ -1088,30 +1333,98 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                 </button>
               )}
             </form>
+            <div className="issue-jql-toolbar">
+              <button type="button" aria-expanded={jqlBuilderOpen} onClick={() => setJqlBuilderOpen((open) => !open)} disabled={!user}>
+                {tr('ticket:jqlBuilder')}
+              </button>
+              <label>
+                <select value={selectedJqlPreset} onChange={(e) => setSelectedJqlPreset(e.target.value)}>
+                  <option value="">{tr('ticket:chooseSavedFilter')}</option>
+                  {jqlPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+                </select>
+              </label>
+              <button type="button" disabled={!user || !selectedJqlPreset} onClick={() => {
+                const preset = jqlPresets.find((row) => row.id === selectedJqlPreset);
+                if (preset) runJql(preset.jql);
+              }}>{tr('ticket:runSavedFilter')}</button>
+            </div>
+            {jqlBuilderOpen && user && (
+              <form className="issue-jql-builder" onSubmit={(e) => { e.preventDefault(); runJql(builtJql); }}>
+                <div className="issue-jql-fields">
+                  <label>{tr('ticket:projectKey')}<input maxLength={100} value={jqlFields.project} onChange={(e) => setJqlFields({ ...jqlFields, project: e.target.value })} /><small className="muted">{tr('ticket:jqlProjectExample')}</small></label>
+                  <label>{tr('ticket:assignee')}<select value={jqlFields.assignee} onChange={(e) => setJqlFields({ ...jqlFields, assignee: e.target.value as IssueJqlFields['assignee'] })}><option value="current">{tr('ticket:assigneeMe')}</option><option value="unassigned">{tr('ticket:unassigned')}</option><option value="custom">{tr('ticket:assigneeCustom')}</option><option value="any">{tr('ticket:anyAssignee')}</option></select></label>
+                  {jqlFields.assignee === 'custom' && <label>{tr('ticket:assigneeValue')}<input maxLength={255} value={jqlFields.assigneeText} onChange={(e) => setJqlFields({ ...jqlFields, assigneeText: e.target.value })} /></label>}
+                  <label>{tr('ticket:status')}<input maxLength={100} value={jqlFields.status} onChange={(e) => setJqlFields({ ...jqlFields, status: e.target.value })} /><small className="muted">{tr('ticket:jqlStatusExample')}</small></label>
+                  <label>{tr('ticket:issueType')}<input maxLength={100} value={jqlFields.issueType} onChange={(e) => setJqlFields({ ...jqlFields, issueType: e.target.value })} /><small className="muted">{tr('ticket:jqlTypeExample')}</small></label>
+                  <label>{tr('ticket:summaryContains')}<input maxLength={255} value={jqlFields.summary} onChange={(e) => setJqlFields({ ...jqlFields, summary: e.target.value })} /></label>
+                  <label className="issue-jql-check"><input type="checkbox" checked={jqlFields.includeDone} onChange={(e) => setJqlFields({ ...jqlFields, includeDone: e.target.checked })} />{tr('ticket:includeDone')}</label>
+                </div>
+                <pre className="issue-jql-preview">{builtJql}</pre>
+                <div className="issue-jql-save">
+                  <input maxLength={100} value={jqlPresetName} onChange={(e) => setJqlPresetName(e.target.value)} placeholder={tr('ticket:filterName')} />
+                  <button type="button" disabled={!jqlPresetName.trim()} onClick={saveJqlPreset}>{tr('ticket:saveFilter')}</button>
+                  <button className="button button-primary">{tr('ticket:runBuilder')}</button>
+                </div>
+              </form>
+            )}
             {queryError && <p className="muted">{queryError}</p>}
             {currentIssues.map((i) => (
               <div key={i.key} className="issue">
                 <Kind kind={i.kind} />
                 <div className="desc">
-                  {user && (
-                    <a target="_blank" rel="noreferrer" href={link(i.key)}>
-                      {i.key} <ExternalLink size={12} />
-                    </a>
-                  )}
-                  {offline && <small>{i.key}</small>}
-                  {!offline ? (
-                    <button className="issue-detail-link" onClick={() => details(i.key)}>
-                      {i.title}
-                    </button>
-                  ) : (
-                    <strong>{i.title}</strong>
-                  )}
+                  <div className="issue-title-row">
+                    {user && (
+                      <a target="_blank" rel="noreferrer" href={link(i.key)}>
+                        {i.key} <ExternalLink size={12} />
+                      </a>
+                    )}
+                    {offline && <small>{i.key}</small>}
+                    {!offline ? (
+                      <button className="issue-detail-link" onClick={() => details(i.key)}>
+                        {i.title}
+                      </button>
+                    ) : (
+                      <strong>{i.title}</strong>
+                    )}
+                  </div>
                   <small>
                     {i.kind}
                     {i.priority ? ' · ' + i.priority : ''}
-                    {i.estimate ? ' ' + tr('ticket:estimate') + ' ' + fmt(i.estimate) : ''}
-                    {i.spent ? ' ' + tr('ticket:total') + ' ' + fmt(i.spent) : ''}
                   </small>
+                  <div className="issue-context">
+                    {i.project && <span className="issue-project" title={i.project}>{i.project}</span>}
+                    {!offline && (
+                      <span className="issue-assignee" title={i.assigneeInfo?.name || tr('ticket:unassigned')}>
+                        <span className="issue-avatar" aria-hidden="true">
+                          {i.assigneeInfo?.avatarUrl ? (
+                            <img src={i.assigneeInfo.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                          ) : (
+                            (i.assigneeInfo?.name || tr('ticket:unassigned')).slice(0, 2).toUpperCase()
+                          )}
+                        </span>
+                        <span>{i.assigneeInfo?.name || tr('ticket:unassigned')}</span>
+                      </span>
+                    )}
+                    {i.due && (
+                      <span>{tr('ticket:due')} · {new Date(i.due + 'T00:00:00').toLocaleDateString(document.documentElement.lang)}</span>
+                    )}
+                    {i.updated && Number.isFinite(Date.parse(i.updated)) && (
+                      <span>{tr('ticket:updated')} · {new Date(i.updated).toLocaleDateString(document.documentElement.lang)}</span>
+                    )}
+                  </div>
+                  {!!i.labels?.length && (
+                    <div className="issue-labels" aria-label={tr('ticket:labels')}>
+                      {i.labels.slice(0, 4).map((tag) => <span key={tag}>{tag}</span>)}
+                      {i.labels.length > 4 && <span>+{i.labels.length - 4}</span>}
+                    </div>
+                  )}
+                  {(i.estimate != null || i.spent != null || i.remaining != null) && (
+                    <div className="issue-time">
+                      {i.estimate != null && <span>{tr('ticket:estimateShort')} <b>{fmt(i.estimate)}</b></span>}
+                      {i.spent != null && <span>{tr('ticket:spentShort')} <b>{fmt(i.spent)}</b></span>}
+                      {i.remaining != null && <span>{tr('ticket:remainingShort')} <b>{fmt(i.remaining)}</b></span>}
+                    </div>
+                  )}
                 </div>
                 <span className={'ticketstate ' + i.category}>{i.status}</span>
                 <button
@@ -1128,7 +1441,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                 </button>
               </div>
             ))}
-            {!currentIssues.length && <p className="empty">{tr('ticket:noMatch')}</p>}
+            {!searching && !loading && !queryError && !currentIssues.length && <p className="empty">{tr('ticket:noMatch')}</p>}
           </section>
         )}
         {tab === 2 && (
@@ -1195,7 +1508,7 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
                     {days.map((d) => (
                       <td key={d}>{fmt(logged(rows(d)))}</td>
                     ))}
-                    <td>{fmt(weektime)}</td>
+                    <td>{loadingWeek ? '—' : fmt(weektime)}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -1203,6 +1516,11 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
           </section>
         )}
         {tab === 4 && <Report user={user} drafts={store.logs} openIssue={details} recentIssues={issues} createDraft={(issue, start = Date.now(), seconds = 1800, note = '') => create(issue, day(start), start, seconds, note)} />}
+        {tab === 5 && <CapacityPlanner key={key} user={user} recentIssues={issues} openIssue={details} />}
+        {tab === 6 && <WorkspaceSettings {...ui} theme={theme} changeTheme={changeTheme} changeLanguage={(value) => { changeLanguage(value); redraw(value); tell(''); }} syncMode={syncMode} changeSyncMode={changeSyncMode} showSync={!!user} />}
+        <div hidden={tab !== 7}>
+          <AssistantReview ticketKey={user?.currentIssue} ticketSummary={issues.find((issue) => issue.key === user?.currentIssue)?.title} />
+        </div>
       </main>
       {popup === 'ticket' && user && (
         <TicketDetails
@@ -1262,64 +1580,68 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
       )}
       {popup === 'delete' && editing && (
         <Modal title={tr('worklog:deleteConfirm')} close={close}>
-          <p>
-            {editing.title} · {fmt(editing.seconds)} · {dateVN(day(editing.start))}
-          </p>
-          {user && editing.synced && <p className="warn">{tr('worklog:warning')}</p>}
-          {err && <p className="warn">{err}</p>}
+          <div className="modal-scroll-body">
+            <p>
+              {editing.title} · {fmt(editing.seconds)} · {dateVN(day(editing.start))}
+            </p>
+            {user && editing.synced && <p className="warn">{tr('worklog:warning')}</p>}
+            {err && <p className="warn">{err}</p>}
+          </div>
           <footer>
             <button onClick={close}>{tr('common:cancel')}</button>
             <button disabled={busy} className="remove" onClick={() => void update(editing, true)}>
-              {tr('worklog:delete')}
+              {busy ? <LoadingStatus label={tr('common:processing')} /> : tr('worklog:delete')}
             </button>
           </footer>
         </Modal>
       )}
       {popup === 'review' && (
         <Modal title={user ? tr('worklog:send') : tr('csv:saveHours')} close={close}>
-          <p className="muted">
-            {user
-              ? tr('worklog:as') +
-                ' ' +
-                user.name +
-                ' ' +
-                tr('worklog:on') +
-                ' ' +
-                user.site +
-                tr('worklog:keep')
-              : tr('csv:only')}
-          </p>
-          <small>
-            {tr('worklog:during')} {short(first)} - {short(days[6])}
-          </small>
-          {user && reviewed.some((l) => l.start > Date.now()) && (
-            <p className="warn">{tr('worklog:future')}</p>
-          )}
-          {drafts.map((l) => (
-            <label className="review" key={l.id}>
-              <input
-                disabled={busy}
-                type="checkbox"
-                checked={chosen.includes(l.id)}
-                onChange={() =>
-                  choose(chosen.includes(l.id) ? chosen.filter((id) => id !== l.id) : [...chosen, l.id])
-                }
-              />
-              <div className="desc">
-                <strong>
-                  {label(l.key)} {l.title}
-                </strong>
-                <small>
-                  {short(day(l.start))} · {clock(l.start)} · {l.note}
-                </small>
-                {logs.some((x) => overlaps(x, l)) && (
-                  <small className="danger">{tr('worklog:conflict')}</small>
-                )}
-              </div>
-              <b>{fmt(l.seconds)}</b>
-            </label>
-          ))}
-          {err && <p className="warn">{err}</p>}
+          <div className="modal-scroll-body">
+            <p className="muted">
+              {user
+                ? tr('worklog:as') +
+                  ' ' +
+                  user.name +
+                  ' ' +
+                  tr('worklog:on') +
+                  ' ' +
+                  user.site +
+                  tr('worklog:keep')
+                : tr('csv:only')}
+            </p>
+            <small>
+              {tr('worklog:during')} {short(first)} - {short(days[6])}
+            </small>
+            {user && reviewed.some((l) => l.start > Date.now()) && (
+              <p className="warn">{tr('worklog:future')}</p>
+            )}
+            {drafts.map((l) => (
+              <label className="review" key={l.id}>
+                <input
+                  disabled={busy}
+                  type="checkbox"
+                  checked={chosen.includes(l.id)}
+                  onChange={() =>
+                    choose(chosen.includes(l.id) ? chosen.filter((id) => id !== l.id) : [...chosen, l.id])
+                  }
+                />
+                <div className="desc">
+                  <strong>
+                    {label(l.key)} {l.title}
+                  </strong>
+                  <small>
+                    {short(day(l.start))} · {clock(l.start)} · {l.note}
+                  </small>
+                  {logs.some((x) => overlaps(x, l)) && (
+                    <small className="danger">{tr('worklog:conflict')}</small>
+                  )}
+                </div>
+                <b>{fmt(l.seconds)}</b>
+              </label>
+            ))}
+            {err && <p className="warn">{err}</p>}
+          </div>
           <footer>
             <button onClick={close}>{tr('common:cancel')}</button>
             <button
@@ -1332,21 +1654,17 @@ function Work({ user, setUser }: { user: User | null; setUser: (v: User | null) 
               className="button button-primary"
               onClick={submit}
             >
-              <Check />
-              {busy
-                ? tr('worklog:sending')
-                : (user ? tr('common:send') + ' ' : localAction + ' ') + fmt(total(reviewed))}
+              {busy ? <LoadingStatus label={tr('worklog:sending')} /> : <>
+                <Check />
+                {(user ? tr('common:send') + ' ' : localAction + ' ') + fmt(total(reviewed))}
+              </>}
             </button>
           </footer>
         </Modal>
       )}
-      {notice && (
-        <div role="status" className="toast">
-          <Info />
-          {notice}
-          <button className="icon" onClick={() => tell('')}>
-            <X />
-          </button>
+      {toasts.length > 0 && (
+        <div className="toast-region">
+          <ToastCard key={toasts[0].id} item={toasts[0]} queued={toasts.length - 1} dismiss={dismissToast} />
         </div>
       )}
     </div>

@@ -9,6 +9,7 @@ import { CalendarDraftImport } from './CalendarDraftImport';
 import { WorklogPolicySettings } from './WorklogPolicySettings';
 import { readWorklogAudit, subscribeWorklogAudit, type WorklogAuditEntry } from './worklogAudit';
 import { TimesheetReview } from './TimesheetReview';
+import { ReportAdvanced, SprintHealthPanel, type SprintDetails } from './ReportAdvanced';
 
 type ReportData = { logs: Log[]; issues: Issue[] };
 const dateToday = day(Date.now());
@@ -44,6 +45,9 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
   const [sprintId, setSprintId] = useState(initial?.sprint || '');
   const [sprintInput, setSprintInput] = useState(initial?.sprint || '');
   const [sprintKeys, setSprintKeys] = useState<string[] | null>(null);
+  const [sprintIssues, setSprintIssues] = useState<Issue[]>([]);
+  const [sprintDetails, setSprintDetails] = useState<SprintDetails | null>(null);
+  const [sprintDetailsError, setSprintDetailsError] = useState('');
   const [sprintLoading, setSprintLoading] = useState(false);
   const [data, setData] = useState<ReportData>({ logs: [], issues: [] });
   const [previousLogs, setPreviousLogs] = useState<Log[]>([]);
@@ -52,7 +56,8 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
   const [projectBudgetText, setProjectBudgetText] = useState(() => budgetInput(savedBudgets.projects));
   const [issueBudgetText, setIssueBudgetText] = useState(() => budgetInput(savedBudgets.issues));
   const [budgets, setBudgets] = useState(savedBudgets);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!user);
+  const [hasReport, setHasReport] = useState(false);
   const [error, setError] = useState('');
   const [audit, setAudit] = useState<WorklogAuditEntry[]>(() => user ? readWorklogAudit(user.id) : []);
   const inclusiveEnd = new Date(local(end));
@@ -80,7 +85,10 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
 
   useEffect(() => {
     let active = true;
-    if (!start || !end || end < start) return;
+    if (!start || !end || end < start) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     const from = local(start);
@@ -95,14 +103,20 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
       api<ReportData>('report', { scope: user.scope, start: from, end: to }),
       api<ReportData>('report', { scope: user.scope, start: from - (to - from), end: from }),
     ])
-      .then(([result, previous]) => { if (active) { setData(result); setPreviousLogs(previous.logs); } })
+      .then(([result, previous]) => {
+        if (active) {
+          setData(result);
+          setPreviousLogs(previous.logs);
+          setHasReport(true);
+        }
+      })
       .catch((reason) => { if (active) setError(errorText(reason)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [user, start, end, endExclusive, drafts]);
 
   const logs = useMemo(() => data.logs.filter((entry) => (!filter || `${entry.key} ${entry.title}`.toLowerCase().includes(filter.toLowerCase())) && (!sprintKeys || sprintKeys.includes(entry.key))), [data.logs, filter, sprintKeys]);
-  const reportIssues = data.issues.filter((issue) => !sprintKeys || sprintKeys.includes(issue.key));
+  const reportIssues = sprintId && sprintKeys ? sprintIssues : data.issues.filter((issue) => !sprintKeys || sprintKeys.includes(issue.key));
   const totalSeconds = logs.filter((entry) => entry.synced).reduce((sum, entry) => sum + entry.seconds, 0);
   const draftCount = logs.filter((entry) => !entry.synced).length;
   const byTicket = Array.from(new Set(logs.map((entry) => entry.key))).map((key) => {
@@ -179,14 +193,27 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
   }
   async function loadSprint(sprintValue = sprintInput) {
     const value = sprintValue.trim();
-    if (!value) { setSprintId(''); setSprintKeys(null); return; }
+    if (!value) { setSprintId(''); setSprintKeys(null); setSprintIssues([]); setSprintDetails(null); setSprintDetailsError(''); return; }
     if (!/^\d+$/.test(value) || !user) return;
     setSprintLoading(true);
     setError('');
     try {
-      const result = await api<{ items: Issue[] }>('issues', { scope: user.scope, all: true, jql: `sprint = ${value} AND worklogAuthor = currentUser()` });
+      const [issuesResult, sprintResult] = await Promise.allSettled([
+        api<{ items: Issue[] }>('issues', { scope: user.scope, all: true, jql: `sprint = ${value}` }),
+        api<SprintDetails>('sprint', { scope: user.scope, id: value }),
+      ]);
+      if (issuesResult.status === 'rejected') throw issuesResult.reason;
+      const result = issuesResult.value;
       setSprintId(value);
       setSprintKeys(result.items.map((issue) => issue.key));
+      setSprintIssues(result.items);
+      if (sprintResult.status === 'fulfilled') {
+        setSprintDetails(sprintResult.value);
+        setSprintDetailsError('');
+      } else {
+        setSprintDetails(null);
+        setSprintDetailsError(errorText(sprintResult.reason));
+      }
     } catch (reason) {
       setError(errorText(reason));
     } finally {
@@ -202,20 +229,21 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
       <label>{tr('report:from')}<input type="date" value={start} max={end} onChange={(event) => setStart(event.target.value)} /></label>
       <label>{tr('report:to')}<input type="date" value={end} min={start} max={dateToday} onChange={(event) => setEnd(event.target.value)} /></label>
       <label>{tr('report:issueFilter')}<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={tr('ticket:filter')} /></label>
-      {user && <form className="report-sprint-filter" onSubmit={(event) => { event.preventDefault(); void loadSprint(); }}><label>{tr('report:sprintId')}<input inputMode="numeric" pattern="[0-9]*" value={sprintInput} onChange={(event) => setSprintInput(event.target.value)} placeholder="123" /></label><button disabled={sprintLoading || (!!sprintInput && !/^\d+$/.test(sprintInput))}>{sprintLoading ? tr('report:loading') : tr('report:applySprint')}</button>{sprintId && <button type="button" onClick={() => { setSprintId(''); setSprintInput(''); setSprintKeys(null); }}>{tr('common:reset')}</button>}</form>}
+      {user && <form className="report-sprint-filter" onSubmit={(event) => { event.preventDefault(); void loadSprint(); }}><label>{tr('report:sprintId')}<input inputMode="numeric" pattern="[0-9]*" value={sprintInput} onChange={(event) => setSprintInput(event.target.value)} placeholder="123" /></label><button disabled={sprintLoading || (!!sprintInput && !/^\d+$/.test(sprintInput))}>{sprintLoading ? tr('report:loading') : tr('report:applySprint')}</button>{sprintId && <button type="button" onClick={() => { setSprintId(''); setSprintInput(''); setSprintKeys(null); setSprintIssues([]); setSprintDetails(null); setSprintDetailsError(''); }}>{tr('common:reset')}</button>}</form>}
       <button className="button button-secondary" onClick={exportCsv} disabled={!logs.length}><Download />{tr('csv:export')}</button>
       <button className="icon" onClick={() => { setStart(dateToday.slice(0, 8) + '01'); setEnd(dateToday); }} title={tr('report:thisMonth')}><RefreshCw /></button>
     </section>
     {sprintId && <p className="report-sprint-active">{tr('report:sprintApplied')} {sprintId} · {sprintKeys?.length || 0} {tr('report:tickets')}</p>}
-    <ReportFeatures logs={logs} issues={reportIssues} filters={{ start, end, issue: filter, sprint: sprintId }} columns={columns} onApplyPreset={applyPreset} onChangeColumns={setColumns} onTargetsChange={setTargets} locale={language} />
+    {sprintId && (!sprintLoading || sprintDetails) && <SprintHealthPanel user={user} sprintId={sprintId} sprint={sprintDetails} issues={sprintIssues} sprintError={sprintDetailsError} />}
     {error && <div className="warning">{error}</div>}
-    {loading && <p className="muted">{tr('report:loading')}</p>}
+    {(!loading || hasReport) && <>
     <section className="report-metrics">
       <article className="workspace-card"><small>{tr('report:loggedTime')}</small><strong>{fmt(totalSeconds)}</strong></article>
       <article className="workspace-card"><small>{tr('report:worklogs')}</small><strong>{logs.filter((entry) => entry.synced).length}</strong></article>
       <article className="workspace-card"><small>{tr('report:tickets')}</small><strong>{byTicket.length}</strong></article>
       <article className="workspace-card"><small>{tr('report:drafts')}</small><strong>{draftCount}</strong></article>
     </section>
+    <div className="report-chart-grid">
     <section className="workspace-card report-section">
       <h2>{tr('report:daily')}</h2>
       <div className="report-bars">{[...daily.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, seconds]) => { const target = (targets.dailyHours[new Date(local(date)).getDay()] || 0) * 3600; return <div className="report-bar-row" key={date}><span>{date}</span><div><i style={{ width: `${target ? Math.min(100, seconds / target * 100) : 100}%` }} /></div><strong>{fmt(seconds)}</strong></div>; })}</div>
@@ -225,6 +253,26 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
       <h2>{tr('report:weeklyTrend')}</h2>
       <div className="report-bars">{weeklyTrend.map((week) => <div className="report-bar-row" key={week.weekStart}><span>{week.weekStart}</span><div><i style={{ width: `${targets.weeklyHours ? Math.min(100, week.seconds / (targets.weeklyHours * 3600) * 100) : 0}%` }} /></div><strong>{fmt(week.seconds)}</strong></div>)}</div>
     </section>
+    </div>
+    <div className="report-table-grid">
+    <section className="workspace-card report-section">
+      <h2>{tr('report:byTicket')}</h2>
+      <div className="report-table-scroll"><table><thead><tr><th>{tr('ticket:issues')}</th><th>{tr('report:periodTime')}</th><th>{tr('ticket:original')}</th><th>{tr('ticket:spent')}</th><th>{tr('report:estimateProgress')}</th></tr></thead><tbody>{byTicket.map((ticket) => <tr key={ticket.key}><td><strong>{ticket.key}</strong><br />{ticket.title}</td><td>{fmt(ticket.seconds)}</td><td>{ticket.estimate ? fmt(ticket.estimate) : '-'}</td><td>{ticket.spent ? fmt(ticket.spent) : '-'}</td><td>{ticket.estimate ? `${Math.round(ticket.spent / ticket.estimate * 100)}%` : '-'}</td></tr>)}</tbody></table></div>
+    </section>
+    <section className="workspace-card report-section">
+      <h2>{tr('report:entries')}</h2>
+      <div className="report-table-scroll"><table><thead><tr>{columns.map((column) => <th key={column}>{({ date: tr('calendar:day'), issue: tr('ticket:issues'), summary: tr('ticket:summary'), duration: tr('worklog:duration'), note: tr('worklog:note'), status: tr('worklog:logged') })[column]}</th>)}</tr></thead><tbody>{logs.map((entry) => <tr key={`${entry.key}-${entry.id}`}>{columns.map((column) => <td key={column}>{column === 'issue' && entry.key ? <button className="plain" onClick={() => openIssue(entry.key)}>{entry.key}</button> : ({ date: day(entry.start), issue: entry.key || '-', summary: entry.title || '-', duration: fmt(entry.seconds), note: entry.note || '-', status: entry.synced ? tr('worklog:logged') : tr('worklog:draft') })[column]}</td>)}</tr>)}</tbody></table></div>
+    </section>
+    </div>
+    <section className="workspace-card report-section">
+      <h2>{tr('report:alerts')}</h2>
+      <ul className="report-alerts"><li>{tr('report:underGoal')}: {missingDays.length ? missingDays.join(', ') : tr('report:none')}</li><li>{tr('report:blankNotes')}: {blankNotes.length}</li><li>{tr('report:overlaps')}: {overlaps.length}</li><li>{tr('report:unsentDrafts')}: {draftCount}</li><li>{tr('report:longEntries')}: {longEntries.length}</li><li>{tr('report:longDays')}: {longDays.map(([date]) => date).join(', ') || tr('report:none')}</li><li>{tr('report:duplicates')}: {duplicateGroups}</li><li>{tr('report:backdated')}: {oldEntries.length}</li></ul>
+    </section>
+    <details className="report-more-tools">
+      <summary>{tr('report:moreTools')}</summary>
+      <div className="report-secondary-grid">
+    <ReportAdvanced user={user} start={start} end={end} suggestedIssues={[...new Map([...recentIssues, ...data.issues].map((issue) => [issue.key, issue])).values()]} openIssue={openIssue} />
+    <ReportFeatures logs={logs} issues={reportIssues} filters={{ start, end, issue: filter, sprint: sprintId }} columns={columns} onApplyPreset={applyPreset} onChangeColumns={setColumns} onTargetsChange={setTargets} locale={language} />
     <section className="workspace-card report-section">
       <h2>{tr('report:activitySuggestions')}</h2>
       <p className="muted">{tr('report:activitySuggestionHint')}</p>
@@ -232,18 +280,6 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
       {!recentIssues.some((issue) => issue.updated && Date.now() - Date.parse(issue.updated) <= 14 * 86400000) && <p className="muted">{tr('report:noRecentIssues')}</p>}
     </section>
     <CalendarDraftImport issues={[...new Map([...recentIssues, ...data.issues].map((issue) => [issue.key, issue])).values()]} createDraft={(issue, eventStart, seconds, note) => createDraft(issue, eventStart, seconds, note)} />
-    <section className="workspace-card report-section">
-      <h2>{tr('report:byTicket')}</h2>
-      <div className="scroll"><table><thead><tr><th>{tr('ticket:issues')}</th><th>{tr('report:periodTime')}</th><th>{tr('ticket:original')}</th><th>{tr('ticket:spent')}</th><th>{tr('report:estimateProgress')}</th></tr></thead><tbody>{byTicket.map((ticket) => <tr key={ticket.key}><td><strong>{ticket.key}</strong><br />{ticket.title}</td><td>{fmt(ticket.seconds)}</td><td>{ticket.estimate ? fmt(ticket.estimate) : '—'}</td><td>{ticket.spent ? fmt(ticket.spent) : '—'}</td><td>{ticket.estimate ? `${Math.round(ticket.spent / ticket.estimate * 100)}%` : '—'}</td></tr>)}</tbody></table></div>
-    </section>
-    <section className="workspace-card report-section">
-      <h2>{tr('report:entries')}</h2>
-      <div className="scroll"><table><thead><tr>{columns.map((column) => <th key={column}>{({ date: tr('calendar:day'), issue: tr('ticket:issues'), summary: tr('ticket:summary'), duration: tr('worklog:duration'), note: tr('worklog:note'), status: tr('worklog:logged') })[column]}</th>)}</tr></thead><tbody>{logs.map((entry) => <tr key={`${entry.key}-${entry.id}`}>{columns.map((column) => <td key={column}>{column === 'issue' && entry.key ? <button className="plain" onClick={() => openIssue(entry.key)}>{entry.key}</button> : ({ date: day(entry.start), issue: entry.key || '—', summary: entry.title || '—', duration: fmt(entry.seconds), note: entry.note || '—', status: entry.synced ? tr('worklog:logged') : tr('worklog:draft') })[column]}</td>)}</tr>)}</tbody></table></div>
-    </section>
-    <section className="workspace-card report-section">
-      <h2>{tr('report:alerts')}</h2>
-      <ul className="report-alerts"><li>{tr('report:underGoal')}: {missingDays.length ? missingDays.join(', ') : tr('report:none')}</li><li>{tr('report:blankNotes')}: {blankNotes.length}</li><li>{tr('report:overlaps')}: {overlaps.length}</li><li>{tr('report:unsentDrafts')}: {draftCount}</li><li>{tr('report:longEntries')}: {longEntries.length}</li><li>{tr('report:longDays')}: {longDays.map(([date]) => date).join(', ') || tr('report:none')}</li><li>{tr('report:duplicates')}: {duplicateGroups}</li><li>{tr('report:backdated')}: {oldEntries.length}</li></ul>
-    </section>
     <section className="workspace-card report-section report-budget-settings">
       <h2>{tr('insights:budgets')}</h2>
       <label>{tr('report:projectBudget')}<textarea value={projectBudgetText} placeholder="PROJECT=40" onChange={(event) => { setProjectBudgetText(event.target.value); updateBudget(budgetValues(event.target.value), budgetValues(issueBudgetText)); }} /></label>
@@ -259,5 +295,8 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
       <div className="between"><h2>{tr('report:weeklySummary')}</h2><button className="button button-secondary" onClick={() => void copySummary()} disabled={!summary}><Download />{tr('report:copySummary')}</button></div>
       <pre className="report-summary">{summary || tr('report:noSummary')}</pre>
     </section>
+      </div>
+    </details>
+    </>}
   </div>;
 }

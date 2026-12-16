@@ -1,6 +1,7 @@
 import { tr } from './i18n';
+import { capacityAction } from '../shared/capacityJira';
 import { ticketAction } from '../shared/tickets';
-import { detail, mutate, report, search, week, type JiraConnection } from '../shared/jira';
+import { detail, mutate, report, search, sprintDetails, week, type JiraConnection } from '../shared/jira';
 import type { User } from './model';
 
 export const isExtension = location.protocol === 'chrome-extension:';
@@ -40,6 +41,8 @@ async function jiraRequest(
   method: string,
   body: unknown,
   expectedUser: string,
+  includeTeamWorklogs = false,
+  agile = false,
 ) {
   if (!/^https:\/\/[a-z0-9-]+\.atlassian\.net$/.test(origin)) return { status: 409 };
   const read =
@@ -50,7 +53,7 @@ async function jiraRequest(
       ));
   const query = method === 'POST' && path === '/search/jql';
   const extra =
-    /^\/issue\/[A-Z][A-Z0-9_]*-\d+\/(editmeta|transitions\?expand=transitions.fields|comment\?orderBy=-created&maxResults=20)$/.test(
+      /^\/issue\/[A-Z][A-Z0-9_]*-\d+\/(editmeta|transitions\?expand=transitions.fields|comment\?orderBy=-created&maxResults=20(?:&startAt=\d+)?)$/.test(
       path,
     ) && method === 'GET';
   const write =
@@ -60,7 +63,14 @@ async function jiraRequest(
     (['PUT', 'DELETE'].includes(method) &&
       /^\/issue\/[A-Z][A-Z0-9_]*-\d+\/worklog\/\d+\?adjustEstimate=leave$/.test(path));
   const issue = method === 'GET' && /^\/issue\/[A-Z][A-Z0-9_]*-\d+\?fields=[a-zA-Z0-9_,]+$/.test(path);
-  if (!read && !query && !write && !issue && !extra) return { status: 400 };
+  const property = /^\/issue\/[A-Z][A-Z0-9_]*-\d+\/properties\/jira-assistant\.capacity(?:-calendar)?\.v1$/.test(path);
+  const roster = method === 'GET' && (
+    /^\/groups\/picker\?query=[^&#?]*&maxResults=50$/.test(path) ||
+    /^\/group\/member\?groupId=[^&#?]+&includeInactiveUsers=false&startAt=\d+&maxResults=100$/.test(path)
+  );
+  const planner = (property && ['GET', 'PUT'].includes(method)) || (path === '/field' && method === 'GET') || roster;
+  const sprint = agile && method === 'GET' && /^\/sprint\/\d{1,12}$/.test(path);
+  if (!read && !query && !write && !issue && !extra && !planner && !sprint) return { status: 400 };
   const options: RequestInit = {
     credentials: 'include',
     redirect: 'manual',
@@ -69,12 +79,12 @@ async function jiraRequest(
     headers: { Accept: 'application/json' },
   };
   try {
-    if (write) {
+    if (write || (property && method === 'PUT')) {
       const check = await fetch(origin + '/rest/api/3/myself', options);
       if (!check.ok) return { status: check.status || 401 };
       if (!expectedUser || (await check.json()).accountId !== expectedUser) return { status: 409 };
     }
-    const res = await fetch(origin + '/rest/api/3' + path, {
+    const res = await fetch(origin + (agile ? '/rest/agile/1.0' : '/rest/api/3') + path, {
       ...options,
       method,
       headers: body
@@ -82,16 +92,18 @@ async function jiraRequest(
         : options.headers,
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (property && method === 'GET' && res.status === 404) return { status: 200, data: null };
     if (!res.ok) return { status: res.status || 401 };
-    if (res.status === 204) return { status: 204, data: null };
+    if (res.status === 204 || (property && method === 'PUT')) return { status: res.status, data: null };
     if (!res.headers.get('content-type')?.includes('application/json')) return { status: 401 };
     const data = await res.json();
     if (path === '/myself') {
       const { accountId, displayName, active, timeZone, locale } = data;
-      return { status: 200, data: { accountId, displayName, active, timeZone, locale } };
+      const avatarUrl = data.avatarUrls?.['48x48'];
+      return { status: 200, data: { accountId, displayName, active, timeZone, locale, avatarUrl } };
     }
     // Keep other authors' worklogs out of the extension while preserving pagination offsets.
-    if (Array.isArray(data.worklogs))
+    if (!includeTeamWorklogs && Array.isArray(data.worklogs))
       data.worklogs = data.worklogs.map((row: any) =>
         row.author?.accountId === expectedUser ? row : {},
       );
@@ -100,8 +112,8 @@ async function jiraRequest(
     return { status: 0 };
   }
 }
-async function request(site: string, path: string, method = 'GET', body: unknown = null, account = '') {
-  const result = await jiraRequest('https://' + site, path, method, body, account);
+async function request(site: string, path: string, method = 'GET', body: unknown = null, account = '', includeTeamWorklogs = false, agile = false) {
+  const result = await jiraRequest('https://' + site, path, method, body, account, includeTeamWorklogs, agile);
   if (result && result.status >= 200 && result.status < 300) return result.data;
   const messages: Record<number, string> = {
     0: tr('errors:network'),
@@ -126,6 +138,7 @@ async function start(site: string): Promise<BrowserSession> {
     site,
     method: 'browser',
     scope: crypto.randomUUID(),
+    avatarUrl: typeof me.avatarUrl === 'string' && /^https:\/\//i.test(me.avatarUrl) ? me.avatarUrl : undefined,
     timeZone: me.timeZone,
     locale: me.locale,
     currentIssue,
@@ -134,6 +147,7 @@ async function start(site: string): Promise<BrowserSession> {
     user,
     sent: new Map(),
     request: (path, method, body) => request(site, path, method, body, user.id),
+    requestAgile: (path, method, body) => request(site, path, method, body, user.id, false, true),
   };
 }
 export async function browserApi(route: string, b: any) {
@@ -180,6 +194,17 @@ export async function browserApi(route: string, b: any) {
   if (me.accountId !== s.user.id) throw Error(tr('errors:accountChanged'));
   if (route === 'week') return week(s, b.start, b.end);
   if (route === 'report') return report(s, b.start, b.end);
+  if (route === 'sprint') return sprintDetails(s, b.id);
+  if (route === 'capacity') {
+    if (b.action === 'actual') {
+      const aggregateSession: BrowserSession = {
+        ...s,
+        request: (path, method, body) => request(s.user.site, path, method, body, s.user.id, true),
+      };
+      return capacityAction(aggregateSession, b);
+    }
+    return capacityAction(s, b);
+  }
   if (route === 'ticket') return ticketAction(s, b);
   if (route === 'detail') return detail(s, b.key);
   if (route === 'issues') return search(s, b.jql, b.all === true);

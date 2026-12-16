@@ -27,7 +27,7 @@
     "128": "assets/sindri-128.png"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https://*.atlassian.net; base-uri 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https://*.atlassian.net; img-src 'self' data: https://*.atlassian.net https://*.prod.public.atl-paas.net; base-uri 'none'"
   },
   "default_locale": "vi",
   "optional_host_permissions": [

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { createSession, Problem, siteName, type Session } from './client.ts';
 
 export const callback = 'http://localhost:4317/oauth/callback';
-const scopes = ['read:jira-user', 'read:jira-work', 'write:jira-work'];
+const scopes = ['read:jira-user', 'read:jira-work', 'write:jira-work', 'read:sprint:jira-software'];
 const random = () => randomBytes(32).toString('hex');
 type Flow = { site: string; browser: string; expires: number; code?: string; denied?: boolean };
 const flows = new Map<string, Flow>();

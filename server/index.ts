@@ -1,11 +1,12 @@
 import { ticketAction } from '../shared/tickets.ts';
+import { capacityAction } from '../shared/capacityJira.ts';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { connect, Problem, search, week, type Session } from './client.ts';
-import { detail, mutate, report } from './jira.ts';
+import { detail, mutate, report, sprintDetails } from './jira.ts';
 import { begin, finish, oauthConfig, receive } from './oauth.ts';
 
 const port = 4317,
@@ -124,10 +125,12 @@ createServer(async (req, res) => {
       return send(null);
     }
     if (url === '/api/issues') return send(await search(s, b.jql, b.all === true));
+    if (url === '/api/sprint') return send(await sprintDetails(s, b.id));
     if (url === '/api/ticket') return send(await ticketAction(s, b));
     if (url === '/api/detail') return send(await detail(s, b.key));
     if (url === '/api/week') return send(await week(s, b.start, b.end));
     if (url === '/api/report') return send(await report(s, b.start, b.end));
+    if (url === '/api/capacity') return send(await capacityAction(s, b));
     if (url === '/api/worklog') return send(await mutate(s, b));
     throw new Problem(404, 'errors:missingPage');
   } catch (e) {

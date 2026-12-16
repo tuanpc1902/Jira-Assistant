@@ -57,10 +57,10 @@ export function getReportBreakdown(logs: Log[], issues: ReportIssueMetadata[], g
   const totals = new Map<string, { name: string; seconds: number; worklogs: number; issues: Set<string> }>();
   for (const log of logs) {
     const issue = issueByKey.get(log.key);
-    const names = group === 'project' ? [issue?.project || log.key.split('-')[0] || '—']
-      : group === 'type' ? [issue?.kind || '—']
-        : group === 'status' ? [issue?.status || '—']
-          : (issue?.labels?.length ? issue.labels : ['—']);
+    const names = group === 'project' ? [issue?.project || log.key.split('-')[0] || '-']
+      : group === 'type' ? [issue?.kind || '-']
+        : group === 'status' ? [issue?.status || '-']
+          : (issue?.labels?.length ? issue.labels : ['-']);
     for (const name of names) {
       const row = totals.get(name) || { name, seconds: 0, worklogs: 0, issues: new Set<string>() };
       row.seconds += log.seconds;

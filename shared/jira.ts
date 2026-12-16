@@ -13,6 +13,7 @@ export interface JiraConnection {
   user: { id: string };
   sent: Map<string, Promise<any>>;
   request: (path: string, method?: string, data?: unknown) => Promise<any>;
+  requestAgile?: (path: string, method?: string, data?: unknown) => Promise<any>;
 }
 function api(s: JiraConnection, path: string, method?: string, data?: unknown) {
   return s.request(path, method, data);
@@ -25,8 +26,18 @@ function issue(x: any) {
     status: f.status?.name,
     category: f.status?.statusCategory?.key,
     project: f.project?.name,
+    assigneeInfo: f.assignee
+      ? {
+          id: String(f.assignee.accountId || f.assignee.key || f.assignee.displayName || ''),
+          name: String(f.assignee.displayName || f.assignee.accountId || ''),
+          avatarUrl: /^https:\/\//i.test(f.assignee.avatarUrls?.['48x48'] || '')
+            ? f.assignee.avatarUrls['48x48']
+            : undefined,
+        }
+      : undefined,
     labels: f.labels,
     updated: f.updated,
+    due: f.duedate,
     kind: f.issuetype?.name,
     priority: f.priority?.name,
     estimate: f.timeoriginalestimate,
@@ -43,12 +54,26 @@ export async function search(s: JiraConnection, jql: string, all = false) {
       jql,
       maxResults: all ? 100 : 50,
       nextPageToken,
-      fields: ['summary', 'status', 'issuetype', 'priority', 'timeoriginalestimate', 'timespent', 'timeestimate', 'project', 'labels', 'updated'],
+      fields: ['summary', 'status', 'issuetype', 'priority', 'timeoriginalestimate', 'timespent', 'timeestimate', 'project', 'assignee', 'labels', 'updated', 'duedate'],
     });
     items.push(...r.issues.map(issue));
     nextPageToken = r.nextPageToken;
   } while (all && nextPageToken);
   return { items, more: !!nextPageToken };
+}
+export async function sprintDetails(s: JiraConnection, id: unknown) {
+  requireValue(typeof id === 'string' && /^\d{1,12}$/.test(id), 'errors:value');
+  requireValue(typeof s.requestAgile === 'function', 'errors:scope');
+  const value = await s.requestAgile(`/sprint/${id}`);
+  return {
+    id: Number(value.id),
+    name: String(value.name || `Sprint ${id}`),
+    state: String(value.state || 'unknown'),
+    startDate: typeof value.startDate === 'string' ? value.startDate : '',
+    endDate: typeof value.endDate === 'string' ? value.endDate : '',
+    completeDate: typeof value.completeDate === 'string' ? value.completeDate : '',
+    goal: typeof value.goal === 'string' ? value.goal : '',
+  };
 }
 export async function detail(s: JiraConnection, key: string) {
   requireValue(typeof key === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/.test(key), 'errors:key');
@@ -58,7 +83,9 @@ export async function detail(s: JiraConnection, key: string) {
   const f = data.fields;
   return {
     ...issue(data),
-    description: text(f.description),
+    // Keep Jira's Atlassian Document Format tree so the client can render its
+    // paragraphs, marks, lists, tables and links instead of flattening it.
+    description: f.description,
     assignee: f.assignee?.displayName,
     reporter: f.reporter?.displayName,
     parent: f.parent?.key,

@@ -61,5 +61,13 @@
   "during": "Drafts for the week",
   "future": "Deselect future start times before submitting.",
   "conflict": "Overlapping time",
-  "sending": "Logging…"
+  "sending": "Logging…",
+  "templates": "Note templates",
+  "chooseTemplate": "Choose a template",
+  "recentNotes": "Recent notes",
+  "chooseRecentNote": "Choose a recent note",
+  "templateName": "Template name",
+  "saveTemplate": "Save template",
+  "deleteTemplate": "Delete template",
+  "templateStorageError": "Could not save the note template in this browser."
 }

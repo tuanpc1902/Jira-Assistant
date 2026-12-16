@@ -1,0 +1,121 @@
+.workspace-card.assistant-review {
+  padding: 16px;
+}
+
+.assistant-review {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.assistant-review h1 { margin: 0; font-size: 22px; }
+.assistant-controls,
+.assistant-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.assistant-controls > button[aria-pressed='true'] {
+  border-color: var(--accent-strong);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.assistant-review label,
+.assistant-control > label { min-width: 0; margin: 0; }
+.assistant-config form {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.assistant-control,
+.assistant-comment-review,
+.assistant-result { display: grid; gap: 12px; min-width: 0; }
+.assistant-control { gap: 8px; }
+.assistant-control > label:has(input) { margin-block-start: 6px; }
+.assistant-comment-review { margin-top: 16px; }
+.assistant-config button,
+.assistant-comment-review button { justify-self: start; max-width: 100%; white-space: normal; }
+.assistant-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.assistant-inputs > label {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-self: stretch;
+  gap: 8px;
+}
+.assistant-config :is(input:not([type='checkbox']), select),
+.assistant-comment-review textarea,
+.assistant-review textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+.assistant-review textarea[rows='8'] { min-height: 144px; }
+.assistant-config textarea,
+.assistant-result code { font-family: ui-monospace, Consolas, monospace; }
+.assistant-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.assistant-targets legend { padding-inline: 6px; font-weight: 600; }
+.assistant-targets label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.assistant-targets input { margin: 0; }
+.assistant-targets label:has(input:checked) { border-color: var(--accent-strong); }
+.assistant-targets small { display: block; }
+.assistant-config details {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.assistant-config summary { cursor: pointer; font-weight: 600; }
+.assistant-config details[open] > :not(summary) { margin-block-start: 12px; }
+.assistant-result {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+.assistant-comment-review .assistant-result { margin-top: 0; }
+.assistant-result > .assistant-control {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+}
+.assistant-result :is(p, li, code, pre) { overflow-wrap: anywhere; }
+.assistant-result pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.assistant-checklist { margin: 0; padding-inline-start: 20px; }
+.assistant-checklist li + li { margin-block-start: 4px; }
+@container workspace (max-width: 570px) {
+  .assistant-review .assistant-inputs { grid-template-columns: minmax(0, 1fr); }
+}
+html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: minmax(0, 1fr); }

@@ -6,6 +6,7 @@ export type User = {
   scope: string;
   site: string;
   method: 'oauth' | 'token' | 'browser';
+  avatarUrl?: string;
   timeZone?: string;
   locale?: string;
   currentIssue?: string;
@@ -17,8 +18,10 @@ export type Issue = {
   status: string;
   category: string;
   project?: string;
+  assigneeInfo?: { id: string; name: string; avatarUrl?: string };
   labels?: string[];
   updated?: string;
+  due?: string;
   priority?: string;
   estimate?: number;
   spent?: number;

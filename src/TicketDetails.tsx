@@ -1,15 +1,17 @@
 import { tr } from './i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Play } from 'lucide-react';
-import type { Options, Field } from '../shared/tickets';
+import type { CommentPage, Options, Field } from '../shared/tickets';
 import { type Issue, type User, api, day, clock, fmt, errorText } from './model';
-import { Modal } from './components';
+import { LoadingStatus, Modal } from './components';
+import { CommentReview } from './AssistantReview';
+import type { ReactNode } from 'react';
 
 type Detail = Issue & {
   assignee?: string;
   reporter?: string;
   parent?: string;
-  description?: string;
+  description?: unknown;
   labels?: string[];
   components?: string[];
   versions?: string[];
@@ -23,6 +25,41 @@ function initial(f: Field, v = '') {
   if (f.kind !== 'datetime' || !v) return v;
   const t = Date.parse(v);
   return Number.isFinite(t) ? day(t) + 'T' + clock(t) : '';
+}
+
+function JiraContent({ value }: { value: unknown }) {
+  const render = (node: any, key: string): ReactNode => {
+    if (node == null || typeof node === 'boolean') return null;
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map((item, index) => render(item, `${key}-${index}`));
+    if (node.type === 'text') {
+      let child: ReactNode = node.text || '';
+      for (const mark of node.marks || []) {
+        if (mark.type === 'strong') child = <strong key={key}>{child}</strong>;
+        else if (mark.type === 'em') child = <em key={key}>{child}</em>;
+        else if (mark.type === 'strike') child = <s key={key}>{child}</s>;
+        else if (mark.type === 'underline') child = <u key={key}>{child}</u>;
+        else if (mark.type === 'code') child = <code key={key}>{child}</code>;
+        else if (mark.type === 'link') {
+          const href = String(mark.attrs?.href || '');
+          if (/^https?:\/\//i.test(href)) child = <a key={key} href={href} target="_blank" rel="noreferrer">{child}</a>;
+        }
+      }
+      return child;
+    }
+    const children = (node.content || []).map((item: unknown, index: number) => render(item, `${key}-${index}`));
+    const Tag = ({ paragraph: 'p', heading: `h${Math.min(6, Math.max(1, Number(node.attrs?.level) || 3))}`, bulletList: 'ul', orderedList: 'ol', listItem: 'li', blockquote: 'blockquote', codeBlock: 'pre', panel: 'aside', table: 'table', tableRow: 'tr', tableCell: 'td', tableHeader: 'th' } as Record<string, any>)[node.type];
+    if (node.type === 'hardBreak') return <br key={key} />;
+    if (node.type === 'rule') return <hr key={key} />;
+    if (node.type === 'mention') return <span key={key} className="jira-mention">{node.attrs?.text || node.attrs?.user?.displayName || ''}</span>;
+    if (node.type === 'inlineCard' || node.type === 'blockCard') {
+      const href = String(node.attrs?.url || '');
+      return /^https?:\/\//i.test(href) ? <a key={key} href={href} target="_blank" rel="noreferrer">{href}</a> : null;
+    }
+    return Tag ? <Tag key={key}>{children}</Tag> : <span key={key}>{children}</span>;
+  };
+  if (typeof value === 'string') return <div className="jira-content">{value}</div>;
+  return <div className="jira-content">{render(value, 'jira')}</div>;
 }
 function FieldInput({
   field: f,
@@ -46,6 +83,8 @@ function FieldInput({
             </option>
           ))}
         </select>
+      ) : f.kind === 'textarea' ? (
+        <textarea required={f.required} maxLength={1000} value={value} onChange={(e) => change(e.target.value)} />
       ) : (
         <input
           required={f.required}
@@ -67,6 +106,7 @@ type Props = {
   changed: (i: Issue) => void;
 };
 export function TicketDetails({ user, ticket, close, logTime, start, changed }: Props) {
+  const actionFormId = useId();
   const [data, set] = useState<Detail>(),
     [options, configure] = useState<Options>();
   const [error, fail] = useState(''),
@@ -75,6 +115,9 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
   const [section, switchTo] = useState(0),
     [id, transition] = useState(''),
     [body, comment] = useState('');
+  const [visibilityType, setVisibilityType] = useState<'' | 'group' | 'role'>('');
+  const [visibilityValue, setVisibilityValue] = useState('');
+  const [loadingComments, setLoadingComments] = useState(false);
   const [edits, edit] = useState<Record<string, string>>({}),
     [form, fill] = useState<Record<string, string>>({});
   const [inline, setInline] = useState('');
@@ -187,10 +230,16 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
         values,
         original: options.values,
         body: action === 'comment' ? body.trim() : undefined,
+        visibilityType: action === 'comment' ? visibilityType : undefined,
+        visibilityValue: action === 'comment' ? visibilityValue : undefined,
       };
       await api('ticket', req);
       notify(tr('ticket:saved'));
-      if (action === 'comment') comment('');
+      if (action === 'comment') {
+        comment('');
+        setVisibilityType('');
+        setVisibilityValue('');
+      }
       if (action === 'fields') edit({});
       if (action === 'fields') setInline('');
       if (action === 'move') {
@@ -206,39 +255,75 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
       wait(false);
     }
   }
+  async function loadMoreComments() {
+    if (!options || loadingComments || options.comments.length >= options.totalComments) return;
+    setLoadingComments(true);
+    fail('');
+    try {
+      const page = await api<CommentPage>('ticket', {
+        ...payload,
+        action: 'comments',
+        startAt: options.comments.length,
+      });
+      configure({ ...options, comments: [...options.comments, ...page.comments], totalComments: page.total });
+    } catch (e) {
+      fail(errorText(e));
+    } finally {
+      setLoadingComments(false);
+    }
+  }
+  let actions: ReactNode = null;
+  if (data && options) {
+    if (section === 0) {
+      actions = <>
+        <button type="button" onClick={() => start(data)}>
+          <Play />
+          {tr('worklog:time')}
+        </button>
+        <button type="button" className="button button-primary" onClick={() => logTime(data)}>
+          {tr('worklog:add')}
+        </button>
+      </>;
+    } else if (section === 1 && options.fields.length) {
+      actions = <button type="submit" form={actionFormId} className="button button-primary" disabled={busy || !dirty.length}>
+        {tr('ticket:save')}
+      </button>;
+    } else if (section === 2 && options.moves.length) {
+      actions = <button type="submit" form={actionFormId} className="button button-primary" disabled={busy || !move || !!move.unsupported.length}>
+        {tr('ticket:change')}
+      </button>;
+    } else if (section === 3) {
+      actions = <button type="submit" form={actionFormId} className="button button-primary" disabled={busy || !body.trim() || (!!visibilityType && !visibilityValue.trim())}>
+        {tr('ticket:post')}
+      </button>;
+    }
+  }
+
   return (
-    <Modal title={data?.title || ticket} close={() => !busy && close()}>
+    <Modal title={ticket} close={() => !busy && close()} footer={busy ? <><LoadingStatus label={tr('common:processing')} />{actions}</> : actions}>
+      <div className="ticket-detail-layout">
       {error && (
         <p className="warn" role="alert">
           {error}
         </p>
       )}
       {!data || !options ? (
-        !error && <p>{tr('ticket:loading')}</p>
+        !error && <LoadingStatus label={tr('ticket:loading')} skeleton="detail" />
       ) : (
         <>
-          <div className="between">
-            <span className={'ticketstate ' + data.category}>{data.status}</span>
-            {user && (
-              <a target="_blank" rel="noreferrer" href={'https://' + user.site + '/browse/' + data.key}>
-                {tr('ticket:open')}
-              </a>
-            )}
-          </div>
-          <p className="muted issue-key">
-            {data.key}
-            {data.project ? ' · ' + data.project : ''}
-          </p>
-          {field('summary') ? (
-            <dl className="ticket-info">
-              <div>
-                <dt>{tr('ticket:summary')}</dt>
-                {inlineValue(field('summary')!)}
-              </div>
-            </dl>
-          ) : (
-            <h3 className="issue-summary">{data.title}</h3>
-          )}
+          <header className="ticket-detail-header">
+            <div className="ticket-detail-context">
+              <span className={'ticketstate ' + data.category}>{data.status}</span>
+              <span className="ticket-detail-key">{data.key}</span>
+              {data.project && <span className="ticket-detail-project">{data.project}</span>}
+              {user && (
+                <a className="ticket-detail-open" target="_blank" rel="noreferrer" href={'https://' + user.site + '/browse/' + data.key}>
+                  {tr('ticket:open')}
+                </a>
+              )}
+            </div>
+            <h1>{data.title}</h1>
+          </header>
           <div className="detail-nav">
             {[tr('ticket:details'), tr('ticket:fields'), tr('ticket:status'), tr('ticket:comments')].map(
               (name, i) => (
@@ -311,16 +396,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                 </dl>
               )}
               <strong>{tr('ticket:description')}</strong>
-              <p className="ticket-body">{data.description || tr('ticket:empty')}</p>
-              <footer>
-                <button onClick={() => start(data)}>
-                  <Play />
-                  {tr('worklog:time')}
-                </button>
-                <button className="button button-primary" onClick={() => logTime(data)}>
-                  {tr('worklog:add')}
-                </button>
-              </footer>
+              {data.description ? <JiraContent value={data.description} /> : <p>{tr('ticket:empty')}</p>}
             </>
           )}
           {options.unavailable.includes(['', 'fields', 'moves', 'comments'][section]) && (
@@ -329,6 +405,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
           {section === 1 &&
             (options.fields.length ? (
               <form
+                id={actionFormId}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void save('fields');
@@ -345,11 +422,6 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                     />
                   ))}
                 </div>
-                <footer>
-                  <button className="button button-primary" disabled={busy || !dirty.length}>
-                    {tr('ticket:save')}
-                  </button>
-                </footer>
               </form>
             ) : (
               <p>{tr('ticket:noFields')}</p>
@@ -357,6 +429,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
           {section === 2 &&
             (options.moves.length ? (
               <form
+                id={actionFormId}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void save('move');
@@ -395,14 +468,6 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                     />
                   ))
                 )}
-                <footer>
-                  <button
-                    className="button button-primary"
-                    disabled={busy || !move || !!move.unsupported.length}
-                  >
-                    {tr('ticket:change')}
-                  </button>
-                </footer>
               </form>
             ) : (
               <p>{tr('ticket:noMoves')}</p>
@@ -410,6 +475,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
           {section === 3 && (
             <>
               <form
+                id={actionFormId}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void save('comment');
@@ -425,24 +491,53 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                     placeholder={tr('ticket:write')}
                   />
                 </label>
-                <footer>
-                  <button disabled={busy || !body.trim()} className="button button-primary">
-                    {tr('ticket:post')}
-                  </button>
-                </footer>
+                <label>
+                  {tr('ticket:visibility')}
+                  <select
+                    value={visibilityType}
+                    onChange={(e) => setVisibilityType(e.target.value as '' | 'group' | 'role')}
+                  >
+                    <option value="">{tr('ticket:visibleToAll')}</option>
+                    <option value="group">{tr('ticket:limitToGroup')}</option>
+                    <option value="role">{tr('ticket:limitToRole')}</option>
+                  </select>
+                </label>
+                {visibilityType && (
+                  <label>
+                    {visibilityType === 'group' ? tr('ticket:groupName') : tr('ticket:roleName')}
+                    <input
+                      required
+                      maxLength={255}
+                      value={visibilityValue}
+                      onChange={(e) => setVisibilityValue(e.target.value)}
+                    />
+                  </label>
+                )}
+                <CommentReview draft={body} onApply={comment} />
               </form>
-              <small>{tr('ticket:recent')}</small>
-              {options.comments.slice(0, 20).map((c) => (
+              <small>{tr('ticket:recent')}: {options.comments.length}/{options.totalComments}</small>
+              {options.comments.map((c) => (
                 <article className="discussion" key={c.id}>
                   <strong>{c.author}</strong>{' '}
                   <small>{new Date(c.created).toLocaleString(document.documentElement.lang)}</small>
-                  <p className="ticket-body">{c.body}</p>
+                  {c.visibility && (
+                    <small className="comment-visibility">
+                      {' · '}{c.visibility.type === 'group' ? tr('ticket:restrictedGroup') : tr('ticket:restrictedRole')}: {c.visibility.value}
+                    </small>
+                  )}
+                  <JiraContent value={c.body} />
                 </article>
               ))}
+              {options.comments.length < options.totalComments && (
+                <button type="button" disabled={loadingComments} onClick={() => void loadMoreComments()}>
+                  {loadingComments ? <LoadingStatus label={tr('ticket:loadingComments')} /> : tr('ticket:loadMoreComments')}
+                </button>
+              )}
             </>
           )}
         </>
       )}
+      </div>
     </Modal>
   );
 }

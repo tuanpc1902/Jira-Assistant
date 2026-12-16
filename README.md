@@ -2,6 +2,14 @@
 
 Ứng dụng cá nhân cho developer dùng Jira Cloud REST API v3 và Worklog mặc định. Chạy cục bộ trên Windows với Node.js 24. Không cần MCP hoặc máy chủ bên ngoài để lưu nháp.
 
+Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết kiến trúc, trạng thái task, giới hạn đã biết và cách cập nhật ghi chú sau mỗi thay đổi.
+
+## Kế hoạch nguồn lực
+
+Tab **Kế hoạch nguồn lực** có ba màn hình **People**, **Heatmap** và **Schedule** dùng chung dữ liệu phân bổ. Tải ticket theo JQL, đặt giờ làm/ngày nghỉ từng thành viên, thêm hoặc kéo chuyển phân bổ và kiểm tra khả năng nhận thêm việc. Có thể lưu bộ lọc, nhập roster từ Jira Group vào team cục bộ, chọn trạng thái **Dev Delivered**, hoặc tạo gợi ý xếp lịch từ ticket chưa lên lịch; gợi ý phải xem trước và xác nhận, chỉ lưu thành kế hoạch cục bộ. Màn hình đối chiếu so sánh allocation dự kiến với worklog Jira thực tế cho tối đa 100 ticket trong tuần. Có thể chia sẻ roster, giờ làm, ngày nghỉ, mốc và mapping trạng thái qua issue property trên một ticket Jira được chọn; allocation vẫn được đồng bộ theo từng ticket. Kế hoạch dự kiến không tạo worklog. Cấu hình có xuất/nhập bản sao JSON.
+
+Xem [hướng dẫn Capacity Planner](docs/CAPACITY_PLANNER.md) để biết công thức, cách dùng và giới hạn đồng bộ.
+
 ## Chrome Extension chạy trong tab riêng
 
 1. Nếu công ty cho phép, mở `chrome://extensions` trong Chrome, bật **Developer mode** và chọn **Load unpacked**. Chọn thư mục `D:\Jira Assistant\dist-extension`. Nếu dùng tệp ZIP, giải nén rồi chọn thư mục chứa `manifest.json`.
@@ -12,13 +20,37 @@
 
 Khi đã kết nối, chọn **Tần suất đồng bộ** trên thanh công cụ để dùng chế độ thủ công, mỗi 3 giây hoặc mỗi 5 giây. Tự đồng bộ cập nhật danh sách việc được giao và worklog tuần đang xem. Khi gặp lỗi, bấm nút đồng bộ để thử lại.
 
+Khi chưa kết nối, trang chào giới thiệu không gian làm việc và có nút **Kết nối Jira** để mở lựa chọn đăng nhập. Hỗ trợ `#oauth-*` vẫn tự mở bước OAuth tương ứng khi quay lại từ Atlassian.
+
 ## Giao diện và ngôn ngữ
 
-Biểu tượng màn hình, mặt trời hoặc mặt trăng mở lựa chọn **Theo hệ thống**, **Sáng**, **Tối**. Chế độ hệ thống tự cập nhật khi đổi giao diện Windows. Chọn **VI** hoặc **EN** trên thanh điều hướng để đổi ngôn ngữ. Hai tùy chọn được lưu trên máy. Mỗi namespace có một tệp JSON cho từng ngôn ngữ trong `src/locales/{vi,en}`. Ví dụ, `tr('calendar:today')` lấy khóa `today` trong `calendar.json`. Dữ liệu Jira giữ nguyên ngôn ngữ gốc.
+Giao diện dùng bố cục Dashboard cho cả extension và bản web. Thanh điều hướng bên trái có bảy màn hình làm việc và **Cài đặt**. Bấm nút ở góc trên bên phải sidebar để thu gọn; khi đã thu gọn, bấm logo để mở rộng. Nội dung mặc định tận dụng chiều rộng màn hình. Ở vùng hiển thị hẹp, điều hướng chuyển thành hàng ngang có thể cuộn.
+
+Trong **Cài đặt**, thay đổi giao diện không cần tải lại trang:
+
+- **Thu phóng giao diện:** 75–150%, bước 5%, có nút về 100%. Khi kéo thanh, phần trăm hiển thị trước và mức zoom áp dụng lúc thả để thanh điều chỉnh không dịch chuyển trong lúc kéo; dùng bàn phím áp dụng ngay. Tùy chọn này áp dụng cho ứng dụng và hộp thoại, độc lập với zoom của Chrome.
+- **Điều hướng:** Biểu tượng hoặc Chi tiết, dùng chung lựa chọn với nút thu/mở sidebar.
+- **Mật độ:** Thoải mái hoặc Gọn để điều chỉnh khoảng cách hiển thị.
+- **Chiều rộng nội dung:** Rộng hoặc Giới hạn, tùy cách sử dụng màn hình lớn.
+- **Giao diện:** Theo hệ thống, Sáng hoặc Tối. Chế độ hệ thống tự cập nhật khi đổi giao diện Windows.
+- **Ngôn ngữ:** Tiếng Việt hoặc English (United States); ngày tháng tiếng Anh hiển thị theo quy ước Mỹ. Dữ liệu Jira giữ nguyên ngôn ngữ gốc.
+- **Giảm chuyển động:** giảm hiệu ứng hiển thị; ứng dụng cũng tôn trọng thiết lập giảm chuyển động của hệ điều hành.
+
+Tùy chọn lưu trong hồ sơ trình duyệt hiện tại; bản web và extension lưu riêng, không đồng bộ qua tài khoản Jira. Khôi phục tùy chọn bố cục không xóa nháp, bộ đếm, CSV hoặc kế hoạch nguồn lực; giao diện sáng/tối và ngôn ngữ vẫn được giữ.
+
+Nút hình lá cờ trên header chuyển ngay giữa VI và EN bằng một lần bấm; Settings cũng có lựa chọn ngôn ngữ. Tần suất đồng bộ **Thủ công / Mỗi 3 giây / Mỗi 5 giây** nằm trong Settings khi đã kết nối Jira. Nút đồng bộ trên header tải ngay một lần. Nút tài khoản và hộp thoại hồ sơ Jira hiển thị cùng avatar đăng nhập, hoặc chữ viết tắt nếu không có ảnh hay ảnh không tải được.
+
+Mỗi namespace có một tệp JSON cho từng ngôn ngữ trong `src/locales/{vi,en}`. Ví dụ, `tr('calendar:today')` lấy khóa `today` trong `calendar.json`. Quyết định thiết kế và tiêu chí kiểm tra nằm trong [kế hoạch Dashboard](docs/DASHBOARD_PLAN.md).
+
+Thanh header giữ tên màn hình, mô tả ngắn có thể mở từ biểu tượng thông tin, ngôn ngữ, giao diện sáng/tối và thao tác nhanh của trang. Header đứng yên khi vùng nội dung chính cuộn, kể cả trên màn hình hẹp. Tiêu đề và mô tả lớn lặp lại trong nội dung đã được bỏ để tăng diện tích làm việc.
+
+## Thông báo
+
+Toast phân biệt thành công, thông tin, cảnh báo và lỗi. Thành công tự đóng sau 4,8 giây, thông tin sau 6 giây, cảnh báo sau 9 giây; lỗi cần được đóng thủ công. Rê chuột hoặc chuyển focus vào toast sẽ tạm dừng đồng hồ. Toast thành công sau khi lưu/gửi worklog có nút **Xem bảng giờ**. Thông báo trùng khi đang chờ được gộp; hàng đợi giữ tối đa bốn mục và ưu tiên thông báo quan trọng. Toast đọc được bằng trình đọc màn hình, nút đóng có nhãn và vị trí tránh vùng an toàn của thiết bị; trong Calendar nó nằm ở góc trên để không che thao tác cuối lịch.
 
 ## Lịch làm việc
 
-- Chọn **Lịch** rồi xem theo ngày, tuần làm việc từ thứ Hai đến thứ Sáu hoặc cả tuần. Bấm tiêu đề ngày để chuyển sang xem một ngày. Lịch sử dụng múi giờ trên máy.
+- Chọn **Lịch** rồi xem theo ngày, tuần làm việc từ thứ Hai đến thứ Sáu hoặc cả tuần. Thanh chế độ có đúng ba lựa chọn tương ứng. Bấm tiêu đề ngày để chuyển sang xem một ngày. Lịch sử dụng múi giờ trên máy.
 - Bấm một ô trống hoặc kéo chuột theo chiều dọc trong cùng ngày để chọn giờ, mỗi ô 15 phút. Di chuyển tới mép trên hoặc dưới để cuộn khi kéo. Chọn ticket, kiểm tra thời lượng và bấm **Gửi lên Jira** để ghi trực tiếp, hoặc **Lưu nháp** để gửi sau.
 - Bấm một khối giờ để sửa. Màu vàng là bản nháp. Chọn **Xem nháp** ở cuối lịch để duyệt từng bản ghi trước khi gửi. Có thể lưu nháp cho ngày tới và gửi từ thời điểm bắt đầu. Sửa worklog đã đồng bộ sẽ cập nhật Jira ngay khi bấm **Cập nhật Jira**.
 - Mỗi tuần tải các worklog bắt đầu trong tuần đó. Bản ghi qua nửa đêm được tính vào ngày bắt đầu.
@@ -27,10 +59,28 @@ Biểu tượng màn hình, mặt trời hoặc mặt trăng mở lựa chọn *
 
 Trong **Công việc**, bấm tiêu đề ticket. Với tài khoản đang kết nối, thao tác lưu, đổi trạng thái và gửi bình luận cập nhật trực tiếp Jira.
 
+Header modal dùng mã ticket ngắn; phần nội dung đặt trạng thái, project, liên kết Jira và summary theo thứ bậc rõ ràng, không lặp mã/summary. Phần mô tả và bình luận giữ cấu trúc ADF Jira khi hiển thị: đoạn văn, tiêu đề, danh sách, in đậm/nghiêng/gạch chân, mã, trích dẫn, bảng, mention và liên kết an toàn. Nội dung dài cuộn trong modal; trường và thanh điều hướng tự co giãn để tránh đè lên nhau.
+
 - **Trường dữ liệu** hiển thị các trường ngày, ngày giờ, những lựa chọn đơn được hỗ trợ và trường ETA dạng số hoặc văn bản ngắn. Ứng dụng đọc metadata của ticket để xác định Start date, Due date, Dev due date và ETA theo cấu hình dự án. Khi lưu, chỉ các giá trị thay đổi được gửi. Nếu giá trị hiện tại đã khác lúc mở ticket, hãy mở lại ticket để xem dữ liệu mới.
-- **Trạng thái** hiển thị các bước chuyển Jira cung cấp. Điền trường bắt buộc khi có. Với màn hình chuyển trạng thái yêu cầu kiểu dữ liệu chưa hỗ trợ, chọn **Mở trong Jira**. Xem [API ticket và workflow](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/).
-- **Bình luận** hiển thị tối đa 20 bình luận mới nhất dưới dạng văn bản. Bình luận mới dùng phạm vi hiển thị mặc định của ticket. Không có tùy chọn giới hạn người đọc trong ứng dụng. Xem [API bình luận](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/).
+- **Trạng thái** hiển thị các bước chuyển Jira cung cấp và hỗ trợ trường bắt buộc dạng ngày, ngày giờ, số, văn bản, văn bản nhiều dòng và lựa chọn đơn. Với kiểu Jira khác chưa hỗ trợ, chọn **Mở trong Jira**. Xem [API ticket và workflow](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/).
+- **Bình luận** tải theo từng trang 20 mục và hiển thị phạm vi hạn chế nếu Jira trả về. Bình luận mới có thể dùng quyền mặc định, giới hạn theo nhóm Jira hoặc vai trò dự án; nhập đúng tên nhóm/vai trò như cấu hình trên Jira. Xem [API bình luận](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/).
 - Nếu không nhận được phản hồi sau khi lưu, kiểm tra lại trên Jira trước khi gửi lại. Chế độ CSV chỉ hỗ trợ làm việc trên máy.
+
+## Tìm ticket bằng JQL
+
+Trong tab **Công việc**, mở **Dựng bộ lọc JQL** để ghép project, người được giao, status, loại ticket và từ khóa trong summary. Ứng dụng hiển thị JQL trước khi chạy; mặc định loại ticket thuộc status category Done. Có thể chọn bộ lọc đã lưu hoặc lưu cấu hình hiện tại theo tên. Bộ lọc lưu trong trình duyệt theo site/tài khoản, tối đa 30 mục; custom assignee nhận tên hoặc account ID. Vẫn có thể nhập JQL trực tiếp bằng tiền tố `jql:` trong ô tìm kiếm.
+
+Danh sách kết quả hiển thị thêm project, người được giao và avatar, nhãn, hạn xử lý, lần cập nhật gần nhất cùng số liệu dự kiến/đã ghi/còn lại khi Jira trả về. Các input và select của bộ lọc dùng cùng kiểu viền, kích thước và focus state với phần còn lại của ứng dụng.
+
+## AI Assistant
+
+Mục **AI Assistant** chạy kiểm tra cục bộ, không kết nối mô hình AI và không tự ghi Jira.
+
+- **Flag / Config** dùng quy tắc từ Nex Dev Assistant v0.3.0: feature flag theo `ff.<scope>.<feature>.enabled`, sinh hai file SQL ON/OFF; config theo `config.<scope>.<description>`, sinh một file SQL và không tự đặt giá trị mặc định. Nhập phạm vi hoặc dùng marker trên tiêu đề Jira (ví dụ `[PSBO]` → `partner`). Chọn các đích DEV-ENV, QAT-ENV, STG-ENV, IW hoặc PSG.
+- SQL dùng sáu tham số theo extension cũ. Các môi trường được gộp bằng dấu phẩy; `LAST_UPDATE_BY` lấy mã ticket hoặc `NULL`. Tên procedure mặc định là `up_dba_insert` và có thể đổi cho repo dùng tên khác. Có thể sao chép từng file SQL hoặc lệnh PowerShell tạo file theo cấu trúc repo cũ. Ứng dụng không tự tạo file, chạy PowerShell, kết nối DB hay thực thi procedure.
+- **Rà soát bình luận:** dùng trong AI Assistant hoặc từ ô soạn bình luận trong **Chi tiết ticket**. Checklist chỉ phát hiện dấu hiệu nhắc đến môi trường, bằng chứng và bước tiếp theo; không xác minh các tuyên bố. Có thể xem và áp dụng đề xuất bỏ dòng trống ở đầu/cuối bản nháp. Công cụ không tự đăng và không thay đổi phạm vi hiển thị bình luận.
+
+Nội dung trong AI Assistant giữ trong bộ nhớ của phiên làm việc, không lưu vào trình duyệt khi tải lại trang.
 
 ## Khởi động bản web
 
@@ -52,7 +102,7 @@ Chọn **Kết nối Jira** để xem các lựa chọn.
 Ứng dụng cần được công ty cho phép truy cập Jira. Bấm **OAuth → Sao chép yêu cầu gửi IT** để lấy nội dung yêu cầu nếu chưa có cấu hình. Người quản lý ứng dụng thực hiện các bước sau trên máy được phép lưu thông tin của ứng dụng.
 
 1. Mở [Atlassian Developer Console](https://developer.atlassian.com/console/myapps/), chọn ứng dụng đã được phê duyệt hoặc đăng ký ứng dụng OAuth 2.0 (3LO).
-2. Trong **Permissions**, thêm Jira API với các classic scopes `read:jira-user`, `read:jira-work`, `write:jira-work`. Ứng dụng yêu cầu thêm `offline_access` để làm mới phiên trong bộ nhớ. Quyền ghi của scope Jira rộng hơn thao tác worklog.
+2. Trong **Permissions**, thêm Jira API với các classic scopes `read:jira-user`, `read:jira-work`, `write:jira-work`, `read:sprint:jira-software`. Ứng dụng yêu cầu thêm `offline_access` để làm mới phiên trong bộ nhớ. Quyền ghi của scope Jira rộng hơn thao tác worklog. Nếu ứng dụng OAuth đã được cấp quyền trước đây, cập nhật scope và kết nối lại.
 3. Trong **Authorization → OAuth 2.0 (3LO)**, đặt Callback URL chính xác là `http://localhost:4317/oauth/callback`. Giữ nguyên tên máy và đường dẫn này khi mở giao diện qua 127.0.0.1.
 4. Dùng biến môi trường máy chủ hoặc điền `ATLASSIAN_CLIENT_ID` và `ATLASSIAN_CLIENT_SECRET` vào tệp `.env` cạnh package.json. Tệp này lưu cấu hình dưới dạng văn bản, đã được loại khỏi Git. Không phân phối tệp cùng mã nguồn. Nếu triển khai cho nhiều người, giữ secret trên backend do công ty quản lý. Xem [OAuth của Atlassian](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/).
 5. Sau khi sửa tệp, chọn **Đọc lại cấu hình**, nhập site, chọn **Đăng nhập với Atlassian** và cấp quyền cho đúng site. Khi thay đổi biến môi trường, khởi động lại máy chủ. Nếu công ty chưa cho phép ứng dụng, liên hệ quản trị viên.
@@ -78,5 +128,13 @@ Nhãn **CSV · Chỉ trên máy** cho biết giờ và ticket lưu tại trình 
 - **Bộ đếm** cho phép tạm dừng, tiếp tục và dừng. Khi dừng, thời gian thực làm được làm tròn tới phút gần nhất, tối thiểu một phút. Bản nháp có thể chỉnh lại. Worklog được tính vào ngày bắt đầu.
 - **Gửi lên Jira** cho phép chọn từng nháp của tuần. Mỗi mục được gửi riêng. Nếu lỗi, hãy đồng bộ và đối chiếu trước khi gửi lại vì Jira có thể đã nhận yêu cầu. Việc sửa hoặc xóa giờ đã ghi tác động trực tiếp tới Jira. Ứng dụng giữ nguyên Remaining Estimate.
 - **Bảng giờ** nhóm theo ticket, chỉ cộng worklog của bạn. CSV gồm cả nháp với cột trạng thái riêng. **Sao chép ngày** tạo nội dung báo cáo từ các bản ghi trong ngày.
+- **Mẫu ghi chú**: trong trình sửa worklog, chọn ghi chú gần đây của cùng project trong tuần đang xem hoặc lưu ghi chú hiện tại thành mẫu có tên. Mẫu được lưu cục bộ theo site/tài khoản và có thể xóa; chúng chỉ điền vào bản nháp, không tự gửi Jira.
 
 Nháp và bộ đếm lưu trong localStorage của hồ sơ trình duyệt theo site và tài khoản. Dữ liệu này có thể gồm tiêu đề ticket và ghi chú. Xóa dữ liệu site trong trình duyệt sẽ xóa nháp cục bộ. Sử dụng một tab khi xử lý nháp. Ứng dụng không gửi dữ liệu đến dịch vụ AI.
+
+## Công cụ nâng cao trong báo cáo
+
+- **Dự báo sprint** tải issue và ngày sprint từ Jira, rồi so sánh estimate còn lại với worklog team trong 7 ngày gần nhất. Dự báo hoàn tất theo ngày làm việc và đánh dấu nguy cơ trễ khi sprint có ngày kết thúc. Phần worklog team giới hạn 100 issue.
+- **Đối chiếu worklog** kiểm tra thủ công worklog của bạn trong khoảng ngày đang chọn. Lần đầu lưu baseline cục bộ; lần sau báo mục được thêm, sửa hoặc xóa. Tính năng chỉ đọc Jira và lưu snapshot metadata tối thiểu trong hồ sơ trình duyệt.
+- **Ticket tồn đọng** lọc ticket chưa hoàn thành trong tối đa 12 project, đánh dấu quá hạn, lâu chưa cập nhật, chưa giao hoặc có từ khóa trạng thái/nhãn thể hiện bị chặn. Tải tối đa 50 ticket mỗi lần.
+- Trang đang chọn được lưu theo site/tài khoản và phục hồi sau khi tải lại.

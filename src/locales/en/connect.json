@@ -1,7 +1,7 @@
 {
   "expired": "Sign-in expired or the browser changed. Retry in the same browser.",
   "denied": "Atlassian did not grant access. Contact your administrator if your company requires app approval.",
-  "scope": "The site is outside your grant or Jira access is missing. Check the site and the three app scopes.",
+  "scope": "The site is outside your grant or Jira access is missing. Check the site and the required Jira API scopes.",
   "sites": "Could not retrieve the list of authorized sites.",
   "failed": "Could not sign in. Check your connection, OAuth settings and app permissions with your administrator.",
   "oauthIntro": "Sign in to Atlassian with your work account to read your profile and manage issues, comments and worklogs.",
@@ -10,7 +10,7 @@
   "reading": "Loading configuration…",
   "request": "Ask IT to approve the OAuth 2.0 (3LO) app. The administrator sets the Client ID and Client Secret in",
   "local": "on the local server.",
-  "approval": "Please review Jira Assistant for local use with Jira Cloud via OAuth 2.0 (3LO). It reads and updates issues, adds comments and manages personal worklogs. Callback URL {callback}. Jira API classic scopes include read:jira-user, read:jira-work and write:jira-work, plus offline_access for session renewal. Please advise on setup under company policy.",
+  "approval": "Please review Jira Assistant for local use with Jira Cloud via OAuth 2.0 (3LO). It reads and updates issues, adds comments and manages personal worklogs. Callback URL {callback}. Jira API classic scopes include read:jira-user, read:jira-work, write:jira-work and read:sprint:jira-software, plus offline_access for session renewal. Please advise on setup under company policy.",
   "copyBlocked": "Clipboard access is blocked. Select and copy the configuration details manually.",
   "copy": "Copy request for IT",
   "redirect": "Redirecting…",

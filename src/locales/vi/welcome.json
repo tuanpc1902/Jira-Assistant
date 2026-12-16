@@ -1,0 +1,20 @@
+{
+  "kicker": "KHÔNG GIAN LÀM VIỆC JIRA",
+  "title": "Tập trung cho ngày làm việc với Jira.",
+  "description": "Ghi giờ, quản lý công việc và xem lại tiến độ tuần tại một nơi.",
+  "localNote": "Bản nháp được lưu trong trình duyệt cho đến khi bạn chọn gửi.",
+  "previewLabel": "Xem trước bảng giờ làm việc",
+  "previewStatus": "TỔNG QUAN TRONG TUẦN",
+  "previewSubtitle": "Mọi công việc ở một nơi",
+  "previewMetric": "TIẾN ĐỘ TRONG TUẦN",
+  "previewTask": "Hoàn thiện cài đặt tài khoản",
+  "previewDraft": "Rà soát luồng làm quen",
+  "featureWorklog": "Ghi giờ thật tiện lợi",
+  "featureWorklogText": "Theo dõi thời gian và lưu nháp trong lúc làm việc.",
+  "featureCalendar": "Tuần làm việc rõ ràng",
+  "featureCalendarText": "Sắp xếp và xem lại công việc trên lịch.",
+  "featureReports": "Báo cáo hữu ích",
+  "featureReportsText": "Theo dõi giờ đã ghi và việc cần xử lý.",
+  "featuresLabel": "Tính năng Jira Assistant",
+  "footer": "Không gian tập trung cho ngày làm việc với Jira."
+}

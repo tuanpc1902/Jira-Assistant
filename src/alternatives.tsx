@@ -45,65 +45,67 @@ export function OAuth({ close }: { close: () => void }) {
         }
       }}
     >
-      <p>{tr('connect:oauthIntro')}</p>
-      {err && (
-        <p className="warn" role="alert">
-          {err}
-        </p>
-      )}
-      {config?.ready ? (
-        <label>
-          {tr('connect:site')}
-          <input
-            required
-            name="site"
-            autoFocus
-            value={site}
-            onChange={(e) => setSite(e.target.value)}
-            placeholder="company.atlassian.net"
-          />
-        </label>
-      ) : (
-        <div className="authSetup">
-          <strong>{config ? tr('connect:setup') : tr('connect:reading')}</strong>
-          {config && (
-            <>
-              <p className="muted">
-                {tr('connect:request')} <code>.env</code> {tr('connect:local')}
-              </p>
-              <small>Callback URL</small>
-              <code>{config.callback}</code>
-              <button
-                type="button"
-                className="plain"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(
-                      tr('connect:approval').replace('{callback}', config.callback),
-                    );
-                    copy(true);
-                  } catch {
-                    error(tr('connect:copyBlocked'));
-                  }
-                }}
-              >
-                <Copy />
-                {copied ? tr('common:copied') : tr('connect:copy')}
-              </button>
-              <a target="_blank" rel="noreferrer" href="https://developer.atlassian.com/console/myapps/">
-                Atlassian Developer Console <ExternalLink size={14} />
-              </a>
-            </>
-          )}
-        </div>
-      )}
+      <div className="modal-scroll-body">
+        <p>{tr('connect:oauthIntro')}</p>
+        {err && (
+          <p className="warn" role="alert">
+            {err}
+          </p>
+        )}
+        {config?.ready ? (
+          <label>
+            {tr('connect:site')}
+            <input
+              required
+              name="site"
+              autoFocus
+              value={site}
+              onChange={(e) => setSite(e.target.value)}
+              placeholder="company.atlassian.net"
+            />
+          </label>
+        ) : (
+          <div className="authSetup">
+            <strong>{config ? tr('connect:setup') : tr('connect:reading')}</strong>
+            {config && (
+              <>
+                <p className="muted">
+                  {tr('connect:request')} <code>.env</code> {tr('connect:local')}
+                </p>
+                <small>Callback URL</small>
+                <code>{config.callback}</code>
+                <button
+                  type="button"
+                  className="plain"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        tr('connect:approval').replace('{callback}', config.callback),
+                      );
+                      copy(true);
+                    } catch {
+                      error(tr('connect:copyBlocked'));
+                    }
+                  }}
+                >
+                  <Copy />
+                  {copied ? tr('common:copied') : tr('connect:copy')}
+                </button>
+                <a target="_blank" rel="noreferrer" href="https://developer.atlassian.com/console/myapps/">
+                  Atlassian Developer Console <ExternalLink size={14} />
+                </a>
+              </>
+            )}
+          </div>
+        )}
+      </div>
       <footer>
         <button type="button" disabled={busy} onClick={close}>
           {tr('common:cancel')}
         </button>
         {config?.ready ? (
           <button className="button button-primary" disabled={busy}>
-            <Cloud />
+            {busy ? <RefreshCw className="loading-spinner" aria-hidden="true" /> : <Cloud />}
             {busy ? tr('connect:redirect') : tr('connect:signIn')}
           </button>
         ) : (
@@ -130,46 +132,48 @@ export function CsvPanel({ active, change }: { active: boolean; change: (items?:
   const [selected, select] = useState(false);
   return (
     <>
-      <p>{tr('csv:summary')}</p>
-      <p className="muted">
-        {tr('csv:how')} <b>Issue key</b> {tr('common:and')} <b>Summary</b>
-        {tr('csv:extra')}
-      </p>
-      <label>
-        {tr('csv:file')}
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          disabled={loading}
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            wait(true);
-            error('');
-            set([]);
-            select(true);
-            try {
-              set(await readCsv(file));
-            } catch (e) {
-              error(errorText(e));
-            } finally {
-              wait(false);
-            }
-          }}
-        />
-      </label>
-      {!!items.length && (
-        <div className="authSetup">
-          <strong>
-            {items.length} {tr('csv:issues')} {selected ? tr('csv:new') : tr('csv:stored')}
-          </strong>
-          <small>
-            {items[0].key} · {items[0].title}
-          </small>
-        </div>
-      )}
-      <p className="muted">{tr('csv:replace')}</p>
-      {err && <p className="warn">{err}</p>}
+      <div className="modal-scroll-body">
+        <p>{tr('csv:summary')}</p>
+        <p className="muted">
+          {tr('csv:how')} <b>Issue key</b> {tr('common:and')} <b>Summary</b>
+          {tr('csv:extra')}
+        </p>
+        <label>
+          {tr('csv:file')}
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            disabled={loading}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              wait(true);
+              error('');
+              set([]);
+              select(true);
+              try {
+                set(await readCsv(file));
+              } catch (e) {
+                error(errorText(e));
+              } finally {
+                wait(false);
+              }
+            }}
+          />
+        </label>
+        {!!items.length && (
+          <div className="authSetup">
+            <strong>
+              {items.length} {tr('csv:issues')} {selected ? tr('csv:new') : tr('csv:stored')}
+            </strong>
+            <small>
+              {items[0].key} · {items[0].title}
+            </small>
+          </div>
+        )}
+        <p className="muted">{tr('csv:replace')}</p>
+        {err && <p className="warn">{err}</p>}
+      </div>
       <footer>
         {active && <button onClick={() => change()}>{tr('csv:exit')}</button>}
         <button
@@ -183,8 +187,8 @@ export function CsvPanel({ active, change }: { active: boolean; change: (items?:
             }
           }}
         >
-          <FileSpreadsheet />
-          {selected ? tr('csv:import') : tr('csv:open')}
+          {loading ? <RefreshCw className="loading-spinner" aria-hidden="true" /> : <FileSpreadsheet />}
+          {loading ? tr('common:processing') : selected ? tr('csv:import') : tr('csv:open')}
         </button>
       </footer>
     </>

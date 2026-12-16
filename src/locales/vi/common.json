@@ -1,4 +1,8 @@
 {
+  "toast-success": "Thành công",
+  "toast-info": "Thông tin",
+  "toast-warning": "Cảnh báo",
+  "toast-error": "Có lỗi",
   "copied": "Đã sao chép",
   "cancel": "Hủy",
   "and": "và",
@@ -29,5 +33,8 @@
   "reset": "Đặt lại",
   "sum": "Tổng",
   "total": "Tổng cộng",
-  "send": "Gửi"
+  "send": "Gửi",
+  "times": "lần",
+  "notificationsWaiting": "thông báo đang chờ",
+  "viewTimesheet": "Xem bảng giờ"
 }

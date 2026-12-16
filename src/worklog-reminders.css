@@ -1,30 +1,38 @@
 .worklog-reminders {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px 20px;
-  padding: 18px;
-  border: 1px solid var(--line, #e5e7eb);
-  border-radius: 14px;
-  background: var(--card, #fff);
+  gap: 12px 16px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .worklog-reminders-heading {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
-.worklog-reminders-heading > svg { width: 20px; height: 20px; flex: none; }
-.worklog-reminders h2 { margin: 0; font-size: 1rem; }
-.worklog-reminders p { margin: 4px 0 0; color: var(--muted, #6b7280); font-size: .875rem; }
-.worklog-reminders-toggle, .worklog-reminders-time { display: flex; align-items: center; gap: 8px; }
-.worklog-reminders-time input { min-height: 36px; padding: 4px 8px; }
-.worklog-reminders-permission { grid-column: 2 / 4; justify-self: start; }
+.worklog-reminders-heading > svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.worklog-reminders h2 { margin: 0; color: var(--text); font-size: 1rem; }
+.worklog-reminders p { margin: 4px 0 0; color: var(--text-muted); font-size: .875rem; }
+.worklog-reminders-toggle, .worklog-reminders-time { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }
+.worklog-reminders-toggle { min-height: 38px; white-space: nowrap; }
+.worklog-reminders-toggle input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.worklog-reminders-time { justify-content: flex-end; }
+.worklog-reminders-time input { box-sizing: border-box; width: 112px; min-height: 38px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.worklog-reminders-time input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.worklog-reminders-permission { grid-column: 1 / -1; justify-self: start; }
 .worklog-reminders-hint { grid-column: 1 / -1; }
 
 @media (max-width: 680px) {
-  .worklog-reminders { grid-template-columns: 1fr 1fr; }
+  .worklog-reminders { grid-template-columns: minmax(0, 1fr); }
   .worklog-reminders-heading, .worklog-reminders-hint { grid-column: 1 / -1; }
   .worklog-reminders-permission { grid-column: 1 / -1; }
+  .worklog-reminders-toggle, .worklog-reminders-time { justify-content: flex-start; }
 }

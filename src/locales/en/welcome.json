@@ -1,0 +1,20 @@
+{
+  "kicker": "YOUR JIRA WORKSPACE",
+  "title": "Your Jira workday, in focus.",
+  "description": "Log time, manage issues, and review your week in one workspace.",
+  "localNote": "Your drafts stay in this browser until you choose to send them.",
+  "previewLabel": "Worklog dashboard preview",
+  "previewStatus": "WEEK AT A GLANCE",
+  "previewSubtitle": "Your work, in one place",
+  "previewMetric": "WEEKLY PROGRESS",
+  "previewTask": "Refine account settings",
+  "previewDraft": "Review onboarding flow",
+  "featuresLabel": "Jira Assistant features",
+  "featureWorklog": "Worklogs without friction",
+  "featureWorklogText": "Track time and save drafts as you go.",
+  "featureCalendar": "A clearer week",
+  "featureCalendarText": "Plan and review work across your calendar.",
+  "featureReports": "Useful reports",
+  "featureReportsText": "See logged time and work that needs attention.",
+  "footer": "A focused workspace for your Jira day."
+}

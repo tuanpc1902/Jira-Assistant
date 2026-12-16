@@ -1,7 +1,8 @@
 import { tr } from './i18n';
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useId, useRef, type ReactNode } from 'react';
 import { isExtension, preferredSite, normalizeSite } from './browserJira';
 import { OAuth, CsvPanel } from './alternatives';
+import { loadWorklogTemplates, saveWorklogTemplates, type WorklogTemplate } from './worklogTemplates';
 import {
   X,
   Check,
@@ -11,6 +12,7 @@ import {
   AlertTriangle,
   Cloud,
   ChevronDown,
+  LoaderCircle,
   Bookmark,
   Bug,
   SquareCheck,
@@ -37,14 +39,49 @@ import {
   overlaps,
   pad,
 } from './model';
+export function LoadingStatus({ label, skeleton }: { label: string; skeleton?: 'list' | 'detail' | 'dashboard' }) {
+  return (
+    <span className="loading-status" role="status">
+      <span>{!skeleton && <LoaderCircle aria-hidden="true" />}{label}</span>
+      {skeleton === 'list' && (
+        <span className="loading-skeleton skeleton-list" aria-hidden="true">
+          {[0, 1, 2].map((row) => (
+            <span className="skeleton-row" key={row}>
+              <i className="skeleton-icon" />
+              <span><i className="skeleton-line" /><i className="skeleton-line skeleton-short" /></span>
+              <i className="skeleton-pill" />
+            </span>
+          ))}
+        </span>
+      )}
+      {skeleton === 'detail' && (
+        <span className="loading-skeleton skeleton-detail" aria-hidden="true">
+          <i className="skeleton-pill" />
+          <i className="skeleton-line skeleton-heading" />
+          <span className="skeleton-fields"><i /><i /><i /></span>
+          <i className="skeleton-line" /><i className="skeleton-line skeleton-short" />
+        </span>
+      )}
+      {skeleton === 'dashboard' && (
+        <span className="loading-skeleton skeleton-dashboard" aria-hidden="true">
+          <span className="skeleton-fields"><i /><i /><i /></span>
+          <span className="skeleton-panels"><i /><i /></span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Modal({
   title,
   close,
   children,
+  footer,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -67,7 +104,8 @@ export function Modal({
           <X />
         </button>
       </div>
-      {children}
+      <div className="modal-content">{children}</div>
+      {footer && <footer className="modal-actions">{footer}</footer>}
     </dialog>
   );
 }
@@ -78,6 +116,18 @@ export function Kind({ kind }: { kind?: string }) {
     </span>
   );
 }
+export function AccountAvatar({ user }: { user: User }) {
+  return (
+    <span className="jira-account-avatar" aria-hidden="true">
+      {(user.name.trim() || user.site).slice(0, 2).toUpperCase()}
+      {user.avatarUrl && (
+        <img key={user.avatarUrl} src={user.avatarUrl} alt="" referrerPolicy="no-referrer"
+          onError={(event) => { event.currentTarget.hidden = true; }} />
+      )}
+    </span>
+  );
+}
+
 export function Connection({
   done,
   close,
@@ -152,101 +202,103 @@ export function Connection({
             }
           }}
         >
-          {user ? (
-            <>
-              <p>
-                {user.name} · {user.site} ·{' '}
-                {isExtension ? 'Chrome' : user.method === 'oauth' ? 'OAuth 2.0' : 'API token'}
-              </p>
-              {isExtension && (
-                <div className="authSetup">
-                  <b>{tr('connect:profile')}</b>
-                  <small>
-                    {tr('connect:timezone')} {user.timeZone || '-'}
-                  </small>
-                  <small>
-                    {tr('connect:language')} {user.locale || '-'}
-                  </small>
-                  <small>
-                    {tr('connect:device')} {Intl.DateTimeFormat().resolvedOptions().timeZone}
-                  </small>
+          <div className="modal-scroll-body">
+            {user ? (
+              <>
+                <div className="jira-account-summary">
+                  <AccountAvatar user={user} />
+                  <div><strong>{user.name}</strong><span>{user.site}</span><small>{isExtension ? tr('connect:tab') : user.method === 'oauth' ? 'OAuth 2.0' : 'API token'}</small></div>
                 </div>
-              )}
-              <p className="muted">
-                {isExtension ? tr('connect:stop') : tr('connect:remove')} {tr('connect:retain')}
-              </p>
-            </>
-          ) : isExtension ? (
-            <>
-              <label>
-                {tr('connect:site')}
-                <input
-                  name="site"
-                  value={site}
-                  required
-                  autoFocus
-                  onChange={(e) => setSite(e.target.value)}
-                  placeholder="company.atlassian.net"
-                />
-              </label>
-              <p>{tr('connect:browser')}</p>
-              {signInUrl && (
-                <a href={signInUrl} target="_blank" rel="noreferrer">
-                  {tr('connect:siteLogin')}
-                </a>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="muted">{tr('connect:tokenIntro')}</p>
-              <label>
-                {tr('connect:site')}
-                <input
-                  required
-                  autoFocus
-                  name="site"
-                  placeholder="company.atlassian.net"
-                  autoComplete="off"
-                />
-              </label>
-              <label>
-                {tr('connect:email')}
-                <input
-                  required
-                  type="email"
-                  name="email"
-                  placeholder="you@company.com"
-                  autoComplete="username"
-                />
-              </label>
-              <label>
-                API token
-                <div className="inputicon">
+                {isExtension && (
+                  <div className="authSetup">
+                    <b>{tr('connect:profile')}</b>
+                    <small>
+                      {tr('connect:timezone')} {user.timeZone || '-'}
+                    </small>
+                    <small>
+                      {tr('connect:language')} {user.locale || '-'}
+                    </small>
+                    <small>
+                      {tr('connect:device')} {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                    </small>
+                  </div>
+                )}
+                <p className="muted">
+                  {isExtension ? tr('connect:stop') : tr('connect:remove')} {tr('connect:retain')}
+                </p>
+              </>
+            ) : isExtension ? (
+              <>
+                <label>
+                  {tr('connect:site')}
                   <input
-                    type={see ? 'text' : 'password'}
+                    name="site"
+                    value={site}
                     required
-                    name="token"
-                    autoComplete="off"
-                    placeholder={tr('connect:paste')}
+                    autoFocus
+                    onChange={(e) => setSite(e.target.value)}
+                    placeholder="company.atlassian.net"
                   />
-                  <button
-                    className="icon"
-                    type="button"
-                    aria-label={tr('connect:reveal')}
-                    onClick={() => show(!see)}
-                  >
-                    {see ? <EyeOff /> : <Eye />}
-                  </button>
-                </div>
-              </label>
-              <label className="check">
-                <input type="checkbox" name="scoped" defaultChecked />
-                {tr('connect:scoped')}
-              </label>
-              <small>{tr('connect:memory')}</small>
-            </>
-          )}
-          {err && <p className="warn">{err}</p>}
+                </label>
+                <p>{tr('connect:browser')}</p>
+                {signInUrl && (
+                  <a href={signInUrl} target="_blank" rel="noreferrer">
+                    {tr('connect:siteLogin')}
+                  </a>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="muted">{tr('connect:tokenIntro')}</p>
+                <label>
+                  {tr('connect:site')}
+                  <input
+                    required
+                    autoFocus
+                    name="site"
+                    placeholder="company.atlassian.net"
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  {tr('connect:email')}
+                  <input
+                    required
+                    type="email"
+                    name="email"
+                    placeholder="you@company.com"
+                    autoComplete="username"
+                  />
+                </label>
+                <label>
+                  API token
+                  <div className="inputicon">
+                    <input
+                      type={see ? 'text' : 'password'}
+                      required
+                      name="token"
+                      autoComplete="off"
+                      placeholder={tr('connect:paste')}
+                    />
+                    <button
+                      className="icon"
+                      type="button"
+                      aria-label={tr('connect:reveal')}
+                      onClick={() => show(!see)}
+                    >
+                      {see ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
+                </label>
+                <label className="check">
+                  <input type="checkbox" name="scoped" defaultChecked />
+                  {tr('connect:scoped')}
+                </label>
+                <small>{tr('connect:memory')}</small>
+              </>
+            )}
+            {err && <p className="warn">{err}</p>}
+          </div>
           <footer>
             <button type="button" disabled={pending} onClick={close}>
               {tr('common:cancel')}
@@ -255,7 +307,7 @@ export function Connection({
               disabled={pending || (isExtension && !user && !site)}
               className="button button-primary"
             >
-              <Cloud />
+              {pending ? <LoaderCircle className="loading-spinner" aria-hidden="true" /> : <Cloud />}
               {pending
                 ? tr('common:processing')
                 : user
@@ -268,6 +320,94 @@ export function Connection({
     </Modal>
   );
 }
+export function ticketSuggestions(issues: Issue[], value: string) {
+  const query = value.trim().toLowerCase();
+  if (!query) return [];
+  const matches = issues.filter((issue) => `${issue.key} ${issue.title}`.toLowerCase().includes(query));
+  const exact = matches.find((issue) => issue.key.toLowerCase() === query);
+  return (exact ? [exact, ...matches.filter((issue) => issue !== exact)] : matches).slice(0, 6);
+}
+
+export function TicketSearchInput({
+  value, onChange, help, suggestions, onSelect, autoFocus,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  help: string;
+  suggestions: { key: string; title: string; prefix?: string }[];
+  onSelect: (key: string) => void;
+  autoFocus?: boolean;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState(-1);
+  const visible = open && suggestions.length > 0;
+  const active = visible ? suggestions[selected] : undefined;
+
+  function choose(key: string) {
+    setOpen(false);
+    setSelected(-1);
+    onSelect(key);
+  }
+
+  return (
+    <div className="ticket-search-field">
+      <label htmlFor={id}>{tr('ticket:searchLabel')}</label>
+      <div className="inputicon search">
+        <Search aria-hidden="true" />
+        <input
+          id={id}
+          autoFocus={autoFocus}
+          value={value}
+          role="combobox"
+          autoComplete="off"
+          aria-autocomplete="list"
+          aria-expanded={visible}
+          aria-controls={visible ? `${id}-options` : undefined}
+          aria-describedby={`${id}-hint`}
+          aria-activedescendant={active ? `${id}-option-${selected}` : undefined}
+          onChange={(event) => {
+            onChange(event.target.value);
+            setSelected(-1);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => { setOpen(false); setSelected(-1); }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === 'Escape' && visible) {
+              event.preventDefault();
+              setOpen(false);
+              setSelected(-1);
+            } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length) {
+              event.preventDefault();
+              setOpen(true);
+              setSelected(event.key === 'ArrowDown'
+                ? (selected + 1) % suggestions.length
+                : selected <= 0 ? suggestions.length - 1 : selected - 1);
+            } else if (event.key === 'Enter' && active) {
+              event.preventDefault();
+              choose(active.key);
+            }
+          }}
+        />
+      </div>
+      <small id={`${id}-hint`} className="muted">{help}</small>
+      {visible && (
+        <ul id={`${id}-options`} role="listbox" aria-label={tr('ticket:suggestions')} className="ticket-search-options">
+          {suggestions.map((item, index) => (
+            <li id={`${id}-option-${index}`} key={item.key} role="option" aria-selected={index === selected}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => choose(item.key)}>
+              {item.prefix && <strong>{item.prefix}</strong>}<span>{item.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function Picker({
   issues,
   select,
@@ -281,17 +421,21 @@ export function Picker({
 }) {
   const [q, setQ] = useState(''),
     [found, setFound] = useState(issues),
-    [msg, setMsg] = useState('');
+    [msg, setMsg] = useState(''),
+    [loading, setLoading] = useState(false);
   useEffect(() => {
     const query = q.trim();
     if (!query || !user) {
+      setLoading(false);
+      setMsg('');
       setFound(
         issues.filter((i) => (i.key + ' ' + i.title).toLowerCase().includes(query.toLowerCase())),
       );
       return;
     }
     let active = true;
-    setMsg(tr('ticket:searching'));
+    setMsg('');
+    setLoading(true);
     setFound([]);
     const id = setTimeout(() => {
       const jql = /^[a-z][a-z0-9_]*-\d+$/i.test(query)
@@ -304,7 +448,8 @@ export function Picker({
             setMsg('');
           }
         })
-        .catch((e) => active && setMsg(errorText(e)));
+        .catch((e) => active && setMsg(errorText(e)))
+        .finally(() => { if (active) setLoading(false); });
     }, 420);
     return () => {
       active = false;
@@ -313,15 +458,12 @@ export function Picker({
   }, [q, user, issues]);
   return (
     <Modal title={tr('ticket:choose')} close={close}>
-      <div className="inputicon search">
-        <Search />
-        <input
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={tr('ticket:searchBy')}
-        />
-      </div>
+      <TicketSearchInput autoFocus value={q} onChange={setQ} help={tr('ticket:searchExample')}
+        suggestions={ticketSuggestions(issues, q).map((issue) => ({ ...issue, prefix: issue.key }))}
+        onSelect={(key) => {
+          const issue = issues.find((item) => item.key === key);
+          if (issue) select(issue);
+        }} />
       <div className="list">
         {found.map((i) => (
           <button key={i.key} className="option" onClick={() => select(i)}>
@@ -332,7 +474,7 @@ export function Picker({
             </span>
           </button>
         ))}
-        {!found.length && <p className="muted">{msg || tr('ticket:none')}</p>}
+        {loading ? <LoadingStatus label={tr('ticket:searching')} skeleton="list" /> : !found.length && <p className="muted">{msg || tr('ticket:none')}</p>}
       </div>
     </Modal>
   );
@@ -357,7 +499,10 @@ export function Editor({ remove, post, item, issues, user, logs, close, save, bu
     [rest, restSet] = useState('0'),
     [str, type] = useState(fmt(item.seconds)),
     [range, mode] = useState(false),
-    [pick, picking] = useState(false);
+    [pick, picking] = useState(false),
+    [templates, setTemplates] = useState(() => loadWorklogTemplates(user)),
+    [templateName, setTemplateName] = useState(''),
+    [templateError, setTemplateError] = useState('');
   const start = local(date, time);
   const seconds = range ? (local(date, to) - start) / 1000 - Number(rest) * 60 : duration(str);
   const entry = { ...r, start, seconds };
@@ -370,6 +515,23 @@ export function Editor({ remove, post, item, issues, user, logs, close, save, bu
     Number(rest) < 0 ||
     !!(user && item.synced && start > Date.now());
   const conflicts = logs.filter((l) => overlaps(entry, l));
+  const project = r.key.split('-')[0] || '';
+  const recentNotes = [...new Set(
+    logs
+      .filter((log) => log.note.trim() && log.key.split('-')[0] === project)
+      .sort((a, b) => b.start - a.start)
+      .map((log) => log.note.trim()),
+  )].slice(0, 8);
+  const applicableTemplates = templates.filter((template) => !template.project || template.project === project);
+  function changeTemplates(next: WorklogTemplate[]) {
+    if (!saveWorklogTemplates(user, next)) {
+      setTemplateError(tr('worklog:templateStorageError'));
+      return false;
+    }
+    setTemplates(next);
+    setTemplateError('');
+    return true;
+  }
   return (
     <Modal
       title={
@@ -387,101 +549,172 @@ export function Editor({ remove, post, item, issues, user, logs, close, save, bu
           }
         }}
       >
-        <label>
-          {tr('ticket:issues')}
-          <button
-            type="button"
-            disabled={item.synced}
-            className="selector"
-            onClick={() => picking(true)}
-          >
-            <span>
-              {r.key ? [label(r.key), r.title].filter(Boolean).join(' · ') : tr('ticket:select')}
-            </span>
-            <ChevronDown />
-          </button>
-        </label>
-        <div className="fields">
+        <div className="modal-scroll-body">
           <label>
-            {tr('calendar:day')}
-            <input
-              required
-              type="date"
-              value={date}
-              max={user && item.synced ? day(Date.now()) : undefined}
-              onChange={(e) => dateSet(e.target.value)}
-            />
-          </label>
-          <label>
-            {tr('worklog:start')}
-            <input required type="time" value={time} onChange={(e) => timeSet(e.target.value)} />
-          </label>
-        </div>
-        <div className="switch">
-          {[tr('worklog:duration'), tr('worklog:interval')].map((t, i) => (
+            {tr('ticket:issues')}
             <button
               type="button"
-              className={range === !!i ? 'selected' : ''}
-              key={t}
-              onClick={() => mode(!!i)}
+              disabled={item.synced}
+              className="selector"
+              onClick={() => picking(true)}
             >
-              {t}
+              <span>
+                {r.key ? [label(r.key), r.title].filter(Boolean).join(' · ') : tr('ticket:select')}
+              </span>
+              <ChevronDown className="dropdown-chevron" aria-hidden="true" />
             </button>
-          ))}
-        </div>
-        {range ? (
+          </label>
           <div className="fields">
             <label>
-              {tr('worklog:end')}
-              <input required type="time" value={to} onChange={(e) => toSet(e.target.value)} />
-            </label>
-            <label>
-              {tr('worklog:break')}
+              {tr('calendar:day')}
               <input
-                type="number"
-                min="0"
                 required
-                value={rest}
-                onChange={(e) => restSet(e.target.value)}
+                type="date"
+                value={date}
+                max={user && item.synced ? day(Date.now()) : undefined}
+                onChange={(e) => dateSet(e.target.value)}
               />
             </label>
+            <label>
+              {tr('worklog:start')}
+              <input required type="time" value={time} onChange={(e) => timeSet(e.target.value)} />
+            </label>
           </div>
-        ) : (
+          <div className="switch">
+            {[tr('worklog:duration'), tr('worklog:interval')].map((t, i) => (
+              <button
+                type="button"
+                className={range === !!i ? 'selected' : ''}
+                key={t}
+                onClick={() => mode(!!i)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {range ? (
+            <div className="fields">
+              <label>
+                {tr('worklog:end')}
+                <input required type="time" value={to} onChange={(e) => toSet(e.target.value)} />
+              </label>
+              <label>
+                {tr('worklog:break')}
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={rest}
+                  onChange={(e) => restSet(e.target.value)}
+                />
+              </label>
+            </div>
+          ) : (
+            <label>
+              {tr('worklog:duration')}
+              <input
+                value={str}
+                required
+                onChange={(e) => type(e.target.value)}
+                placeholder={tr('worklog:format')}
+              />
+            </label>
+          )}
           <label>
-            {tr('worklog:duration')}
-            <input
-              value={str}
-              required
-              onChange={(e) => type(e.target.value)}
-              placeholder={tr('worklog:format')}
+            {tr('worklog:note')}
+            <textarea
+              maxLength={4000}
+              value={r.note}
+              placeholder={tr('worklog:prompt')}
+              onChange={(e) => set({ ...r, note: e.target.value })}
             />
           </label>
-        )}
-        <label>
-          {tr('worklog:note')}
-          <textarea
-            maxLength={4000}
-            value={r.note}
-            placeholder={tr('worklog:prompt')}
-            onChange={(e) => set({ ...r, note: e.target.value })}
-          />
-        </label>
-        {invalid ? (
-          <div className="warn">{tr('worklog:invalid')}</div>
-        ) : (
-          <div className="between">
-            <small>{tr('worklog:worked')}</small>
-            <strong>{fmt(seconds)}</strong>
+          {(recentNotes.length > 0 || applicableTemplates.length > 0) && (
+            <div className="worklog-note-tools">
+              {applicableTemplates.length > 0 && (
+                <label>
+                  {tr('worklog:templates')}
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const template = applicableTemplates.find((row) => row.id === e.target.value);
+                      if (template) set({ ...r, note: template.note });
+                    }}
+                  >
+                    <option value="">{tr('worklog:chooseTemplate')}</option>
+                    {applicableTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+                  </select>
+                </label>
+              )}
+              {recentNotes.length > 0 && (
+                <label>
+                  {tr('worklog:recentNotes')}
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const note = recentNotes[Number(e.target.value)];
+                      if (note) set({ ...r, note });
+                    }}
+                  >
+                    <option value="">{tr('worklog:chooseRecentNote')}</option>
+                    {recentNotes.map((note, index) => <option key={`${index}-${note}`} value={index}>{note.slice(0, 120)}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+          <div className="worklog-template-save">
+            <input
+              aria-label={tr('worklog:templateName')}
+              maxLength={100}
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              placeholder={tr('worklog:templateName')}
+            />
+            <button
+              type="button"
+              disabled={!templateName.trim() || !r.note.trim() || busy}
+              onClick={() => {
+                const template: WorklogTemplate = {
+                  id: crypto.randomUUID(),
+                  name: templateName.trim(),
+                  project,
+                  note: r.note.trim(),
+                };
+                if (changeTemplates([template, ...templates.filter((row) => row.name !== template.name || row.project !== template.project)].slice(0, 50))) setTemplateName('');
+              }}
+            >
+              {tr('worklog:saveTemplate')}
+            </button>
           </div>
-        )}
-        {!invalid && conflicts.length > 0 && (
-          <p className="warn">
-            <AlertTriangle /> {tr('worklog:overlap')} {conflicts[0].title}
-            {tr('worklog:check')}
-          </p>
-        )}
-        {post && start > Date.now() && <p className="warn">{tr('calendar:future')}</p>}
-        {err && <p className="warn">{err}</p>}
+          {templateError && <p className="warn" role="alert">{templateError}</p>}
+          {applicableTemplates.length > 0 && (
+            <ul className="worklog-template-list">
+              {applicableTemplates.map((template) => (
+                <li key={template.id}>
+                  <span>{template.name}{template.project ? ` · ${template.project}` : ''}</span>
+                  <button type="button" aria-label={`${tr('worklog:deleteTemplate')} ${template.name}`} onClick={() => changeTemplates(templates.filter((row) => row.id !== template.id))}>{tr('worklog:deleteTemplate')}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {invalid ? (
+            <div className="warn">{tr('worklog:invalid')}</div>
+          ) : (
+            <div className="between">
+              <small>{tr('worklog:worked')}</small>
+              <strong>{fmt(seconds)}</strong>
+            </div>
+          )}
+          {!invalid && conflicts.length > 0 && (
+            <p className="warn">
+              <AlertTriangle /> {tr('worklog:overlap')} {conflicts[0].title}
+              {tr('worklog:check')}
+            </p>
+          )}
+          {post && start > Date.now() && <p className="warn">{tr('calendar:future')}</p>}
+          {err && <p className="warn">{err}</p>}
+        </div>
         <footer>
           <button type="button" onClick={close}>
             {tr('common:cancel')}
@@ -500,7 +733,7 @@ export function Editor({ remove, post, item, issues, user, logs, close, save, bu
             className="button button-primary"
             disabled={busy || invalid || !r.key || (!!post && start > Date.now())}
           >
-            <Check />
+            {busy ? <LoaderCircle className="loading-spinner" aria-hidden="true" /> : <Check />}
             {post
               ? tr('worklog:submit')
               : item.synced
@@ -604,7 +837,7 @@ export function Stopwatch({
         <span>
           {timer ? [label(timer.key), timer.title].filter(Boolean).join(' · ') : tr('timer:select')}
         </span>
-        {!timer && <ChevronDown />}
+        {!timer && <ChevronDown className="dropdown-chevron" aria-hidden="true" />}
       </button>
     </section>
   );

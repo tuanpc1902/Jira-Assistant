@@ -61,5 +61,13 @@
   "during": "Nháp trong tuần",
   "future": "Bỏ chọn giờ bắt đầu trong tương lai trước khi gửi.",
   "conflict": "Trùng khoảng giờ",
-  "sending": "Đang ghi…"
+  "sending": "Đang ghi…",
+  "templates": "Mẫu ghi chú",
+  "chooseTemplate": "Chọn mẫu",
+  "recentNotes": "Ghi chú gần đây",
+  "chooseRecentNote": "Chọn ghi chú",
+  "templateName": "Tên mẫu",
+  "saveTemplate": "Lưu mẫu",
+  "deleteTemplate": "Xóa mẫu",
+  "templateStorageError": "Không lưu được mẫu ghi chú trong trình duyệt."
 }

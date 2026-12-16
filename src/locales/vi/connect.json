@@ -1,7 +1,7 @@
 {
   "expired": "Yêu cầu đăng nhập đã hết hạn hoặc trình duyệt đã thay đổi. Hãy thử lại trong cùng trình duyệt.",
   "denied": "Atlassian chưa cấp quyền. Nếu công ty yêu cầu duyệt ứng dụng, hãy liên hệ quản trị viên.",
-  "scope": "Site đã nhập không thuộc quyền được cấp hoặc thiếu quyền Jira. Kiểm tra site và ba scope của ứng dụng.",
+  "scope": "Site đã nhập không thuộc quyền được cấp hoặc thiếu quyền Jira. Kiểm tra site và các scope Jira API cần thiết.",
   "sites": "Không lấy được danh sách site mà Atlassian đã cấp quyền.",
   "failed": "Không thể đăng nhập. Kiểm tra mạng, cấu hình OAuth và quyền của ứng dụng với quản trị viên.",
   "oauthIntro": "Đăng nhập với tài khoản công ty để xem hồ sơ, quản lý ticket, bình luận và worklog.",
@@ -10,7 +10,7 @@
   "reading": "Đang đọc cấu hình…",
   "request": "Nhờ IT phê duyệt ứng dụng OAuth 2.0 (3LO). Người quản lý ứng dụng cấu hình Client ID và Client Secret trong tệp",
   "local": "trên máy chủ cục bộ.",
-  "approval": "Nhờ IT xem xét phê duyệt Jira Assistant chạy cục bộ cho Jira Cloud qua OAuth 2.0 (3LO). Ứng dụng dùng để xem và cập nhật ticket, bình luận và quản lý worklog cá nhân. Callback URL {callback}. Jira API classic scopes read:jira-user, read:jira-work, write:jira-work và offline_access để làm mới phiên. Vui lòng hướng dẫn cấu hình theo chính sách công ty.",
+  "approval": "Nhờ IT xem xét phê duyệt Jira Assistant chạy cục bộ cho Jira Cloud qua OAuth 2.0 (3LO). Ứng dụng dùng để xem và cập nhật ticket, bình luận và quản lý worklog cá nhân. Callback URL {callback}. Jira API classic scopes read:jira-user, read:jira-work, write:jira-work, read:sprint:jira-software và offline_access để làm mới phiên. Vui lòng hướng dẫn cấu hình theo chính sách công ty.",
   "copyBlocked": "Trình duyệt chặn sao chép. Bạn có thể chọn và sao chép thông tin cấu hình thủ công.",
   "copy": "Sao chép yêu cầu gửi IT",
   "redirect": "Đang chuyển hướng…",

@@ -17,6 +17,7 @@ type Props = {
   select: (d: string) => void;
   create: (d: string, start: number, seconds: number) => void;
   edit: (l: Log) => void;
+  zoom?: number;
   children: React.ReactNode;
 };
 
@@ -46,7 +47,7 @@ function blocks(date: string, logs: Log[]) {
     return group.map((e) => ({ ...e, count }));
   });
 }
-export function Calendar({ date, days, logs, now, select, create, edit, children }: Props) {
+export function Calendar({ date, days, logs, now, select, create, edit, children, zoom = 100 }: Props) {
   const [view, mode] = useState(() => (matchMedia('(max-width:630px)').matches ? 1 : 7));
   const [selection, preview] = useState<Range | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -56,6 +57,11 @@ export function Calendar({ date, days, logs, now, select, create, edit, children
     cancelAnimationFrame(edge.current);
     drag.current = null;
     preview(null);
+  }
+  useLayoutEffect(() => { cancelDrag(); }, [zoom]);
+  function pointerY(element: HTMLDivElement, clientY: number) {
+    const box = element.getBoundingClientRect();
+    return box.height > 0 ? (clientY - box.top) * (hour * 24 / box.height) : 0;
   }
   function autoScroll(el: HTMLDivElement, y: number) {
     cancelAnimationFrame(edge.current);
@@ -81,7 +87,7 @@ export function Calendar({ date, days, logs, now, select, create, edit, children
   }, []);
   function range(e: { currentTarget: HTMLDivElement; clientY: number }) {
     const current = drag.current!;
-    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    const y = pointerY(e.currentTarget, e.clientY);
     const point = Math.max(0, Math.min(1440 - step, Math.floor((y - 0.01) / vertical(step)) * step));
     return {
       date: current.date,
@@ -132,7 +138,7 @@ export function Calendar({ date, days, logs, now, select, create, edit, children
             onChange={(e) => jump(e.target.value)}
           />
         </div>
-        <div className="detail-nav">
+        <div className="cal-view-nav">
           {[1, 5, 7].map((n, i) => (
             <button
               key={n}
@@ -184,7 +190,7 @@ export function Calendar({ date, days, logs, now, select, create, edit, children
                   Math.max(
                     0,
                     Math.floor(
-                      (e.clientY - e.currentTarget.getBoundingClientRect().top) / vertical(step),
+                      pointerY(e.currentTarget, e.clientY) / vertical(step),
                     ) * step,
                   ),
                 );
