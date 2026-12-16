@@ -1,0 +1,143 @@
+import { useId, useRef, useState } from 'react';
+import { analyzeBug, bugCauses, fsLink, fsRequired, type BugTicket, type CauseKey, type TriageAnswer } from './bugTriage';
+import { tr } from './i18n';
+import { api, errorText, type Issue, type User } from './model';
+
+export function fsComment(cause: CauseKey, link: string) {
+  const name = bugCauses.find(item => item.key === cause)?.name;
+  return `${tr('triage:field')}: ${name}\n${tr('triage:fsSection')}: ${link}`;
+}
+
+export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = false }: {
+  ticket: BugTicket;
+  canApply?: (cause: CauseKey) => boolean;
+  onApply?: (cause: CauseKey) => void;
+  startReviewed?: boolean;
+}) {
+  const [extra, setExtra] = useState('');
+  const [review, setReview] = useState(startReviewed);
+  const [answers, setAnswers] = useState<Partial<Record<CauseKey, TriageAnswer>>>({});
+  const [question, setQuestion] = useState<CauseKey | ''>('');
+  const [reference, setReference] = useState('');
+  const [notice, setNotice] = useState('');
+  const result = review ? analyzeBug(ticket, extra, answers) : undefined;
+  const cause = result?.kind === 'suggested' ? bugCauses.find(item => item.key === result.key) : undefined;
+  const currentQuestion = question || (result?.kind === 'uncertain' ? result.key : undefined);
+  const link = fsLink(reference);
+  const standaloneNeedsLink = !onApply && fsRequired(cause?.key);
+
+  async function copy() {
+    if (!cause || (standaloneNeedsLink && !link)) return;
+    const summary = standaloneNeedsLink
+      ? fsComment(cause.key, link)
+      : `${tr('triage:field')}: ${cause.name}\n${tr('triage:owner')}: ${cause.owner}${result?.evidence ? `\n${tr('triage:evidence')}: ${result.evidence}` : ''}`;
+    try {
+      await navigator.clipboard.writeText(summary);
+      setNotice(tr('triage:copied'));
+    } catch {
+      setNotice(tr('assistant:copyError'));
+    }
+  }
+
+  return <div className="bug-triage">
+    <label>{tr('triage:extra')}
+      <textarea rows={3} maxLength={5000} value={extra} placeholder={tr('triage:extraHint')} onChange={(event) => {
+        setExtra(event.target.value);
+        setAnswers({});
+        setQuestion('');
+        setNotice('');
+      }} />
+    </label>
+    {!review && <button type="button" onClick={() => setReview(true)}>{tr('triage:analyze')}</button>}
+    {result && <div className="bug-triage-result" aria-live="polite">
+      <div>
+        <strong>{cause ? tr(`triage:name_${cause.key}`) : tr('triage:uncertain')}</strong>
+        {cause && <small>{tr('triage:owner')}: {cause.owner}</small>}
+      </div>
+      {cause && <p>{tr(`triage:rule_${cause.key}`)}</p>}
+      {result.evidence && <blockquote><small>{tr(result.source === 'extra' ? 'triage:extraEvidence' : 'triage:ticketEvidence')}</small>{result.evidence}</blockquote>}
+      {result.source === 'confirmed' && <small>{tr('triage:confirmedByUser')}</small>}
+      {!cause && <p>{tr('triage:askLead')}</p>}
+    </div>}
+    {review && <details className="bug-triage-rules" open={!cause ? true : undefined}>
+      <summary>{tr('triage:reviewRules')}</summary>
+      <label>{tr('triage:ruleToCheck')}
+        <select value={currentQuestion || ''} onChange={(event) => setQuestion(event.target.value as CauseKey | '')}>
+          <option value="">{tr('triage:chooseRule')}</option>
+          {bugCauses.map(item => <option key={item.key} value={item.key}>{tr(`triage:name_${item.key}`)}</option>)}
+        </select>
+      </label>
+      {currentQuestion && <>
+        <p>{tr(`triage:rule_${currentQuestion}`)}</p>
+        <div className="assistant-controls">
+          {(['yes', 'no', 'unknown'] as const).map(answer => <button key={answer} type="button" aria-pressed={answers[currentQuestion] === answer} onClick={() => {
+            setAnswers(previous => ({ ...previous, [currentQuestion]: answer }));
+            setNotice('');
+          }}>{tr(`triage:${answer}`)}</button>)}
+        </div>
+      </>}
+    </details>}
+    {cause && <>
+      {standaloneNeedsLink && <label>{tr('triage:fsSection')}<input type="url" value={reference} maxLength={2048} onChange={event => { setReference(event.target.value); setNotice(''); }} /></label>}
+      {onApply && !canApply?.(cause.key) && <p className="muted">{tr('triage:unmapped')}</p>}
+      <div className="assistant-controls">
+        {onApply && <button type="button" disabled={!canApply?.(cause.key)} onClick={() => {
+          onApply(cause.key);
+          setNotice(tr('triage:applied'));
+        }}>{tr('triage:apply')}</button>}
+        {!onApply && <button type="button" disabled={standaloneNeedsLink && !link} onClick={() => void copy()}>{tr(standaloneNeedsLink ? 'triage:copyComment' : 'triage:copyResult')}</button>}
+        <span role="status">{notice}</span>
+      </div>
+    </>}
+  </div>;
+}
+
+export function BugTriageWorkspace({ user, issues }: { user: User | null; issues: Issue[] }) {
+  const suggestions = useId();
+  const [input, setInput] = useState(user?.currentIssue ?? '');
+  const [ticket, setTicket] = useState<BugTicket>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const request = useRef(0);
+  const key = input.trim().toUpperCase();
+
+  async function load() {
+    const version = ++request.current;
+    setError('');
+    setTicket(undefined);
+    if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) {
+      setError(tr('assistant:invalidTicket'));
+      return;
+    }
+    setLoading(true);
+    try {
+      const issue = user ? await api<Issue & BugTicket>('detail', { key, scope: user.scope }) : issues.find(item => item.key === key);
+      if (request.current !== version) return;
+      if (issue) setTicket(issue);
+      else setError(tr('triage:noTicket'));
+    } catch (reason) {
+      if (request.current === version) setError(errorText(reason));
+    } finally {
+      if (request.current === version) setLoading(false);
+    }
+  }
+
+  return <div className="bug-triage">
+    <form className="bug-triage" onSubmit={event => { event.preventDefault(); void load(); }}>
+      <label>{tr('triage:ticket')}
+        <input value={input} list={suggestions} maxLength={80} placeholder="PROJ-123" onChange={event => {
+          request.current++;
+          setInput(event.target.value);
+          setTicket(undefined);
+          setError('');
+          setLoading(false);
+        }} />
+      </label>
+      <datalist id={suggestions}>{issues.map(issue => <option key={issue.key} value={issue.key} label={issue.title} />)}</datalist>
+      <button disabled={!key || loading}>{tr(loading ? 'triage:loading' : 'triage:load')}</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {ticket && <div className="bug-triage-result"><strong>{ticket.key} · {ticket.title}</strong>{!!ticket.versions?.length && <small>{tr('triage:versions')}: {ticket.versions.join(', ')}</small>}</div>}
+    {!loading && <BugTriagePanel key={ticket?.key ?? ''} ticket={ticket ?? { key: '', title: '' }} startReviewed={!!ticket} />}
+  </div>;
+}
