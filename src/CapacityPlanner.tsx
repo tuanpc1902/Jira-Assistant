@@ -20,6 +20,9 @@ import {
 import { tr, language } from './i18n';
 import { api, day, local, monday, type Issue, type User } from './model';
 import { Modal } from './components';
+import { DevTeamFields } from './DevTeamFields';
+import { addDevTeamToJql, emptyDevTeamFilter, validDevTeamFilter, type DevTeamFilter } from './jqlBuilder';
+import type { CapacityDevTeams } from '../shared/capacityJira';
 import {
   available,
   booked,
@@ -74,6 +77,7 @@ const mark = (plan: Plan, keys: string[]): Plan => ({
   dirty: [...new Set([...plan.dirty, ...keys])],
 });
 const issueKey = /^[A-Z][A-Z0-9_]*-\d+$/;
+const defaultJql = 'assignee IS NOT EMPTY AND statusCategory != Done ORDER BY updated DESC';
 type Draft = {
   id?: string;
   issue: string;
@@ -94,7 +98,7 @@ type ActualComparison = {
 type SavedFilter = {
   id: string; name: string; group: string; search: string; project: string;
   version: string; parent: string; query: string; overOnly: boolean;
-  doneOnly: boolean; deliveredOnly?: boolean; jql: string;
+  doneOnly: boolean; deliveredOnly?: boolean; jql: string; devTeam?: DevTeamFilter;
 };
 function validSavedFilters(value: unknown): value is SavedFilter[] {
   return Array.isArray(value) && value.length <= 50 && value.every((item: any) =>
@@ -102,6 +106,7 @@ function validSavedFilters(value: unknown): value is SavedFilter[] {
     typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 80 &&
     ['group', 'search', 'project', 'version', 'parent', 'query', 'jql'].every((key) => typeof item[key] === 'string' && item[key].length <= (key === 'jql' ? 4000 : 500)) &&
     typeof item.overOnly === 'boolean' && typeof item.doneOnly === 'boolean' &&
+    (item.devTeam === undefined || validDevTeamFilter(item.devTeam)) &&
     (item.deliveredOnly === undefined || typeof item.deliveredOnly === 'boolean'));
 }
 function readBackup(value: any, site: string): value is Backup {
@@ -213,9 +218,56 @@ export function CapacityPlanner({
   const [unit, setUnit] = useState('percent'),
     [zoom, setZoom] = useState(190);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
-  const [jql, setJql] = useState(
-    'assignee IS NOT EMPTY AND statusCategory != Done ORDER BY updated DESC',
-  );
+  const [jql, setJql] = useState(defaultJql);
+  const [devTeam, setDevTeam] = useState(emptyDevTeamFilter);
+  const [devTeamApplied, setDevTeamApplied] = useState(false);
+  const [myDevTeams, setMyDevTeams] = useState<CapacityDevTeams | null>(null);
+  const [detectingDevTeam, setDetectingDevTeam] = useState(!!user);
+  const [devTeamStatus, setDevTeamStatus] = useState('');
+  const devTeamEdited = useRef(false);
+  const scope = user?.scope;
+  useEffect(() => {
+    if (!scope) return;
+    let active = true;
+    setDetectingDevTeam(true);
+    async function detectTeam() {
+      try {
+        const result = await api<CapacityDevTeams | null>('capacity', { scope, action: 'myDevTeams' });
+        if (!active || devTeamEdited.current) return;
+        setMyDevTeams(result);
+        if (!result?.defaultValue) {
+          setDevTeamStatus('devTeamChoose');
+          if (result?.fieldId) setDevTeam({ value: '', fieldId: result.fieldId, operator: result.operator });
+          return;
+        }
+        const filter = { value: result.defaultValue, fieldId: result.fieldId, operator: result.operator };
+        setDevTeam(filter);
+        const project = await api<CapacityResult>('capacity', {
+          scope, action: 'load', jql: addDevTeamToJql(defaultJql, filter), catalogOnly: true,
+        });
+        if (!active || devTeamEdited.current) return;
+        setIssues(project.issues);
+        setDevTeamApplied(true);
+        setDevTeamStatus(project.more ? 'truncated' : 'devTeamDetected');
+      } catch {
+        if (active && !devTeamEdited.current) setDevTeamStatus('devTeamUnavailable');
+      } finally {
+        if (active) setDetectingDevTeam(false);
+      }
+    }
+    void detectTeam();
+    return () => { active = false; };
+  }, [scope]);
+
+  function changeDevTeam(value: DevTeamFilter) {
+    devTeamEdited.current = true;
+    setDevTeam(value);
+    setDevTeamStatus('');
+    setDetectingDevTeam(false);
+  }
+  const teamConfigured = !!devTeam.value.trim();
+  const teamQuery = addDevTeamToJql(jql, devTeam);
+  const queryValid = !!teamQuery.trim() && teamQuery.length <= 4000 && (!teamConfigured || validDevTeamFilter(devTeam));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editor, setEditor] = useState<Member | null>(null);
   const editingMember = useRef<string | null>(null);
@@ -330,6 +382,7 @@ export function CapacityPlanner({
   const matchesIssue = (key: string) => {
     const i = issueMap.get(key);
     return (
+      (!devTeamApplied || !!i) &&
       (!project || (i?.project || key.split('-')[0]) === project) &&
       (!version || i?.versions.includes(version)) &&
       (!parent || i?.parent === parent) &&
@@ -494,14 +547,15 @@ export function CapacityPlanner({
     );
   }
   async function loadJira() {
-    if (!user || busy || blocked) return;
+    if (!user || busy || blocked || detectingDevTeam) return;
+    if (!queryValid) { setError(tr('errors:jql')); return; }
     setBusy(true);
     setError('');
     try {
       const result = await api<CapacityResult>('capacity', {
         scope: user.scope,
         action: 'load',
-        jql,
+        jql: teamQuery,
       });
       const next = structuredClone(latest.current);
       for (const i of result.issues) {
@@ -525,6 +579,7 @@ export function CapacityPlanner({
       setSnapshot(result.plans);
       if (commit(next)) {
         setIssues(result.issues);
+        setDevTeamApplied(teamConfigured);
         setError(
           [
             ...result.warnings.map((k) => tr(k)),
@@ -704,6 +759,7 @@ export function CapacityPlanner({
     );
     if (commit(next)) {
       setIssues(incoming.issues);
+      setDevTeamApplied(false);
       setSharedIssue(next.sharedCalendarIssue || '');
       setIncoming(null);
       setBlocked(false);
@@ -783,10 +839,11 @@ export function CapacityPlanner({
   }
   function saveFilter() {
     const name = filterName.trim();
-    if (!name) return;
+    if (!name || (teamConfigured && !validDevTeamFilter(devTeam))) return;
     const value: SavedFilter = {
       id: selectedFilter || uid(), name, group, search, project, version,
       parent, query, overOnly, doneOnly, deliveredOnly, jql,
+      devTeam: teamConfigured ? devTeam : undefined,
     };
     setSavedFilters((items) => [value, ...items.filter((item) => item.id !== value.id)].slice(0, 50));
     setSelectedFilter(value.id);
@@ -801,6 +858,7 @@ export function CapacityPlanner({
     setGroup(value.group); setSearch(value.search); setProject(value.project);
     setVersion(value.version); setParent(value.parent); setQuery(value.query);
     setOverOnly(value.overOnly); setDoneOnly(value.doneOnly); setDeliveredOnly(value.deliveredOnly === true); setJql(value.jql);
+    changeDevTeam(value.devTeam ?? emptyDevTeamFilter);
   }
   function previewSchedule() {
     try {
@@ -980,6 +1038,16 @@ export function CapacityPlanner({
           </label>
         </div>
         <p className="cp-team-hint">{c('teamMembersHint')}</p>
+        {user && <div className="cp-filter-grid cp-dev-team">
+          <DevTeamFields filter={devTeam} change={changeDevTeam} teams={myDevTeams?.teams} />
+          <button type="button" onClick={() => void loadJira()} disabled={detectingDevTeam || busy || !teamQuery.trim()}>
+            <RefreshCw />{c('devTeamApply')}
+          </button>
+          {(detectingDevTeam || devTeamStatus) && <small className="muted" role="status">
+            {detectingDevTeam ? c('devTeamDetecting') : c(devTeamStatus)}
+            {devTeamStatus === 'devTeamDetected' && ` ${myDevTeams?.teams.find(team => team.value === devTeam.value)?.label ?? devTeam.value}`}
+          </small>}
+        </div>}
         <details className="cp-advanced">
           <summary>
             {c('jql')} · {c('project')} · {c('version')}
@@ -997,7 +1065,7 @@ export function CapacityPlanner({
               {c('filterName')}
               <input maxLength={80} value={filterName} onChange={(e) => setFilterName(e.target.value)} />
             </label>
-            <button type="button" disabled={!filterName.trim()} onClick={saveFilter}>{c('saveFilter')}</button>
+            <button type="button" disabled={!filterName.trim() || (teamConfigured && !validDevTeamFilter(devTeam))} onClick={saveFilter}>{c('saveFilter')}</button>
             <button type="button" disabled={!selectedFilter} onClick={() => {
               setSavedFilters((items) => items.filter((item) => item.id !== selectedFilter));
               setSelectedFilter(''); setFilterName('');
@@ -1015,10 +1083,13 @@ export function CapacityPlanner({
               <input
                 value={jql}
                 maxLength={4000}
-                onChange={(e) => setJql(e.target.value)}
+                onChange={(e) => {
+                  changeDevTeam(devTeam);
+                  setJql(e.target.value);
+                }}
               />
             </label>
-            <button disabled={!user || !jql.trim()}>
+            <button disabled={!user || !teamQuery.trim() || busy || detectingDevTeam}>
               <RefreshCw />
               {c('reload')}
             </button>

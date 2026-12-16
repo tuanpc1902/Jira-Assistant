@@ -70,7 +70,8 @@ import { validateWorklogPolicy } from './worklogPolicy';
 import { recordWorklogAction } from './worklogAudit';
 import { readWorkStore, submitWorklogDraft } from './worklogStorage';
 import { Problem } from '../shared/jira.ts';
-import { buildIssueJql, readIssueJqlPresets, type IssueJqlFields, type IssueJqlPreset } from './jqlBuilder';
+import { buildIssueJql, emptyDevTeamFilter, readIssueJqlPresets, validDevTeamFilter, type IssueJqlFields, type IssueJqlPreset } from './jqlBuilder';
+import { DevTeamFields } from './DevTeamFields';
 import { PanelLeftClose, Settings } from 'lucide-react';
 import { useUIPreferences, WorkspaceSettings } from './WorkspaceSettings';
 import './dashboard.css';
@@ -427,7 +428,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   const searchVersion = useRef(0);
   const presetStorageKey = `ja-jql-presets-v1:${encodeURIComponent(user?.site || 'offline')}:${encodeURIComponent(user?.id || 'local')}`;
   const [jqlBuilderOpen, setJqlBuilderOpen] = useState(false),
-    [jqlFields, setJqlFields] = useState<IssueJqlFields>({ project: '', assignee: 'current', assigneeText: '', status: '', issueType: '', summary: '', includeDone: false }),
+    [jqlFields, setJqlFields] = useState<IssueJqlFields>({ project: '', assignee: 'current', assigneeText: '', devTeam: emptyDevTeamFilter, status: '', issueType: '', summary: '', includeDone: false }),
     [jqlPresets, setJqlPresets] = useState<IssueJqlPreset[]>(() => readIssueJqlPresets(localStorage.getItem(presetStorageKey))),
     [jqlPresetName, setJqlPresetName] = useState(''),
     [selectedJqlPreset, setSelectedJqlPreset] = useState('');
@@ -1379,12 +1380,13 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
                   <label>{tr('ticket:status')}<input maxLength={100} value={jqlFields.status} onChange={(e) => setJqlFields({ ...jqlFields, status: e.target.value })} /><small className="muted">{tr('ticket:jqlStatusExample')}</small></label>
                   <label>{tr('ticket:issueType')}<input maxLength={100} value={jqlFields.issueType} onChange={(e) => setJqlFields({ ...jqlFields, issueType: e.target.value })} /><small className="muted">{tr('ticket:jqlTypeExample')}</small></label>
                   <label>{tr('ticket:summaryContains')}<input maxLength={255} value={jqlFields.summary} onChange={(e) => setJqlFields({ ...jqlFields, summary: e.target.value })} /></label>
+                  <DevTeamFields filter={jqlFields.devTeam} change={devTeam => setJqlFields({ ...jqlFields, devTeam })} />
                   <label className="issue-jql-check"><input type="checkbox" checked={jqlFields.includeDone} onChange={(e) => setJqlFields({ ...jqlFields, includeDone: e.target.checked })} />{tr('ticket:includeDone')}</label>
                 </div>
                 <pre className="issue-jql-preview">{builtJql}</pre>
                 <div className="issue-jql-save">
                   <input maxLength={100} value={jqlPresetName} onChange={(e) => setJqlPresetName(e.target.value)} placeholder={tr('ticket:filterName')} />
-                  <button type="button" disabled={!jqlPresetName.trim()} onClick={saveJqlPreset}>{tr('ticket:saveFilter')}</button>
+                  <button type="button" disabled={!jqlPresetName.trim() || (!!jqlFields.devTeam.value.trim() && !validDevTeamFilter(jqlFields.devTeam))} onClick={saveJqlPreset}>{tr('ticket:saveFilter')}</button>
                   <button className="button button-primary">{tr('ticket:runBuilder')}</button>
                 </div>
               </form>

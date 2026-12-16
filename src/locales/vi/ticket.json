@@ -1,4 +1,10 @@
 {
+  "jqlDevTeam": "Dev Team",
+  "jqlDevTeamHint": "Nhập tên team hoặc ID mà Jira hiển thị trong JQL.",
+  "jqlDevTeamMatch": "Cách lọc Dev Team",
+  "jqlDevTeamExact": "Khớp chính xác (=)",
+  "jqlDevTeamContains": "Có chứa (~, cho trường văn bản)",
+  "jqlDevTeamFieldId": "ID của trường Dev Team (không bắt buộc)",
   "jqlProjectExample": "Mã dự án, ví dụ: ABC.",
   "jqlStatusExample": "Tên trạng thái trên Jira, ví dụ: In Progress.",
   "jqlTypeExample": "Tên loại ticket, ví dụ: Bug.",

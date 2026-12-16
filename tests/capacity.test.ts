@@ -97,6 +97,35 @@ const session = (request: JiraConnection['request']): JiraConnection => ({
   sent: new Map(),
   request,
 });
+test('finds Dev Team on the current user’s open tickets and never defaults to an ambiguous team', async () => {
+  const field = { id: 'customfield_10001', name: 'Dev Team', searchable: true, schema: { type: 'option' } };
+  let rows: unknown[] = [{ id: '42', value: 'Platform' }, { id: '42', value: 'Platform' }, null];
+  let nextPageToken: string | undefined;
+  const s = session(async (path, method, payload) => {
+    if (path === '/field') return [field];
+    assert.equal(path, '/search/jql');
+    assert.equal(method, 'POST');
+    assert.equal((payload as { jql: string }).jql, 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC');
+    return { issues: rows.map(value => ({ fields: { [field.id]: value } })), nextPageToken };
+  });
+  const lookup = () => capacityAction(s, { action: 'myDevTeams' });
+  assert.deepEqual(await lookup(), { fieldId: '10001', operator: '=', teams: [{ value: '42', label: 'Platform' }], defaultValue: '42' });
+  nextPageToken = 'more';
+  assert.equal((await lookup()).defaultValue, '');
+  nextPageToken = undefined;
+  rows = [...rows, { id: '43', value: 'Payments' }];
+  assert.equal((await lookup()).defaultValue, '');
+  assert.equal(await capacityAction(session(async () => [field, { ...field, id: 'customfield_10002' }]), { action: 'myDevTeams' }), null);
+});
+
+test('only the current assignee can publish Capacity data to Jira', async () => {
+  const denied = session(async (path, method = 'GET') => {
+    assert.equal(method, 'GET');
+    return path.endsWith('?fields=assignee') ? { fields: { assignee: { accountId: 'other' } } } : null;
+  });
+  await assert.rejects(capacityAction(denied, { action: 'sync', key: 'TEST-1', expected: null, value: { version: 1, revision: 'new', allocations: [row] } }), /errors:assigneeOnly/);
+  await assert.rejects(capacityAction(denied, { action: 'calendar-sync', key: 'TEST-1', expected: null, value: { version: 1, revision: 'new', members: [], milestones: [], deliveredStatuses: [] } }), /errors:assigneeOnly/);
+});
 test('sync detects remote changes and never sends a PUT on conflict', async () => {
   const calls: string[] = [];
   const value = { version: 1, revision: 'new', allocations: [row] };
@@ -119,8 +148,9 @@ test('sync creates a property, verifies it and accepts idempotent retries', asyn
   const calls: string[] = [];
   let stored: any = null;
   const value = { version: 1, revision: 'new', allocations: [row] };
-  const s = session(async (_path, method = 'GET', data) => {
+  const s = session(async (path, method = 'GET', data) => {
     calls.push(method);
+    if (path.endsWith('?fields=assignee')) return { fields: { assignee: { accountId: 'u1' } } };
     if (method === 'PUT') {
       stored = data;
       return null;
@@ -137,7 +167,7 @@ test('sync creates a property, verifies it and accepts idempotent retries', asyn
     }),
     value,
   );
-  assert.deepEqual(calls, ['GET', 'PUT', 'GET']);
+  assert.deepEqual(calls, ['GET', 'GET', 'PUT', 'GET']);
   calls.length = 0;
   await capacityAction(s, {
     action: 'sync',

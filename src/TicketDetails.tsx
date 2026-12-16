@@ -153,7 +153,8 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
   }, [ticket, user]);
   const hours = (v?: number) => (v == null ? '-' : fmt(v));
   const move = options?.moves.find((m) => m.id === id);
-  const rootCauseField = data && bugRootCauseField(data, move);
+  const canUpdate = data?.assigneeInfo?.id === user.id;
+  const rootCauseField = canUpdate && data ? bugRootCauseField(data, move) : undefined;
   const causeOptions = rootCauseField?.options ?? [];
   const optionForCause = (cause: CauseKey) => {
     const matches = causeOptions.filter(option => causeFromJiraOption(option.name) === cause);
@@ -223,7 +224,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
           <button
             type="button"
             className="inline-value"
-            disabled={busy}
+            disabled={busy || !canUpdate}
             onClick={() => {
               edit({ ...edits, [f.id]: original(f) });
               setInline(f.id);
@@ -236,7 +237,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
     );
   }
   async function save(action: string) {
-    if (busy || !options) return;
+    if (busy || !options || !canUpdate) return;
     if (action === 'move' && needsFsComment && !fsPosted) return;
     wait(true);
     fail('');
@@ -301,7 +302,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
     }
   }
   let actions: ReactNode = null;
-  if (data && options) {
+  if (data && options && canUpdate) {
     if (section === 0) {
       actions = <>
         <button type="button" onClick={() => start(data)}>
@@ -430,6 +431,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
           {options.unavailable.includes(['', 'fields', 'moves', 'comments'][section]) && (
             <p className="warn">{tr('ticket:unavailable')}</p>
           )}
+          {!canUpdate && <p className="muted">{tr('errors:assigneeOnly')}</p>}
           {section === 1 &&
             (options.fields.length ? (
               <form
@@ -439,23 +441,21 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                   void save('fields');
                 }}
               >
-                <p className="muted">{tr('ticket:editable')}</p>
-                <div className="field-grid">
-                  {options.fields.map((f) => (
+                {canUpdate && <p className="muted">{tr('ticket:editable')}</p>}
+                <fieldset disabled={!canUpdate} className="field-grid ticket-read-fields">{options.fields.map((f) => (
                     <FieldInput
                       key={f.id}
                       field={{ ...f, required: f.required && !!original(f) }}
                       value={edits[f.id] ?? original(f)}
                       change={(v) => edit({ ...edits, [f.id]: v })}
                     />
-                  ))}
-                </div>
+                ))}</fieldset>
               </form>
             ) : (
               <p>{tr('ticket:noFields')}</p>
             ))}
           {section === 2 &&
-            (options.moves.length ? (
+            (canUpdate && options.moves.length ? (
               <form
                 id={actionFormId}
                 onSubmit={(e) => {
@@ -517,11 +517,11 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                 </div>}
               </form>
             ) : (
-              <p>{tr('ticket:noMoves')}</p>
+              canUpdate && <p>{tr('ticket:noMoves')}</p>
             ))}
           {section === 3 && (
             <>
-              <form
+              {canUpdate && <form
                 id={actionFormId}
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -561,7 +561,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                   </label>
                 )}
                 <CommentReview draft={body} onApply={comment} />
-              </form>
+              </form>}
               <small>{tr('ticket:recent')}: {options.comments.length}/{options.totalComments}</small>
               {options.comments.map((c) => (
                 <article className="discussion" key={c.id}>

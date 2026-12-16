@@ -59,6 +59,8 @@ Toast phân biệt thành công, thông tin, cảnh báo và lỗi. Thành công
 
 Trong **Công việc**, bấm tiêu đề ticket. Với tài khoản đang kết nối, thao tác lưu, đổi trạng thái và gửi bình luận cập nhật trực tiếp Jira.
 
+Ticket không được giao cho tài khoản đang đăng nhập chỉ có thể đọc trong ứng dụng. Trước khi gửi cập nhật trường, trạng thái, bình luận, worklog hoặc dữ liệu Capacity lên Jira, ứng dụng kiểm tra lại assignee hiện tại. Ticket chưa được giao cũng không được ghi. Nháp và kế hoạch cục bộ không bị hạn chế theo assignee.
+
 Header modal dùng mã ticket ngắn; phần nội dung đặt trạng thái, project, liên kết Jira và summary theo thứ bậc rõ ràng, không lặp mã/summary. Phần mô tả và bình luận giữ cấu trúc ADF Jira khi hiển thị: đoạn văn, tiêu đề, danh sách, in đậm/nghiêng/gạch chân, mã, trích dẫn, bảng, mention và liên kết an toàn. Nội dung dài cuộn trong modal; trường và thanh điều hướng tự co giãn để tránh đè lên nhau.
 
 - **Trường dữ liệu** hiển thị các trường ngày, ngày giờ, những lựa chọn đơn được hỗ trợ và trường ETA dạng số hoặc văn bản ngắn. Ứng dụng đọc metadata của ticket để xác định Start date, Due date, Dev due date và ETA theo cấu hình dự án. Khi lưu, chỉ các giá trị thay đổi được gửi. Nếu giá trị hiện tại đã khác lúc mở ticket, hãy mở lại ticket để xem dữ liệu mới.
@@ -69,6 +71,8 @@ Header modal dùng mã ticket ngắn; phần nội dung đặt trạng thái, pr
 ## Tìm ticket bằng JQL
 
 Trong tab **Công việc**, mở **Dựng bộ lọc JQL** để ghép project, người được giao, status, loại ticket và từ khóa trong summary. Ứng dụng hiển thị JQL trước khi chạy; mặc định loại ticket thuộc status category Done. Có thể chọn bộ lọc đã lưu hoặc lưu cấu hình hiện tại theo tên. Bộ lọc lưu trong trình duyệt theo site/tài khoản, tối đa 30 mục; custom assignee nhận tên hoặc account ID. Vẫn có thể nhập JQL trực tiếp bằng tiền tố `jql:` trong ô tìm kiếm.
+
+**Dev Team** là bộ lọc theo trường Jira, không phải nhóm roster của Capacity. Nhập tên team hoặc ID; nếu cần phân biệt các trường trùng tên, nhập số ID của trường. Chọn **Có chứa** nếu trường dùng kiểu văn bản. Để xem ticket cả team trong Công việc, chọn người được giao **Bất kỳ** thay cho mặc định **Tôi**.
 
 Danh sách kết quả hiển thị thêm project, người được giao và avatar, nhãn, hạn xử lý, lần cập nhật gần nhất cùng số liệu dự kiến/đã ghi/còn lại khi Jira trả về. Các input và select của bộ lọc dùng cùng kiểu viền, kích thước và focus state với phần còn lại của ứng dụng.
 

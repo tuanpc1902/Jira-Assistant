@@ -1,4 +1,9 @@
 {
+  "devTeamApply": "Áp dụng lọc Dev Team",
+  "devTeamDetecting": "Đang tìm Dev Team từ các ticket Jira đang mở được giao cho bạn…",
+  "devTeamDetected": "Dev Team xác định từ ticket của bạn:",
+  "devTeamChoose": "Chưa xác định được một Dev Team duy nhất. Chọn hoặc nhập team; để trống nếu muốn tải tất cả.",
+  "devTeamUnavailable": "Không tải được Dev Team mặc định từ Jira. Bạn vẫn có thể nhập team thủ công.",
   "title": "Kế hoạch nguồn lực",
   "subtitle": "Phân bổ công việc, xem tải theo người và lịch của nhóm.",
   "people": "Theo người",

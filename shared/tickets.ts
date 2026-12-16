@@ -1,4 +1,4 @@
-import { requireValue, text, type JiraConnection } from './jira.ts';
+import { requireAssignedIssue, requireValue, text, type JiraConnection } from './jira.ts';
 
 export type Field = {
   id: string;
@@ -178,6 +178,7 @@ export async function ticketAction(s: JiraConnection, b: any) {
         type: 'paragraph',
         content: line ? [{ type: 'text', text: line }] : [],
       }));
+    await requireAssignedIssue(s, key);
     await s.request(path + '/comment', 'POST', {
       body: { type: 'doc', version: 1, content },
       ...(b.visibilityType ? { visibility: { type: b.visibilityType, value: b.visibilityValue.trim() } } : {}),
@@ -212,6 +213,7 @@ export async function ticketAction(s: JiraConnection, b: any) {
     requireValue(field, 'errors:field');
     fields[id] = encode(field, value);
   }
+  await requireAssignedIssue(s, key);
   if (action === 'move')
     await s.request(path + '/transitions', 'POST', { transition: { id: b.id }, fields });
   else await s.request(path, 'PUT', { fields });

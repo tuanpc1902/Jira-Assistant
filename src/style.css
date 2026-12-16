@@ -2184,6 +2184,7 @@ dialog:has(.detail-nav) {
 .inline-value:hover { border-color: var(--border); background: var(--surface-muted); }
 .inline-edit { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; }
 .inline-edit label { flex: 1 1 180px; margin: 0; }
+.ticket-read-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .issue-key { margin: -8px 0 12px; }
 .ticket-body {
   white-space: pre-wrap;

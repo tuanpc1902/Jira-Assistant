@@ -44,6 +44,7 @@ test('a lost Jira response resolves to the exact draft on retry after a reload, 
   let visible = false;
   let created: { id: string; started: string; timeSpentSeconds: number; author: { accountId: string }; properties: unknown };
   const request: JiraConnection['request'] = async (path, method, payload) => {
+    if (path === '/issue/TEST-12?fields=assignee') return { fields: { assignee: { accountId: 'me' } } };
     if (method === 'POST') {
       assert.equal(path, '/issue/TEST-12/worklog?adjustEstimate=leave');
       postCount++;
@@ -82,7 +83,8 @@ test('a lost Jira response resolves to the exact draft on retry after a reload, 
 
 test('simultaneous sends share one POST; a definite rejection permits a corrected send', async () => {
   let postCount = 0;
-  const session: JiraConnection = { user: { id: 'me' }, sent: new Map(), request: async (_path, method) => {
+  const session: JiraConnection = { user: { id: 'me' }, sent: new Map(), request: async (path, method) => {
+    if (path === '/issue/TEST-12?fields=assignee') return { fields: { assignee: { accountId: 'me' } } };
     assert.equal(method, 'POST');
     postCount++;
     if (postCount === 1) throw new Problem(400, 'errors:worklog');

@@ -1,5 +1,9 @@
 # Capacity Planner
 
+**Dev Team (Jira):** khi mở Capacity, ứng dụng tìm trường Jira `Dev Team` và đọc tối đa 100 ticket đang mở được giao cho người đăng nhập. Nếu kết quả đầy đủ và các ticket có giá trị chỉ cho thấy một team, ứng dụng chọn team đó và tải danh mục ticket để lọc màn hình, không tự nhập phân bổ hoặc ghi Jira. Nếu không xác định được một team, chọn hoặc nhập team thủ công. Chọn **Áp dụng lọc Dev Team** để tải phạm vi mới; xóa giá trị rồi áp dụng để bỏ điều kiện. Có thể lưu lựa chọn cùng bộ lọc. Dropdown **Team** cạnh bộ lọc tuần vẫn là nhóm người trong roster cục bộ.
+
+**Đồng bộ lên Jira:** chỉ được ghi allocation hoặc shared calendar property nếu ticket đích đang được giao cho người đăng nhập. Jira được kiểm tra lại trước khi ghi; tải dữ liệu và chỉnh sửa kế hoạch cục bộ không thay đổi.
+
 Ngày cập nhật: 2026-12-15.
 
 Màn Capacity bỏ heading/subtitle lặp với thanh tên view bên trong. Bộ lọc chính giữ tuần, dev team/nhóm, tìm người và quá tải; JQL cùng project/version/parent/từ khóa ticket/trạng thái nằm trong bộ lọc nâng cao có chevron mở/đóng. Có thể chọn thêm **Dev Delivered** sau khi cấu hình status Jira tương ứng trong **Thành viên & giờ làm**. Nếu tài khoản Jira hiện tại đã có trong roster và có group, filter mặc định chọn group của người đó. Avatar hiển thị trên từng người ở People, Heatmap, Schedule và danh sách thành viên; ảnh lấy từ Jira khi tải assignee, người chưa có avatar dùng chữ cái đầu. Team là trường nhóm trong roster cục bộ; có thể tìm Jira Group, xem trước và nhập thành team cục bộ. Có thể chia sẻ roster/capacity calendar với người khác bằng issue property trên một ticket neo. Các control dùng chung chiều cao, khoảng cách, màu nền/viền theo theme; ở tablet/mobile lưới chuyển sang ít cột.

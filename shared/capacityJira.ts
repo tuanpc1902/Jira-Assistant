@@ -1,4 +1,4 @@
-import { Problem, requireValue, type JiraConnection } from './jira.ts';
+import { Problem, requireAssignedIssue, requireValue, text, type JiraConnection } from './jira.ts';
 import {
   capacityProperty,
   calendarProperty,
@@ -9,7 +9,45 @@ import {
   type SharedCalendar,
 } from './capacity.ts';
 
+export type CapacityDevTeams = {
+  fieldId: string;
+  operator: '=' | '~';
+  teams: { value: string; label: string }[];
+  defaultValue: string;
+};
+
+async function findMyDevTeams(s: JiraConnection): Promise<CapacityDevTeams | null> {
+  const fields = await s.request('/field');
+  const matches = Array.isArray(fields) ? fields.filter(field =>
+    /^customfield_\d{1,20}$/.test(field?.id) && field.searchable !== false && /^dev team$/i.test(field.name?.trim()),
+  ) : [];
+  if (matches.length !== 1) return null;
+  const field = matches[0];
+  const operator = field.schema?.type === 'string' ? '~' : '=';
+  const page = await s.request('/search/jql', 'POST', {
+    jql: 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC',
+    maxResults: 100,
+    fields: [field.id],
+  });
+  const teams = new Map<string, string>();
+  for (const issue of page.issues ?? []) {
+    const raw = issue.fields?.[field.id];
+    for (const item of Array.isArray(raw) ? raw : [raw]) {
+      const value = item?.type === 'doc' ? text(item) : item?.id ?? item?.value ?? item?.name ?? item;
+      if (!['string', 'number'].includes(typeof value)) continue;
+      const key = String(value).trim();
+      if (key && key.length <= 255) teams.set(key, String(item?.value ?? item?.name ?? key).trim() || key);
+    }
+  }
+  return {
+    fieldId: field.id.slice('customfield_'.length), operator,
+    teams: Array.from(teams, ([value, label]) => ({ value, label })),
+    defaultValue: teams.size === 1 && !page.nextPageToken && page.isLast !== false ? teams.keys().next().value ?? '' : '',
+  };
+}
+
 export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
+  if (b.action === 'myDevTeams') return findMyDevTeams(s);
   if (b.action === 'groupSearch') {
     requireValue(typeof b.query === 'string' && b.query.trim().length <= 255, 'errors:value');
     const result = await s.request(`/groups/picker?query=${encodeURIComponent(b.query.trim())}&maxResults=50`);
@@ -96,6 +134,7 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
     const current = await read();
     if (current?.revision === b.value.revision) return current;
     requireValue((current?.revision ?? null) === b.expected, 'capacity:calendarConflict');
+    await requireAssignedIssue(s, b.key);
     await s.request(path, 'PUT', b.value);
     const saved = await read();
     requireValue(saved?.revision === b.value.revision, 'capacity:calendarConflict');
@@ -106,6 +145,7 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
       typeof b.jql === 'string' && b.jql.trim() && b.jql.length <= 4000,
       'errors:jql',
     );
+    const catalogOnly = b.catalogOnly === true;
     const warnings: string[] = [];
     let startId = '';
     try {
@@ -125,7 +165,7 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
         jql: b.jql,
         maxResults: 100,
         nextPageToken: token,
-        properties: [capacityProperty],
+        ...(catalogOnly ? {} : { properties: [capacityProperty] }),
         fields: [
           'summary',
           'assignee',
@@ -160,6 +200,7 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
             f.timeestimate == null ? null : Math.round(f.timeestimate / 60),
           updated: f.updated || '',
         });
+        if (catalogOnly) continue;
         const value = i.properties?.[capacityProperty];
         if (value == null || validRemote(value, i.key))
           plans[i.key] = value || null;
@@ -204,6 +245,7 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
     (current?.revision ?? null) === b.expected,
     'capacity:remoteConflict',
   );
+  await requireAssignedIssue(s, b.key);
   await s.request(path, 'PUT', b.value);
   const saved = await read();
   requireValue(saved?.revision === b.value.revision, 'capacity:remoteConflict');
