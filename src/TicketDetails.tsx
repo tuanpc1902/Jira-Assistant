@@ -5,6 +5,8 @@ import type { CommentPage, Options, Field } from '../shared/tickets';
 import { type Issue, type User, api, day, clock, fmt, errorText } from './model';
 import { LoadingStatus, Modal } from './components';
 import { CommentReview } from './AssistantReview';
+import { BugTriagePanel, fsComment } from './BugTriagePanel';
+import { bugRootCauseField, causeFromJiraOption, containsFsLink, fsLink, fsRequired, type CauseKey } from './bugTriage';
 import type { ReactNode } from 'react';
 
 type Detail = Issue & {
@@ -121,6 +123,9 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
   const [edits, edit] = useState<Record<string, string>>({}),
     [form, fill] = useState<Record<string, string>>({});
   const [inline, setInline] = useState('');
+  const [triageOpen, setTriageOpen] = useState(false);
+  const [fsReference, setFsReference] = useState('');
+  const [confirmedFsLink, setConfirmedFsLink] = useState('');
   const payload = { scope: user?.scope, key: ticket };
   async function load() {
     const [info, options] = await Promise.all([
@@ -148,6 +153,25 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
   }, [ticket, user]);
   const hours = (v?: number) => (v == null ? '-' : fmt(v));
   const move = options?.moves.find((m) => m.id === id);
+  const rootCauseField = data && bugRootCauseField(data, move);
+  const causeOptions = rootCauseField?.options ?? [];
+  const optionForCause = (cause: CauseKey) => {
+    const matches = causeOptions.filter(option => causeFromJiraOption(option.name) === cause);
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const chosenCause = causeFromJiraOption(causeOptions.find(option => rootCauseField && option.id === form[rootCauseField.id])?.name ?? '');
+  const reference = fsLink(fsReference);
+  const needsFsComment = fsRequired(chosenCause);
+  const fsPosted = !!reference && (confirmedFsLink === reference || !!options?.comments.some(item => containsFsLink(item.body, reference)));
+
+  function prepareFsComment() {
+    if (!reference || !chosenCause || fsPosted) return;
+    const next = containsFsLink(body, reference) ? body : [body.trim(), fsComment(chosenCause, reference)].filter(Boolean).join('\n\n');
+    if (next.length > 10000) { fail(tr('triage:draftTooLong')); return; }
+    fail('');
+    comment(next);
+    switchTo(3);
+  }
   const original = (f: Field) => initial(f, options?.values[f.id]);
   const dirty = options?.fields.filter((f) => edits[f.id] != null && edits[f.id] !== original(f)) || [];
   const field = (id: string) => options?.fields.find((f) => f.id === id);
@@ -213,6 +237,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
   }
   async function save(action: string) {
     if (busy || !options) return;
+    if (action === 'move' && needsFsComment && !fsPosted) return;
     wait(true);
     fail('');
     notify('');
@@ -236,6 +261,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
       await api('ticket', req);
       notify(tr('ticket:saved'));
       if (action === 'comment') {
+        if (containsFsLink(body, reference)) setConfirmedFsLink(reference);
         comment('');
         setVisibilityType('');
         setVisibilityValue('');
@@ -245,6 +271,8 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
       if (action === 'move') {
         transition('');
         fill({});
+        setTriageOpen(false);
+        setFsReference('');
       }
       const v = await load();
       display(v);
@@ -289,7 +317,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
         {tr('ticket:save')}
       </button>;
     } else if (section === 2 && options.moves.length) {
-      actions = <button type="submit" form={actionFormId} className="button button-primary" disabled={busy || !move || !!move.unsupported.length}>
+      actions = <button type="submit" form={actionFormId} className="button button-primary" disabled={busy || !move || !!move.unsupported.length || (needsFsComment && !fsPosted)}>
         {tr('ticket:change')}
       </button>;
     } else if (section === 3) {
@@ -443,6 +471,8 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                     onChange={(e) => {
                       transition(e.target.value);
                       fill({});
+                      setTriageOpen(false);
+                      setFsReference('');
                     }}
                   >
                     <option value="">{tr('ticket:pick')}</option>
@@ -468,6 +498,23 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
                     />
                   ))
                 )}
+                {data && rootCauseField && !move?.unsupported.length && <div className="bug-triage-workflow">
+                  <button type="button" aria-expanded={triageOpen} onClick={() => setTriageOpen(open => !open)}>{tr('triage:suggest')}</button>
+                  {triageOpen && <BugTriagePanel ticket={data} startReviewed canApply={cause => !!optionForCause(cause)} onApply={cause => {
+                    const option = optionForCause(cause);
+                    if (option) fill(previous => ({ ...previous, [rootCauseField.id]: option.id }));
+                  }} />}
+                  {needsFsComment && <div className="bug-triage">
+                    <label>{tr('triage:fsSection')}
+                      <input inputMode="url" value={fsReference} maxLength={2048} onChange={event => setFsReference(event.target.value)} />
+                    </label>
+                    <small role="status">{tr(fsPosted ? 'triage:commentFound' : 'triage:commentRequired')}</small>
+                    {!fsPosted && <div className="assistant-controls">
+                      <button type="button" disabled={!reference || busy} onClick={prepareFsComment}>{tr('triage:prepareComment')}</button>
+                      <button type="button" onClick={() => switchTo(3)}>{tr('triage:viewComments')}</button>
+                    </div>}
+                  </div>}
+                </div>}
               </form>
             ) : (
               <p>{tr('ticket:noMoves')}</p>

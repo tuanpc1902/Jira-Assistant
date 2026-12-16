@@ -116,6 +116,32 @@
 }
 .assistant-checklist { margin: 0; padding-inline-start: 20px; }
 .assistant-checklist li + li { margin-block-start: 4px; }
+.bug-triage,
+.bug-triage-workflow,
+.bug-triage-rules,
+.bug-triage-result {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.bug-triage-workflow { margin-block: 4px; }
+.bug-triage :is(input, select, textarea) { width: 100%; min-width: 0; }
+.bug-triage > button,
+.bug-triage-workflow > button { justify-self: start; }
+.bug-triage :is(p, blockquote) { margin: 0; }
+.bug-triage-result,
+.bug-triage-rules {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+.bug-triage-result small { display: block; color: var(--muted); }
+.bug-triage-result blockquote { padding-inline-start: 10px; border-inline-start: 2px solid var(--accent-strong); }
+.bug-triage-rules summary { cursor: pointer; font-weight: 600; }
+.bug-triage-rules[open] > :not(summary) { margin-block-start: 10px; }
+.bug-triage-rules button[aria-pressed='true'] { border-color: var(--accent-strong); background: var(--accent-soft); }
 @container workspace (max-width: 570px) {
   .assistant-review .assistant-inputs { grid-template-columns: minmax(0, 1fr); }
 }

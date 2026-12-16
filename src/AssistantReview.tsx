@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { Copy, FileCheck2 } from 'lucide-react';
 import { tr } from './i18n';
 import { reviewComment } from './assistantChecks';
+import { BugTriageWorkspace } from './BugTriagePanel';
 import { api, errorText, type Issue, type User } from './model';
 import { text } from '../shared/jira';
 import { inferTicketConfig } from './ticketConfig';
@@ -234,7 +235,7 @@ export function CommentReview({ draft, onApply }: { draft: string; onApply?: (te
 
 export function AssistantReview({ user, issues }: { user: User | null; issues: Issue[] }) {
   const draftId = useId();
-  const [mode, setMode] = useState<'config' | 'comment'>('config');
+  const [mode, setMode] = useState<'config' | 'comment' | 'triage'>('config');
   const [draft, setDraft] = useState('');
   return (
     <section className="workspace-card assistant-review">
@@ -243,6 +244,7 @@ export function AssistantReview({ user, issues }: { user: User | null; issues: I
       <div className="assistant-controls">
         <button type="button" aria-pressed={mode === 'config'} onClick={() => setMode('config')}>{tr('assistant:configTitle')}</button>
         <button type="button" aria-pressed={mode === 'comment'} onClick={() => setMode('comment')}>{tr('assistant:commentTitle')}</button>
+        <button type="button" aria-pressed={mode === 'triage'} onClick={() => setMode('triage')}>{tr('triage:title')}</button>
       </div>
       <div hidden={mode !== 'config'}><ConfigGenerator user={user} issues={issues} /></div>
       <div hidden={mode !== 'comment'}>
@@ -252,6 +254,7 @@ export function AssistantReview({ user, issues }: { user: User | null; issues: I
         </div>
         <CommentReview draft={draft} onApply={setDraft} />
       </div>
+      <div hidden={mode !== 'triage'}><BugTriageWorkspace key={user?.scope} user={user} issues={issues} /></div>
     </section>
   );
 }

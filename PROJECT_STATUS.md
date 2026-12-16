@@ -26,6 +26,7 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 
 ## Đã hoàn thành
 
+- [x] **Bug Root Cause:** bộ quy tắc cục bộ xét đúng thứ tự 11 mục và giữ nguyên nhóm tiếp nhận. Có thể mở từ AI Assistant hoặc bước Bug → Code Review có trường chọn đơn tương ứng. Chỉ điền form khi người dùng áp dụng. Hai loại cần FS hỗ trợ soạn bình luận và kiểm tra link đã đăng trước khi chuyển trạng thái.
 - [x] **AI Assistant** cục bộ áp dụng quy tắc Flag/Config từ Nex Dev Assistant v0.3.0: sinh hai file ON/OFF cho flag hoặc một file cho config theo quy ước key, môi trường, ticket và tên file của extension cũ; sao chép SQL hoặc PowerShell, không tự chạy. Review Comment không thay đổi luồng đăng hoặc quyền xem.
 
 - [x] Tinh gọn trang chào chưa kết nối theo phản hồi: bỏ đoạn giới thiệu/phần lợi ích dài, mở rộng vùng nội dung từ 1230 lên 1500px, nới cột hero và rút gọn tiêu đề/mô tả song ngữ.
@@ -71,6 +72,7 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 
 ## Cần làm tiếp
 
+- Xác nhận trên Jira thật rằng workflow của project trả đúng tên trường **Bug Root Cause**, tên trạng thái đích và danh sách lựa chọn; xác nhận quyền bình luận và validator riêng của project. Không tự cấu hình Jira.
 - **AI Assistant:** bản cục bộ đã xong. Chưa nối mô hình AI; đây là phần riêng nếu sau này có nơi xử lý dữ liệu phù hợp và cần diễn giải theo ngữ cảnh hoặc viết lại bình luận.
 - Ảnh Review Comment tham chiếu có ngữ cảnh bổ sung và sáu preset giọng văn để AI rà ngữ pháp, giọng điệu và độ rõ ràng. Bản hiện tại vẫn là checklist/định dạng cục bộ; chưa triển khai viết lại theo preset.
 
@@ -99,6 +101,7 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 
 ## Kiểm tra đã chạy
 
+- Bug Root Cause: `tsc --noEmit`, `git diff --check`, chẩn đoán VS Code và 28 test Node đạt; 5 test mới bao phủ 11 quy tắc, thứ tự, bằng chứng chưa đủ hoặc mâu thuẫn, nội dung ADF/tiếng Việt, ánh xạ trường và URL FS. Chrome headless với API Jira giả lập xác nhận lựa chọn chỉ được điền khi bấm áp dụng, ID Jira được gửi đúng, bình luận FS gửi riêng và không gửi lại khi thử lại bước chuyển; bước chuyển khác không đổi. AI Assistant được kiểm tra ở 390 px, tiếng Việt, nền tối và zoom 150%, không tràn ngang. Chưa build hoặc kiểm tra trên Jira thật.
 - Đã sửa bốn lỗi phát hiện khi rà soát: chống gửi trùng worklog bằng dấu trên Jira và lịch sử lần gửi cục bộ; cứu dữ liệu worklog còn đọc được và sao lưu dữ liệu hỏng trước lần lưu tiếp theo; bỏ phản hồi sprint cũ sau khi đặt lại; cho phép ảnh Jira từ các miền Atlassian quy định trong CSP bản web. `tsc --noEmit`, `git diff --check`, chẩn đoán các tệp TypeScript đã sửa và 23 test Node đạt (gồm 4 test hồi quy worklog). Chrome headless dùng Jira giả lập đã kiểm tra Dashboard khi dữ liệu hỏng, sao lưu dữ liệu, giữ nháp khi gửi trực tiếp từ Calendar, đối chiếu thay vì gửi lần hai sau reload và reset sprint khi phản hồi đến muộn. Đã kiểm tra header CSP trên máy chủ web cục bộ. Chưa build web/extension và chưa kiểm tra trên Jira thật; còn cần xác nhận Jira trả về dấu worklog khi đối chiếu và ảnh hồ sơ tải được với tài khoản thật.
 - Flag/Config có luồng chọn ticket Jira rồi tạo đề xuất: đọc detail (tiêu đề, mô tả ADF, nhãn), suy ra theo rule cục bộ, giữ phần chỉnh tay tùy chọn. Không tự đặt scope/giá trị Config nếu thiếu dữ liệu, không ghi Jira/DB. TypeScript, `git diff --check` và 19 test Node đạt; Chrome headless 390 px với Jira giả lập xác nhận ticket hiện tại tự điền, sinh ON/OFF, sinh CONFIG giá trị 0 và không sinh SQL khi thiếu giá trị. Chưa build extension hoặc thử Jira thật.
 - Rà soát dự án: Chrome headless đã mở cả tám mục điều hướng ở 1440 px/100% và 390 px/150% với API giả lập, không lỗi JS hoặc cuộn ngoài Dashboard. Bốn lỗi phát hiện khi rà soát đã sửa và kiểm tra ở lượt tiếp theo như ghi ở trên.
