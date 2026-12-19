@@ -6,7 +6,13 @@ Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết kiến trúc, trạng th
 
 ## Kế hoạch nguồn lực
 
-Tab **Kế hoạch nguồn lực** có ba màn hình **People**, **Heatmap** và **Schedule** dùng chung dữ liệu phân bổ. Tải ticket theo JQL, đặt giờ làm/ngày nghỉ từng thành viên, thêm hoặc kéo chuyển phân bổ và kiểm tra khả năng nhận thêm việc. Có thể lưu bộ lọc, nhập roster từ Jira Group vào team cục bộ, chọn trạng thái **Dev Delivered**, hoặc tạo gợi ý xếp lịch từ ticket chưa lên lịch; gợi ý phải xem trước và xác nhận, chỉ lưu thành kế hoạch cục bộ. Màn hình đối chiếu so sánh allocation dự kiến với worklog Jira thực tế cho tối đa 100 ticket trong tuần. Có thể chia sẻ roster, giờ làm, ngày nghỉ, mốc và mapping trạng thái qua issue property trên một ticket Jira được chọn; allocation vẫn được đồng bộ theo từng ticket. Kế hoạch dự kiến không tạo worklog. Cấu hình có xuất/nhập bản sao JSON.
+**Kế hoạch nguồn lực** có bốn mục điều hướng riêng: **Theo người**, **Theo ticket**, **Bản đồ tải** và **Lịch phân bổ**; cả bốn dùng chung dữ liệu phân bổ và bộ lọc trong phiên đang mở. Tải ticket theo JQL, đặt giờ làm/ngày nghỉ từng thành viên, thêm hoặc kéo chuyển phân bổ và kiểm tra khả năng nhận thêm việc. Có thể lưu bộ lọc, nhập roster từ Jira Group vào team cục bộ, chọn trạng thái **Dev Delivered**, hoặc tạo gợi ý xếp lịch từ ticket chưa lên lịch; gợi ý phải xem trước và xác nhận, chỉ lưu thành kế hoạch cục bộ. Màn hình đối chiếu so sánh allocation dự kiến với worklog Jira thực tế cho tối đa 100 ticket trong tuần. Có thể chia sẻ roster, giờ làm, ngày nghỉ, mốc và mapping trạng thái qua issue property trên một ticket Jira được chọn; allocation vẫn được đồng bộ theo từng ticket. Kế hoạch dự kiến không tạo worklog. Cấu hình có xuất/nhập bản sao JSON.
+
+Capacity có thêm view **Theo ticket** để xem remaining, phần đã phân bổ, thiếu giờ và hạn xử lý. KPI giờ/tải theo người tính toàn bộ allocation của những người đang hiển thị; dòng phụ cho biết giờ thuộc ticket đang lọc. Phạm vi JQL trên form cần **Tải từ Jira** trước khi catalog thay đổi. Thanh chính cho biết số ticket có kế hoạch cục bộ chưa đồng bộ. Gợi ý xếp lịch mặc định giữ assignee; có thể cho phép gợi ý người khác.
+
+Capacity tự tìm Dev Team trên tối đa 500 ticket được giao cho bạn, kể cả ticket đã hoàn thành. Nếu Jira có nhiều trường trùng tên hoặc nhiều giá trị team, chọn trường và team từ danh sách; ứng dụng không tự đoán khi dữ liệu mơ hồ.
+
+Bộ lọc Capacity tách nguồn Jira (JQL + Dev Team, cần tải), người, ticket và tuần. Chỉ số đếm cho biết số người/ticket đang xem. Khi lọc người, ticket chưa giao chỉ hiện nếu bật tùy chọn tương ứng hoặc đã có phân bổ cho người trong phạm vi. Bộ lọc đặt tên lưu cả tuần; áp dụng bộ lọc khác JQL sẽ hiện cảnh báo cần tải lại catalog.
 
 Xem [hướng dẫn Capacity Planner](docs/CAPACITY_PLANNER.md) để biết công thức, cách dùng và giới hạn đồng bộ.
 
@@ -23,6 +29,8 @@ Khi đã kết nối, chọn **Tần suất đồng bộ** trên thanh công c�
 Khi chưa kết nối, trang chào giới thiệu không gian làm việc và có nút **Kết nối Jira** để mở lựa chọn đăng nhập. Hỗ trợ `#oauth-*` vẫn tự mở bước OAuth tương ứng khi quay lại từ Atlassian.
 
 ## Giao diện và ngôn ngữ
+
+Mỗi màn hình có hai nút cạnh tên màn hình trên thanh trên: **i** mở phần tóm tắt ngắn về tính năng, còn nút **Hướng dẫn** có biểu tượng tài liệu mở modal gồm Tổng quan, Các bước sử dụng và Lưu ý riêng cho màn hình hiện tại. Hai nút vẫn hiện khi cửa sổ hẹp. Có thể đóng modal bằng nút Đóng hoặc phím Escape. Màn hình chào trước khi kết nối cũng có cả hai biểu tượng. Nội dung đổi theo ngôn ngữ Việt/Anh đang chọn.
 
 Giao diện dùng bố cục Dashboard cho cả extension và bản web. Thanh điều hướng bên trái có bảy màn hình làm việc và **Cài đặt**. Bấm nút ở góc trên bên phải sidebar để thu gọn; khi đã thu gọn, bấm logo để mở rộng. Nội dung mặc định tận dụng chiều rộng màn hình. Ở vùng hiển thị hẹp, điều hướng chuyển thành hàng ngang có thể cuộn.
 
@@ -55,11 +63,15 @@ Toast phân biệt thành công, thông tin, cảnh báo và lỗi. Thành công
 - Bấm một khối giờ để sửa. Màu vàng là bản nháp. Chọn **Xem nháp** ở cuối lịch để duyệt từng bản ghi trước khi gửi. Có thể lưu nháp cho ngày tới và gửi từ thời điểm bắt đầu. Sửa worklog đã đồng bộ sẽ cập nhật Jira ngay khi bấm **Cập nhật Jira**.
 - Mỗi tuần tải các worklog bắt đầu trong tuần đó. Bản ghi qua nửa đêm được tính vào ngày bắt đầu.
 
+## Daily Review
+
+Màn **Daily Review** chọn ngày họp và JQL phạm vi team, tải tối đa 50 ticket cập nhật từ hôm trước. Nhóm Đã hoàn thành dựa vào status category Done; đây không phải thời điểm hoàn thành chính xác. Nhóm Cần chú ý đánh dấu ticket chưa Done bị quá hạn hoặc có trạng thái/nhãn chứa `block`. Nhóm Dự kiến hôm nay đọc allocation theo ngày từ Capacity Planner cục bộ; dữ liệu này không phải worklog thực tế. Ba ô ghi chú Đã làm, Hôm nay, Vướng mắc lưu trong trình duyệt theo site/tài khoản/ngày và không gửi lên Jira. JQL chỉ lọc danh sách ticket cập nhật, không lọc phân bổ Capacity.
+
 ## Cập nhật ticket
 
 Trong **Công việc**, bấm tiêu đề ticket. Với tài khoản đang kết nối, thao tác lưu, đổi trạng thái và gửi bình luận cập nhật trực tiếp Jira.
 
-Ticket không được giao cho tài khoản đang đăng nhập chỉ có thể đọc trong ứng dụng. Trước khi gửi cập nhật trường, trạng thái, bình luận, worklog hoặc dữ liệu Capacity lên Jira, ứng dụng kiểm tra lại assignee hiện tại. Ticket chưa được giao cũng không được ghi. Nháp và kế hoạch cục bộ không bị hạn chế theo assignee.
+Có thể cập nhật ticket không được giao cho tài khoản đang đăng nhập khi Jira cho phép. Các thao tác sửa trường, chuyển trạng thái, bình luận, worklog và đồng bộ Capacity tuân theo quyền Jira; sửa/xóa worklog vẫn giới hạn ở bản ghi do chính bạn tạo. Nháp và kế hoạch cục bộ không bị ảnh hưởng.
 
 Header modal dùng mã ticket ngắn; phần nội dung đặt trạng thái, project, liên kết Jira và summary theo thứ bậc rõ ràng, không lặp mã/summary. Phần mô tả và bình luận giữ cấu trúc ADF Jira khi hiển thị: đoạn văn, tiêu đề, danh sách, in đậm/nghiêng/gạch chân, mã, trích dẫn, bảng, mention và liên kết an toàn. Nội dung dài cuộn trong modal; trường và thanh điều hướng tự co giãn để tránh đè lên nhau.
 
@@ -146,3 +158,7 @@ Nháp, bộ đếm và dấu lần gửi lưu trong localStorage của hồ sơ 
 - **Đối chiếu worklog** kiểm tra thủ công worklog của bạn trong khoảng ngày đang chọn. Lần đầu lưu baseline cục bộ; lần sau báo mục được thêm, sửa hoặc xóa. Tính năng chỉ đọc Jira và lưu snapshot metadata tối thiểu trong hồ sơ trình duyệt.
 - **Ticket tồn đọng** lọc ticket chưa hoàn thành trong tối đa 12 project, đánh dấu quá hạn, lâu chưa cập nhật, chưa giao hoặc có từ khóa trạng thái/nhãn thể hiện bị chặn. Tải tối đa 50 ticket mỗi lần.
 - Trang đang chọn được lưu theo site/tài khoản và phục hồi sau khi tải lại.
+
+## Weekly Planning
+
+Màn **Weekly Planning** dùng kế hoạch Capacity và catalog ticket đang lưu trong trình duyệt để chuẩn bị họp tuần. Chọn tuần và nhóm cục bộ để xem giờ khả dụng, giờ dự kiến đã phân bổ, người quá tải, ticket cần quyết định và số ticket chưa đồng bộ. Danh sách cần quyết định gồm ticket thiếu phân bổ so với remaining Jira, chưa có estimate, phân bổ sau hạn, quá hạn hoặc chưa có người được giao. Nút **Xếp việc** cho phép chọn thành viên, ngày và số giờ trong tuần; allocation được kiểm tra sức chứa, lưu cục bộ và đánh dấu chờ đồng bộ. Có nút mở **Theo ticket** và **Lịch phân bổ** để chỉnh kế hoạch chi tiết; tuần và nhóm đã chọn được dùng chung với Capacity. Ghi chú mục tiêu, quyết định và vướng mắc lưu cục bộ theo site/tài khoản/tuần, không gửi lên Jira. Màn hình chỉ hiển thị 100 mục cần quyết định đầu tiên và cảnh báo nếu catalog Jira đã bị giới hạn; dữ liệu dự kiến không phải worklog thực tế.
