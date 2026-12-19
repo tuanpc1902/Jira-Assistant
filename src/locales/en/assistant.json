@@ -39,6 +39,7 @@
   "generate": "Suggest key and config",
   "suggestedConfig": "Proposed configuration",
   "invalidName": "Enter a meaningful feature or setting name without a Jira issue key.",
+  "missingKeyName": "Could not identify a short name from the ticket. Enter a feature or setting name in Optional adjustments, or specify the key in the ticket description.",
   "missingValue": "Enter the config value, or explicitly choose SQL NULL.",
   "missingEnvironment": "Select at least one environment.",
   "invalidProcedure": "Enter a valid procedure name, with an optional schema prefix.",

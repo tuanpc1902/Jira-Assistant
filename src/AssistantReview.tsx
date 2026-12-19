@@ -65,17 +65,22 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
         return;
       }
       const jiraDescription = issue && 'description' in issue ? text(issue.description) : '';
-      const inferred = inferTicketConfig({ key, title, labels: issue?.labels, description: `${jiraDescription}\n${description}` });
+      const inferred = inferTicketConfig({ key, title, labels: issue?.labels, description: `${jiraDescription}\n${description}` }, kind);
       const selectedKind = kind || inferred.type;
       if (!selectedKind) {
         setError(tr('assistant:ambiguousKind'));
+        return;
+      }
+      const name = input('name') || inferred.name;
+      if (!name) {
+        setError(tr('assistant:missingKeyName'));
         return;
       }
       const overrideValue = kind === 'config' && (valueType === 'null' || input('value').trim() !== '');
       setResult(suggestConfig({
         kind: selectedKind,
         scope: input('scope') || inferred.scope,
-        name: input('name') || inferred.name,
+        name,
         value: overrideValue ? input('value') : inferred.value,
         valueType: overrideValue ? valueType : inferred.valueType,
         description: description || inferred.description,

@@ -39,6 +39,7 @@
   "generate": "Đề xuất key và cấu hình",
   "suggestedConfig": "Cấu hình đề xuất",
   "invalidName": "Nhập tên tính năng hoặc cài đặt có ý nghĩa, không kèm mã ticket Jira.",
+  "missingKeyName": "Chưa xác định được tên ngắn từ ticket. Nhập tên tính năng hoặc cài đặt trong Điều chỉnh tùy chọn, hoặc ghi rõ key trong mô tả ticket.",
   "missingValue": "Nhập giá trị cấu hình hoặc chủ động chọn SQL NULL.",
   "missingEnvironment": "Chọn ít nhất một môi trường.",
   "invalidProcedure": "Nhập tên procedure hợp lệ, có thể kèm tên schema.",

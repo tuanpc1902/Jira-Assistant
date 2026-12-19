@@ -38,6 +38,39 @@ test('reads an explicit config value without making up a missing or conflicting 
   assert.equal(inferTicketConfig({ ...ticket, description: 'Timeout is configurable.' }).value, '');
 });
 
+test('takes the short business name, not the implementation or purpose in the summary', () => {
+  const checkout = inferTicketConfig({
+    key: 'KAN-3', title: '[PSBO] Enable Quick Checkout via the new payment API v2 to reduce failed payments',
+  });
+  assert.equal(checkout.name, 'Quick Checkout');
+  assert.match(checkout.description, /payment API v2/);
+  const checkoutSql = suggestConfig({ ...flag, ...checkout, kind: 'flag' });
+  assert.ok('suggestion' in checkoutSql);
+  assert.equal(checkoutSql.suggestion.key, 'ff.partner.quick-checkout.enabled');
+
+  const config = inferTicketConfig({
+    key: 'KAN-2', title: '[PSBO] Set request timeout to 30 seconds via deployment config', description: 'Default value: 30',
+  });
+  assert.equal(config.name, 'request timeout');
+  const configSql = suggestConfig({ ...flag, ...config, kind: 'config' });
+  assert.ok('suggestion' in configSql);
+  assert.equal(configSql.suggestion.key, 'config.partner.request-timeout');
+  assert.equal(inferTicketConfig({ key: 'KAN-2', title: '[PSBO] Make the request timeout configurable' }).name, 'request timeout');
+  assert.equal(inferTicketConfig({ key: 'KAN-2', title: '[PSBO] Feature Flag - Quick Checkout' }).name, 'Quick Checkout');
+});
+
+test('uses an explicit key or declared name, and does not truncate an ambiguous summary into a key', () => {
+  const ticket = { key: 'KAN-3', title: '[PSBO] Implement various UI updates and migrate all checkout screens before release' };
+  const unclear = inferTicketConfig(ticket);
+  assert.equal(unclear.name, '');
+  assert.deepEqual(suggestConfig({ ...flag, ...unclear, kind: 'flag' }), { error: 'invalidName' });
+  const named = inferTicketConfig({ ...ticket, description: 'Feature name: Checkout Review' });
+  assert.equal(named.name, 'Checkout Review');
+  const keyed = inferTicketConfig({ ...ticket, description: 'Flag key: ff.partner.order-review.enabled\nFeature name: Checkout Review' });
+  assert.equal(keyed.name, 'order-review');
+  assert.equal(inferTicketConfig({ ...ticket, description: 'Feature name: Checkout\nFeature name: Payments' }).name, '');
+});
+
 test('matches the legacy ON/OFF files, scope mapping, and six argument order', () => {
   const result = suggestConfig(flag);
   assert.ok('suggestion' in result);
