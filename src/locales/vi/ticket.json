@@ -1,6 +1,7 @@
 {
   "jqlDevTeam": "Dev Team",
-  "jqlDevTeamHint": "Nhập tên team hoặc ID mà Jira hiển thị trong JQL.",
+  "jqlDevTeamHint": "Nhập tên team hoặc giá trị Jira hiển thị trong JQL. Với trường Team chuẩn của Jira, hãy dùng UUID của team.",
+  "jqlAtlassianTeamIdHint": "Chọn gợi ý hoặc nhập UUID Team của Jira. Chỉ nhập tên có thể không lọc chính xác.",
   "jqlDevTeamMatch": "Cách lọc Dev Team",
   "jqlDevTeamExact": "Khớp chính xác (=)",
   "jqlDevTeamContains": "Có chứa (~, cho trường văn bản)",

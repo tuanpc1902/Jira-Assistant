@@ -19,15 +19,6 @@ export interface JiraConnection {
 function api(s: JiraConnection, path: string, method?: string, data?: unknown) {
   return s.request(path, method, data);
 }
-export async function requireAssignedIssue(s: JiraConnection, key: string) {
-  requireValue(/^[A-Z][A-Z0-9_]*-\d+$/.test(key), 'errors:key');
-  const current = await s.request(`/issue/${key}?fields=assignee`).catch(() => {
-    throw new Problem(403, 'errors:assigneeUnavailable');
-  });
-  if (!s.user.id || current?.fields?.assignee?.accountId !== s.user.id) {
-    throw new Problem(403, 'errors:assigneeOnly');
-  }
-}
 function issue(x: any) {
   const f = x.fields;
   return {
@@ -85,12 +76,45 @@ export async function sprintDetails(s: JiraConnection, id: unknown) {
     goal: typeof value.goal === 'string' ? value.goal : '',
   };
 }
-export async function detail(s: JiraConnection, key: string) {
+export async function detail(s: JiraConnection, key: string, includeDevTeam = false) {
   requireValue(typeof key === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/.test(key), 'errors:key');
   const fields =
     'summary,status,issuetype,priority,timeoriginalestimate,timespent,description,assignee,reporter,parent,components,labels,duedate,updated,timeestimate,fixVersions,created,project';
-  const data = await s.request('/issue/' + key + '?fields=' + fields);
+  let teamFieldIds: string[] = [];
+  if (includeDevTeam) {
+    try {
+      const allFields = await s.request('/field');
+      teamFieldIds = Array.isArray(allFields)
+        ? allFields.filter((field: any) =>
+            /^customfield_\d{1,20}$/.test(field?.id) && field.searchable !== false &&
+            (/^dev\s+team$/i.test(String(field.name || '').trim()) || field.schema?.custom === 'com.atlassian.teams:rm-teams-custom-field-team'),
+          ).map((field: any) => field.id)
+        : [];
+    } catch {
+      // Standard ticket details remain available if Jira field metadata is restricted.
+    }
+  }
+  const requestedFields = [...fields.split(','), ...teamFieldIds].join(',');
+  let data: any;
+  try {
+    data = await s.request('/issue/' + key + '?fields=' + requestedFields);
+  } catch (error) {
+    if (!teamFieldIds.length) throw error;
+    teamFieldIds = [];
+    data = await s.request('/issue/' + key + '?fields=' + fields);
+  }
   const f = data.fields;
+  const devTeams = teamFieldIds.flatMap((fieldId) => {
+    const values = Array.isArray(f[fieldId]) ? f[fieldId] : [f[fieldId]];
+    return values.flatMap((value: unknown) => {
+      const name = typeof value === 'string' || typeof value === 'number'
+        ? String(value)
+        : value && typeof value === 'object'
+          ? String((value as any).value ?? (value as any).name ?? (value as any).id ?? '')
+          : '';
+      return name.trim() && name.length <= 255 ? [name.trim()] : [];
+    });
+  });
   return {
     ...issue(data),
     // Keep Jira's Atlassian Document Format tree so the client can render its
@@ -107,6 +131,7 @@ export async function detail(s: JiraConnection, key: string) {
     updated: f.updated,
     remaining: f.timeestimate,
     versions: f.fixVersions?.map((v: any) => v.name),
+    ...(includeDevTeam ? { devTeams: [...new Set(devTeams)] } : {}),
   };
 }
 export function text(node: any): string {
@@ -270,7 +295,6 @@ export async function mutate(s: JiraConnection, b: any) {
     requireValue(old.author?.accountId === s.user.id, 'errors:author');
     requireValue(old.updated === updated, 'errors:stale');
     if (action === 'delete') {
-      await requireAssignedIssue(s, key);
       return api(s, path + '/' + id + '?adjustEstimate=leave', 'DELETE');
     }
     requireValue(!log(old, b).rich, 'errors:rich');
@@ -314,12 +338,11 @@ export async function mutate(s: JiraConnection, b: any) {
     }
     return log(r, b);
   };
-  const authorized = requireAssignedIssue(s, key);
-  if (!create) { await authorized; return submit(); }
-  const sending = authorized.then(() => submit().catch((error) => {
+  if (!create) return submit();
+  const sending = submit().catch((error) => {
     if (worklogCreateRejected(error)) throw error;
     return reconcileWorklog(s, path, b).catch(() => { throw new Problem(503, 'errors:worklogUnconfirmed'); });
-  }));
+  });
   s.sent.set(id, sending);
   try {
     return await sending;

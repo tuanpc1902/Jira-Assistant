@@ -4,7 +4,7 @@ export type ConfigKind = 'flag' | 'config';
 export type ConfigValueType = 'string' | 'number' | 'boolean' | 'null';
 export const defaultProcedure = 'up_dba_insert';
 
-type ConfigInput = {
+export type ConfigInput = {
   kind: ConfigKind;
   scope: string;
   name: string;
@@ -17,8 +17,8 @@ type ConfigInput = {
   procedure: string;
 };
 
-type SqlFile = { path: string; contents: string };
-type ConfigSuggestion = {
+export type SqlFile = { path: string; contents: string };
+export type ConfigSuggestion = {
   key: string;
   environments: ConfigEnvironment[];
   files: SqlFile[];

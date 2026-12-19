@@ -1,94 +1,154 @@
-import { useId, useRef, useState } from 'react';
-import { Copy, FileCheck2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { FileCheck2 } from 'lucide-react';
 import { tr } from './i18n';
-import { reviewComment } from './assistantChecks';
+import { CommentReview } from './CommentReview';
+import { CopyText } from './AssistantCopyText';
 import { BugTriageWorkspace } from './BugTriagePanel';
 import { api, errorText, type Issue, type User } from './model';
 import { text } from '../shared/jira';
-import { inferTicketConfig } from './ticketConfig';
-import { configEnvironments, defaultProcedure, suggestConfig, type ConfigEnvironment, type ConfigKind, type ConfigValueType } from './configSuggestion';
+import { AssistantConfigAdjustments } from './AssistantConfigAdjustments';
+import { changeConfigKind, inferConfigDraft, newConfigDraft, resolveConfigDraft, type ConfigDraft } from './assistantConfigDraft';
+import { suggestConfig } from './configSuggestion';
+import { assistantStorageKeys, readAssistantDefaults, readAssistantHistory, type AssistantDefaults, type AssistantHistoryEntry } from './assistantConfig';
+import { AssistantDefaultsPanel } from './AssistantDefaultsPanel';
+import { AssistantConfigHistory } from './AssistantConfigHistory';
+import { AssistantTicketPicker } from './AssistantTicketPicker';
 import './assistant-review.css';
 
-function CopyText({ text }: { text: string }) {
-  const [notice, setNotice] = useState('');
-  return (
-    <div className="assistant-copy">
-      <button type="button" onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setNotice(tr('assistant:copied'));
-        } catch {
-          setNotice(tr('assistant:copyError'));
-        }
-      }}>
-        <Copy aria-hidden="true" />{tr('assistant:copy')}
-      </button>
-      {notice && <small role="status">{notice}</small>}
-    </div>
-  );
+export { CommentReview } from './CommentReview';
+
+type ConfigIssue = Issue & { description?: unknown; devTeams?: string[] };
+
+function readStoredValue(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
 }
 
-const defaultTargets: ConfigEnvironment[] = ['DEV-ENV', 'QAT-ENV', 'STG-ENV'];
-
 function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] }) {
-  const id = useId();
-  const [kind, setKind] = useState<ConfigKind | ''>('');
-  const [valueType, setValueType] = useState<ConfigValueType>('string');
-  const [targets, setTargets] = useState(defaultTargets);
+  const storageKeys = assistantStorageKeys(user);
+  const [defaults, setDefaults] = useState(() => readAssistantDefaults(readStoredValue(storageKeys.defaults)));
+  const [history, setHistory] = useState(() => readAssistantHistory(readStoredValue(storageKeys.history)));
+  const [draft, setDraft] = useState(() => newConfigDraft(defaults, user?.currentIssue || ''));
   const [result, setResult] = useState<ReturnType<typeof suggestConfig> | null>(null);
   const [error, setError] = useState('');
+  const [errorCode, setErrorCode] = useState('');
+  const [validationAttempt, setValidationAttempt] = useState(0);
+  const [preview, setPreview] = useState<ConfigIssue | null>(null);
   const [pending, setPending] = useState(false);
+  const [editingId, setEditingId] = useState('');
+  const [storageError, setStorageError] = useState(false);
   const requestId = useRef(0);
+  const formRef = useRef<HTMLFormElement>(null);
 
-  async function generate(form: HTMLFormElement) {
-    const values = new FormData(form);
-    const input = (key: string) => String(values.get(key) ?? '');
-    const key = input('issueKey').trim().toUpperCase();
-    const summary = input('issueSummary').trim();
-    const description = input('description').trim();
+  useEffect(() => {
+    let failed = false;
+    try {
+      localStorage.setItem(storageKeys.defaults, JSON.stringify(defaults));
+    } catch { failed = true; }
+    try {
+      localStorage.setItem(storageKeys.history, JSON.stringify(history.slice(0, 50)));
+    } catch { failed = true; }
+    setStorageError(failed);
+  }, [defaults, history, storageKeys.defaults, storageKeys.history]);
+
+  const issueKey = draft.issueKey.trim().toUpperCase();
+  const currentIssue = preview?.key === issueKey ? preview : issues.find((item) => item.key === issueKey);
+  const ticket = currentIssue ? { ...currentIssue, description: 'description' in currentIssue ? text(currentIssue.description) : '' } : undefined;
+  const inferred = inferConfigDraft(draft, ticket);
+
+  useEffect(() => {
+    if (!user || !/^[A-Z][A-Z0-9_]*-\d+$/.test(issueKey)) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      api<ConfigIssue>('detail', { key: issueKey, scope: user.scope, includeDevTeam: true })
+        .then((issue) => { if (active) setPreview(issue); })
+        .catch(() => { /* Generate reports lookup failures; local metadata remains usable. */ });
+    }, 300);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [issueKey, user?.scope]);
+
+  function validation(code: string) {
+    setValidationAttempt((current) => current + 1);
+    setErrorCode(code);
+    setError(tr(`assistant:${code}`));
+    if (code === 'invalidTicket') requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>('[name="issueKey"]')?.focus());
+  }
+
+  function changeDraft(patch: Partial<ConfigDraft>) {
+    requestId.current++;
+    setPending(false);
+    setResult(null);
+    setError('');
+    setErrorCode('');
+    setDraft((current) => ({ ...current, ...patch }));
+  }
+
+  function changeTicket(issueKey: string) {
+    if (issueKey.trim().toUpperCase() === draft.issueKey.trim().toUpperCase()) return;
+    setEditingId('');
+    setPreview(null);
+    changeDraft(newConfigDraft(defaults, issueKey));
+  }
+
+  function changeDefaults(next: AssistantDefaults) {
+    requestId.current++;
+    setPending(false);
+    setDefaults(next);
+    setResult(null);
+    setError('');
+    setErrorCode('');
+    const environmentsChanged = defaults.environments.join('|') !== next.environments.join('|');
+    const procedureChanged = defaults.procedure !== next.procedure;
+    if (environmentsChanged || procedureChanged) {
+      setDraft((current) => ({
+        ...current,
+        ...(environmentsChanged ? { environments: [...next.environments] } : {}),
+        ...(procedureChanged ? { procedure: next.procedure } : {}),
+      }));
+    }
+  }
+
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const key = draft.issueKey.trim().toUpperCase();
     const request = ++requestId.current;
     setResult(null);
     setError('');
+    setErrorCode('');
     setPending(true);
     try {
       if (key && !/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) {
-        setError(tr('assistant:invalidTicket'));
+        validation('invalidTicket');
         return;
       }
       const issue = key && user
-        ? await api<Issue & { description?: unknown }>('detail', { key, scope: user.scope })
+        ? await api<ConfigIssue>('detail', { key, scope: user.scope, includeDevTeam: true })
         : issues.find((item) => item.key === key);
       if (request !== requestId.current) return;
-      const title = summary || issue?.title || '';
-      if (!title) {
-        setError(tr('assistant:ticketRequired'));
+      if (issue) setPreview(issue);
+      const resolved = resolveConfigDraft(draft, defaults, issue ? {
+        ...issue, description: 'description' in issue ? text(issue.description) : '',
+      } : undefined);
+      if ('error' in resolved) {
+        validation(resolved.error);
         return;
       }
-      const jiraDescription = issue && 'description' in issue ? text(issue.description) : '';
-      const inferred = inferTicketConfig({ key, title, labels: issue?.labels, description: `${jiraDescription}\n${description}` }, kind);
-      const selectedKind = kind || inferred.type;
-      if (!selectedKind) {
-        setError(tr('assistant:ambiguousKind'));
-        return;
+      const { input } = resolved;
+      const generated = suggestConfig(input);
+      setResult(generated);
+      if ('error' in generated) validation(generated.error);
+      if ('suggestion' in generated) {
+        const now = Date.now();
+        const previous = history.find((entry) => entry.id === editingId);
+        const entry: AssistantHistoryEntry = {
+          id: editingId || crypto.randomUUID(),
+          createdAt: previous?.createdAt ?? now,
+          updatedAt: now,
+          input,
+          suggestion: generated.suggestion,
+        };
+        setHistory((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 50));
+        setEditingId('');
       }
-      const name = input('name') || inferred.name;
-      if (!name) {
-        setError(tr('assistant:missingKeyName'));
-        return;
-      }
-      const overrideValue = kind === 'config' && (valueType === 'null' || input('value').trim() !== '');
-      setResult(suggestConfig({
-        kind: selectedKind,
-        scope: input('scope') || inferred.scope,
-        name,
-        value: overrideValue ? input('value') : inferred.value,
-        valueType: overrideValue ? valueType : inferred.valueType,
-        description: description || inferred.description,
-        issueKey: issue?.key || key,
-        issueSummary: title,
-        environments: targets,
-        procedure: input('procedure'),
-      }));
     } catch (reason) {
       if (request === requestId.current) setError(errorText(reason));
     } finally {
@@ -97,87 +157,55 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   }
 
   const suggestion = result && 'suggestion' in result ? result.suggestion : null;
+  function editHistory(entry: AssistantHistoryEntry) {
+    requestId.current++;
+    setPending(false);
+    setEditingId(entry.id);
+    setDraft({ ...entry.input, environments: [...entry.input.environments] });
+    setResult({ suggestion: entry.suggestion });
+    setError('');
+    setErrorCode('');
+    window.requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: 'start' }));
+  }
+
+  function cancelEdit() {
+    requestId.current++;
+    setPending(false);
+    setEditingId('');
+    setDraft(newConfigDraft(defaults, user?.currentIssue || ''));
+    setResult(null);
+    setError('');
+    setErrorCode('');
+  }
+
   return (
     <div className="assistant-config">
-      <form onChange={() => {
-        requestId.current++;
-        setPending(false);
-        setResult(null);
-        setError('');
-      }} onSubmit={(event) => {
-        event.preventDefault();
-        void generate(event.currentTarget);
-      }}>
-        <label>{tr('assistant:selectTicket')}
-          <input name="issueKey" defaultValue={user?.currentIssue} list={`${id}-tickets`} placeholder="ABC-123" maxLength={40} />
-        </label>
-        <datalist id={`${id}-tickets`}>
-          {issues.map((issue) => <option key={issue.key} value={issue.key}>{issue.title}</option>)}
-        </datalist>
-        <p className="muted">{tr('assistant:ticketGenerateHint')}</p>
-        <details>
-          <summary>{tr('assistant:overrides')}</summary>
-          <div className="assistant-overrides">
-            <div className="assistant-controls">
-              <div className="assistant-control">
-                <label htmlFor={`${id}-type`}>{tr('assistant:configType')}</label>
-                <select id={`${id}-type`} value={kind} onChange={(event) => setKind(event.target.value as ConfigKind | '')}>
-                  <option value="">{tr('assistant:autoKind')}</option>
-                  <option value="flag">{tr('assistant:featureFlag')}</option>
-                  <option value="config">{tr('assistant:configuration')}</option>
-                </select>
-              </div>
-            </div>
-            <div className="assistant-inputs">
-              <label>{tr('assistant:issueSummary')}<input name="issueSummary" placeholder="[PSBO] …" maxLength={255} /></label>
-              <label>{tr('assistant:scope')}<input name="scope" placeholder="partner" maxLength={50} /></label>
-              <label>{tr('assistant:featureName')}<input name="name" placeholder="new-checkout" maxLength={80} /></label>
-            </div>
-            <p className="muted">{tr(kind === 'flag' ? 'assistant:flagRuleHint' : 'assistant:configRuleHint')}</p>
-            {kind === 'config' && <div className="assistant-inputs">
-              <div className="assistant-control">
-                <label htmlFor={`${id}-value-type`}>{tr('assistant:valueType')}</label>
-                <select id={`${id}-value-type`} value={valueType} onChange={(event) => setValueType(event.target.value as ConfigValueType)}>
-                  {(['string', 'number', 'boolean', 'null'] as const).map((type) => (
-                    <option key={type} value={type}>{tr(`assistant:value_${type}`)}</option>
-                  ))}
-                </select>
-              </div>
-              {valueType !== 'null' && <div className="assistant-control" key={valueType}>
-                <label htmlFor={`${id}-value`}>{tr('assistant:configValue')}</label>
-                {valueType === 'boolean' ? <select id={`${id}-value`} name="value" defaultValue="">
-                  <option value="" disabled>{tr('assistant:selectValue')}</option><option value="false">false</option><option value="true">true</option>
-                </select> : <input id={`${id}-value`} name="value" maxLength={2000} />}
-              </div>}
-            </div>}
-            <div className="assistant-control">
-              <label htmlFor={`${id}-description`}>{tr('assistant:description')}</label>
-              <textarea id={`${id}-description`} name="description" rows={3} maxLength={1000} />
-            </div>
-            <fieldset className="assistant-targets">
-              <legend>{tr('assistant:environment')}</legend>
-              {configEnvironments.map((env) => (
-                <label key={env}><input type="checkbox" checked={targets.includes(env)} onChange={(event) => {
-                  setTargets(event.target.checked ? [...targets, env] : targets.filter((target) => target !== env));
-                }} />
-                  <span>{env}<small className="muted">{tr(`assistant:env_${env}`)}</small></span>
-                </label>
-              ))}
-            </fieldset>
-            <details>
-              <summary>{tr('assistant:procedureTemplate')}</summary>
-              <div className="assistant-control">
-                <label htmlFor={`${id}-procedure`}>{tr('assistant:procedure')}</label>
-                <input id={`${id}-procedure`} name="procedure" spellCheck={false} maxLength={120} defaultValue={defaultProcedure} required />
-                <p className="muted">{tr('assistant:procedureHint')}</p>
-              </div>
-            </details>
-          </div>
-        </details>
+      <AssistantDefaultsPanel value={defaults} onChange={changeDefaults} />
+      {storageError && <p className="warn" role="status">{tr('assistant:storageError')}</p>}
+      {editingId && <div className="assistant-editing" role="status">
+        <span>{tr('assistant:editingHistory')}</span>
+        <button type="button" onClick={cancelEdit}>{tr('common:cancel')}</button>
+      </div>}
+      <form ref={formRef} onSubmit={(event) => void generate(event)}>
+        <AssistantTicketPicker
+          user={user}
+          issues={issues}
+          value={draft.issueKey}
+          onChange={changeTicket}
+          onSelect={changeTicket}
+        />
+        <AssistantConfigAdjustments
+          draft={draft}
+          inferred={inferred}
+          errorCode={errorCode}
+          validationAttempt={validationAttempt}
+          onChange={changeDraft}
+          onKindChange={(kind) => changeDraft(changeConfigKind(draft, kind))}
+          onReset={() => changeDraft(newConfigDraft(defaults, draft.issueKey))}
+        />
         {error && <p className="warn" role="alert">{error}</p>}
-        {result && 'error' in result && <p className="warn" role="alert">{tr(`assistant:${result.error}`)}</p>}
         <button className="button button-primary" disabled={pending}><FileCheck2 aria-hidden="true" />
-          {tr(pending ? 'assistant:readingTicket' : 'assistant:generate')}
+          {tr(pending ? 'assistant:readingTicket' : editingId ? 'assistant:updateProposal' : 'assistant:generate')}
         </button>
       </form>
       {suggestion && <div className="assistant-result">
@@ -199,47 +227,22 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
           <CopyText key={suggestion.repositoryCommand} text={suggestion.repositoryCommand} />
         </details>
       </div>}
-    </div>
-  );
-}
-
-export function CommentReview({ draft, onApply }: { draft: string; onApply?: (text: string) => void }) {
-  const resultId = useId();
-  const [reviewed, setReviewed] = useState<string | null>(null);
-  const result = reviewed === draft ? reviewComment(draft) : null;
-  return (
-    <div className="assistant-comment-review">
-      <button type="button" disabled={!draft.trim()} onClick={() => setReviewed(draft)}>
-        <FileCheck2 aria-hidden="true" />{tr('assistant:checkDraft')}
-      </button>
-      {result && <div className="assistant-result">
-        <p role="status">{tr('assistant:checklistHint')}</p>
-        <ul className="assistant-checklist">
-          {(['evidence', 'environment', 'nextStep'] as const).map((item) => <li key={item}>
-            <strong>{tr(`assistant:check_${item}`)}</strong> · {tr(result[item] ? 'assistant:mentioned' : 'assistant:verify')}
-          </li>)}
-        </ul>
-        {result.suggested !== draft ? <>
-          <div className="assistant-inputs">
-            <div className="assistant-control">
-              <label htmlFor={`${resultId}-original`}>{tr('assistant:originalDraft')}</label>
-              <textarea id={`${resultId}-original`} rows={4} readOnly value={draft} />
-            </div>
-            <div className="assistant-control">
-              <label htmlFor={`${resultId}-formatted`}>{tr('assistant:formattedDraft')}</label>
-              <textarea id={`${resultId}-formatted`} rows={4} readOnly value={result.suggested} />
-            </div>
-          </div>
-          {onApply && <button type="button" onClick={() => onApply(result.suggested)}>{tr('assistant:applyDraft')}</button>}
-        </> : <p className="muted">{tr('assistant:noFormattingChange')}</p>}
-        <CopyText key={draft} text={result.suggested} />
-      </div>}
+      <AssistantConfigHistory
+        entries={history}
+        editingId={editingId}
+        onEdit={editHistory}
+        onDelete={(entryId) => {
+          setHistory((current) => current.filter((entry) => entry.id !== entryId));
+          if (editingId === entryId) cancelEdit();
+        }}
+      />
     </div>
   );
 }
 
 export function AssistantReview({ user, issues }: { user: User | null; issues: Issue[] }) {
   const draftId = useId();
+  const commentEditor = useRef<HTMLTextAreaElement>(null);
   const [mode, setMode] = useState<'config' | 'comment' | 'triage'>('config');
   const [draft, setDraft] = useState('');
   return (
@@ -251,13 +254,13 @@ export function AssistantReview({ user, issues }: { user: User | null; issues: I
         <button type="button" aria-pressed={mode === 'comment'} onClick={() => setMode('comment')}>{tr('assistant:commentTitle')}</button>
         <button type="button" aria-pressed={mode === 'triage'} onClick={() => setMode('triage')}>{tr('triage:title')}</button>
       </div>
-      <div hidden={mode !== 'config'}><ConfigGenerator user={user} issues={issues} /></div>
+      <div hidden={mode !== 'config'}><ConfigGenerator key={`${user?.site || 'offline'}:${user?.id || 'local'}`} user={user} issues={issues} /></div>
       <div hidden={mode !== 'comment'}>
         <div className="assistant-control">
           <label htmlFor={draftId}>{tr('assistant:originalDraft')}</label>
-          <textarea id={draftId} rows={8} maxLength={10_000} value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <textarea ref={commentEditor} id={draftId} rows={8} maxLength={10_000} value={draft} onChange={(event) => setDraft(event.target.value)} />
         </div>
-        <CommentReview draft={draft} onApply={setDraft} />
+        <CommentReview draft={draft} onApply={setDraft} editorRef={commentEditor} />
       </div>
       <div hidden={mode !== 'triage'}><BugTriageWorkspace key={user?.scope} user={user} issues={issues} /></div>
     </section>

@@ -127,7 +127,7 @@ createServer(async (req, res) => {
     if (url === '/api/issues') return send(await search(s, b.jql, b.all === true));
     if (url === '/api/sprint') return send(await sprintDetails(s, b.id));
     if (url === '/api/ticket') return send(await ticketAction(s, b));
-    if (url === '/api/detail') return send(await detail(s, b.key));
+    if (url === '/api/detail') return send(await detail(s, b.key, b.includeDevTeam === true));
     if (url === '/api/week') return send(await week(s, b.start, b.end));
     if (url === '/api/report') return send(await report(s, b.start, b.end));
     if (url === '/api/capacity') return send(await capacityAction(s, b));

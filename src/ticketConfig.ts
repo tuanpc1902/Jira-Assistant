@@ -50,14 +50,16 @@ export function inferTicketConfig(ticket: ConfigTicket, requestedType: ConfigKin
     if (/^(?:config|config[ -]key|configuration|cấu hình)$/i.test(entry)) return ['config' as const];
     return [];
   }));
+  const keyType: ConfigKind | '' = flag ? 'flag' : config ? 'config' : '';
+  const declaredType = [...declaredTypes][0] ?? '';
+  const conflictingType = !!keyType && !!declaredType && keyType !== declaredType;
   const title = ticket.title.replace(/^\s*(?:\[[^\]]+\]\s*)+/, '').trim();
   const signals = [title.split(implementationDetail, 1)[0], ...types, ...(ticket.labels ?? [])].join(' ');
   const needsFlag = /\b(?:feature[ -]flag|feature[ -]toggle|rollout|ff)\b|cờ tính năng/i.test(signals);
   const needsConfig = /\b(?:config(?:uration)?(?:[ -]key)?|configurable|threshold|timeout)\b|cấu hình/i.test(signals);
   const introducesFeature = /^(?:add|implement|introduce|enable|roll out|thêm|bổ sung|triển khai)\s+/i.test(title);
   const defaults = [...new Set(field(/^(?:(?:config|default) value|value|default|giá trị(?: mặc định)?)\s*(?::|=|\bis\b)\s*(.+)$/i))];
-  const type: ConfigKind | '' = key.length > 1 || declaredTypes.size > 1 ? '' : flag ? 'flag' : config ? 'config' :
-    [...declaredTypes][0] ?? (
+  const type: ConfigKind | '' = key.length > 1 || declaredTypes.size > 1 || conflictingType ? '' : keyType || declaredType || (
       needsFlag && needsConfig ? '' : needsConfig || defaults.length ? 'config' : needsFlag || introducesFeature ? 'flag' : ''
     );
   const value = defaults.length === 1 ? defaults[0] : '';

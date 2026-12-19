@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật lần cuối: 2026-12-19
+Cập nhật lần cuối: 2026-12-20
 
 Tài liệu bàn giao nhanh cho người phát triển và AI. README là hướng dẫn sử dụng; hãy cập nhật file này khi thay đổi trạng thái task, kiến trúc hoặc giới hạn đã biết.
 
@@ -26,8 +26,20 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 
 ## Đã hoàn thành
 
+- [x] **Sửa Review Comment:** bổ sung alias checklist, giữ kết quả/thông báo sau Apply và focus về editor ở cả hai host, preview tối thiểu 12rem có resize/căn hàng và một cột khi vùng chứa hẹp. Tách CommentReview và CopyText dùng chung; chuỗi VI/EN đầy đủ. TypeScript, 2 file test (7 case mới), locale và `git diff --check` đạt. Chưa kiểm tra browser/focus/screenshot hoặc Jira thật do thiếu Playwright/Chromium; không build. Chi tiết tại [review và triển khai](docs/COMMENT_REVIEW_2026-12-20.md).
+
+- [x] **Review Comment:** review source ghi nhận 3 vấn đề P2: checklist bỏ sót Tested/QAT/STG/Next, Apply làm mất kết quả/focus mà không thông báo, preview dài bị giới hạn 80px và chưa đồng bộ hàng nhãn. Node assert tái hiện alias bị bỏ sót; test assistantChecks và `git diff --check` đạt. Chi tiết tại [review](docs/COMMENT_REVIEW_2026-12-20.md). Chưa sửa source, chưa kiểm tra UI/browser hoặc Jira thật.
+
+- [x] **Căn hàng Proposal identity and key:** chuẩn hóa input/select 42px, typography/padding và hàng nhãn/control/lỗi; subgrid có fallback, giữ một cột khi vùng nội dung hẹp. Chỉ đổi markup/CSS trong AssistantConfigAdjustments và assistant-review.css. TypeScript và `git diff --check` đạt; chưa kiểm tra trực quan vì thiếu Playwright/Chromium, không chạy test nghiệp vụ/build.
+
+- [x] **Sửa Optional adjustments:** hoàn thành 5 phát hiện review trong source: reset ticket/lịch sử, xóa value override khi đổi loại, preview Auto Config, Value type độc lập, chia nhóm form/reset/badge/lỗi tại trường và focus. Tách component và resolver, giữ storage schema/SQL generator. TypeScript, 4 file test Assistant (7 case regression mới), locale VI/EN và `git diff --check` đạt. Chưa xem UI/browser hoặc Jira thật do thiếu Playwright/Chromium. Chi tiết tại [review và triển khai](docs/ASSISTANT_ADJUSTMENTS_REVIEW_2026-12-20.md).
+
+- [x] **Review Optional adjustments:** ghi nhận 2 vấn đề P1 (override/lịch sử đi theo ticket mới, giá trị Config ẩn vẫn áp dụng trong Auto) và 3 vấn đề P2 về Auto Config, Value type và feedback/layout form. Chi tiết và hướng sửa tại [review](docs/ASSISTANT_ADJUSTMENTS_REVIEW_2026-12-20.md). Node assert đã tái hiện hai trường hợp value/type; `git diff --check` đạt. Chưa sửa ứng dụng, chưa kiểm tra browser hoặc Jira thật.
+
+- [x] **Flag/Config — gợi ý và spacing:** sửa loading bị bật khi query rỗng bằng trạng thái nghỉ riêng; khi ô trống tải tối đa 6 ticket được giao cho người hiện tại, chưa Done, theo `updated DESC`. Gợi ý gần đây nằm trong luồng form để không che nút; tách khoảng cách cài đặt/form/lịch sử và chuẩn hóa khoảng cách nút, mapping, layout hẹp. TypeScript, 3 file test Assistant, khóa locale VI/EN và `git diff --check` đạt. Chưa xem UI/screenshot vì thiếu Playwright/Chromium; chưa xác minh Jira thật, không build extension.
+
 - [x] **Bug Root Cause:** bộ quy tắc cục bộ xét đúng thứ tự 11 mục và giữ nguyên nhóm tiếp nhận. Có thể mở từ AI Assistant hoặc bước Bug → Code Review có trường chọn đơn tương ứng. Chỉ điền form khi người dùng áp dụng. Hai loại cần FS hỗ trợ soạn bình luận và kiểm tra link đã đăng trước khi chuyển trạng thái.
-- [x] **AI Assistant** cục bộ áp dụng quy tắc Flag/Config từ Nex Dev Assistant v0.3.0: sinh hai file ON/OFF cho flag hoặc một file cho config theo quy ước key, môi trường, ticket và tên file của extension cũ; sao chép SQL hoặc PowerShell, không tự chạy. Review Comment không thay đổi luồng đăng hoặc quyền xem.
+- [x] **AI Assistant** cục bộ áp dụng quy tắc Flag/Config từ Nex Dev Assistant v0.3.0: sinh hai file ON/OFF cho flag hoặc một file cho config theo quy ước key, môi trường, ticket và tên file của extension cũ; sao chép SQL hoặc PowerShell, không tự chạy. Loại ticket không còn được suy ra khi `Type` mâu thuẫn với `Flag key`/`Config key`. Có lịch sử cục bộ tối đa 50 mục, nạp để sửa/tạo lại hoặc xóa; cài đặt procedure, môi trường và ánh xạ Dev Team → scope được lưu theo site/tài khoản. Gợi ý ticket tìm Jira theo summary hoặc mã đầy đủ, đồng thời hỗ trợ danh sách đã tải khi offline. `./node_modules/.bin/tsc --noEmit`, 3 file test AI Assistant và kiểm tra khóa locale VI/EN đạt. Review Comment không thay đổi luồng đăng hoặc quyền xem.
 
 - [x] Tinh gọn trang chào chưa kết nối theo phản hồi: bỏ đoạn giới thiệu/phần lợi ích dài, mở rộng vùng nội dung từ 1230 lên 1500px, nới cột hero và rút gọn tiêu đề/mô tả song ngữ.
 - [x] Ghi đè giới hạn `main` dùng chung (820px, padding/margin tự động) ngay trên `.welcome-shell`; trang chào dùng toàn chiều rộng khả dụng để tránh tiêu đề tiếng Việt vỡ thành từng từ.
@@ -75,6 +87,11 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 Rà soát Capacity ngày 2026-12-19 ghi nhận các vấn đề về phạm vi KPI, filter/catalog, nguồn Unplanned, gợi ý xếp lịch và đồng bộ. Chi tiết và thứ tự xử lý tại [docs/CAPACITY_REVIEW_2026-12-19.md](docs/CAPACITY_REVIEW_2026-12-19.md). Đây là phân tích source, chưa sửa hành vi hoặc xác nhận với Jira thật.
 
 - [x] Tách People, Work, Heatmap và Schedule thành bốn mục điều hướng chính, dùng chung state Capacity khi chuyển giữa các mục.
+- [x] Gom People, Work, Heatmap và Schedule thành bốn tab trong cùng trang Capacity Plan, mỗi lần chỉ hiển thị một view. Sidebar còn một mục; các trang Capacity cũ đã lưu tự chuyển về Capacity Plan và trang Weekly Planning cũ chuyển sang chỉ số mới.
+- [x] Kiểm tra thay đổi điều hướng: `npx tsc --noEmit` và `git diff --check` đạt; không chạy test/build. Chưa kiểm tra UI trên extension hoặc Jira thật.
+- [x] Sửa UI Dev Team theo `UI-incorrect.png`: thay grid tự lấp cột bằng hàng co giãn; giới hạn độ rộng trường trên desktop, xếp dọc trên viewport hẹp; đưa hint xuống dưới để nút thẳng hàng với input. `npx tsc --noEmit`, `git diff --check` và parse locale VI/EN đạt; không chạy test/build, chưa xác minh trên extension/Jira thật.
+- [x] Dev Team Jira: nhận diện Team field chuẩn theo schema bên cạnh custom field `Dev Team`, có thao tác tải lại lựa chọn từ Jira; Team field lọc bằng UUID/toán tử chính xác. Nguyên nhân: extension đã cho phép `/field` và `/search/jql`; dropdown chỉ là mẫu tối đa 500 ticket được giao, không phải directory đầy đủ. `npx tsc --noEmit`, `git diff --check` và parse locale capacity/ticket VI/EN đạt; không chạy test/build, chưa xác minh Jira thật.
+- [x] Rà CSS Daily Review/Weekly Planning: đổi text phụ sang token `--text-muted` để đúng theme tối; chuẩn hóa margin/chiều rộng control; cho tiêu đề ticket dài xuống dòng; chuyển danh sách và form nhanh Weekly sang container query theo chiều rộng vùng nội dung; khôi phục padding 16px cho card (14px trên vùng hẹp) vì override toàn cục đã đặt padding về 0. Vite trả trang và CSS HTTP 200; `git diff --check` đạt. Chưa có Playwright/Chromium để xem screenshot; không chạy test hoặc build.
 - [x] Rà soát Capacity: KPI tải toàn bộ theo người, view Theo ticket, trạng thái catalog/JQL và đồng bộ rõ trên thanh chính, JQL Planning gồm ticket chưa giao, gợi ý giữ assignee mặc định, đối chiếu thêm ticket chưa có allocation trong catalog. Xem contract và giới hạn ở `docs/CAPACITY_PLANNER.md`.
 
 Rà soát riêng bộ lọc Capacity ngày 2026-12-19: các lớp JQL/Dev Team, ticket, người và tuần chưa có contract thống nhất giữa Work, Unplanned, đối chiếu và các KPI. Phát hiện, bằng chứng và thứ tự sửa tại [docs/CAPACITY_FILTER_REVIEW_2026-12-19.md](docs/CAPACITY_FILTER_REVIEW_2026-12-19.md). Lượt này chỉ phân tích source, không đổi hành vi.
@@ -87,10 +104,13 @@ Rà soát riêng bộ lọc Capacity ngày 2026-12-19: các lớp JQL/Dev Team, 
 
 - [x] Weekly Planning: tổng hợp capacity/giờ phân bổ/rủi ro theo tuần và nhóm, danh sách ticket cần quyết định, xếp nhanh allocation trong sức chứa ngày, ghi chú họp cục bộ; dùng chung tuần/nhóm với Capacity và mở nhanh Work/Schedule. Không tạo worklog hoặc tự ghi Jira.
 - [x] Hướng dẫn theo màn hình: biểu tượng `i` mở tóm tắt ngắn; nút tài liệu có nhãn **Hướng dẫn** mở modal Tổng quan/Các bước/Lưu ý cho 13 mục điều hướng và màn hình chào. Hai nút hiện ở bố cục hẹp. Nội dung Việt/Anh theo ngôn ngữ hiện tại, modal đóng bằng Escape và trả focus về nút mở.
+- [x] Khắc phục năm phát hiện trong [rà soát tính năng 2026-12-19](docs/FEATURE_REVIEW_2026-12-19.md): nối UI tải/xem trước/áp dụng/phát hành shared calendar Capacity; Daily Review giữ allocation ngoài catalog và kiểm tra cache; Weekly Planning tách giờ phân bổ của nhóm khác; JQL Daily Review xử lý `ORDER BY`. API shared calendar tiếp tục kiểm tra revision trước ghi. TypeScript, 10/10 file test Node, khóa VI/EN và `git diff --check` đạt; chưa build hoặc kiểm tra UI/Jira thật.
 
 ## Cần làm tiếp
 
-- [ ] Tiếp tục refactor theo [rà soát khả năng bảo trì 2026-12-19](docs/MAINTAINABILITY_REVIEW_2026-12-19.md). Đã tách primitive, component dùng chung, bốn view/selector Capacity, các phần Worklog/Issues/Timesheet, Ticket Details và Weekly Planning; `components.tsx` còn re-export. Còn filter, Jira/sync, roster và modal Capacity; điều phối worklog/header/modal trong `main.tsx`; workflow Ticket Details; CSS và kiểm tra UI. Sau refactor đã chạy 9/9 file test Node, TypeScript và `git diff --check` đạt; chưa chạy UI, build hoặc Jira thật.
+- [ ] Kiểm tra UI sau khi người dùng build/reload extension: tải/áp dụng/phát hành shared calendar trên Jira thật, cache Capacity thiếu/hỏng trong Daily Review, Weekly Planning nhiều nhóm và JQL Daily Review có `ORDER BY`. Test Node dùng mock không xác nhận quyền hoặc dữ liệu Jira thật.
+
+- [ ] Tiếp tục refactor theo [rà soát khả năng bảo trì 2026-12-19](docs/MAINTAINABILITY_REVIEW_2026-12-19.md). Đã tách primitive, component dùng chung, view/selector và các dialog Capacity, phần Worklog/Issues/Timesheet, Ticket Details và Weekly Planning; `components.tsx` còn re-export. Modal duyệt nháp/xác nhận xóa Worklog đã tách khỏi `main.tsx`. Còn filter và Jira/sync/xung đột Capacity; điều phối session/worklog/header; workflow Ticket Details; CSS và kiểm tra UI. Bước này TypeScript và `git diff --check` đạt; không chạy test hay build. Chưa kiểm tra UI hoặc Jira thật.
 
 - [ ] Kiểm tra Weekly Planning trên Chrome/extension với catalog Jira thật, nhiều nhóm, tuần cũ và catalog bị giới hạn.
 

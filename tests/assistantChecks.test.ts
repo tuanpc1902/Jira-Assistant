@@ -38,6 +38,25 @@ test('reads an explicit config value without making up a missing or conflicting 
   assert.equal(inferTicketConfig({ ...ticket, description: 'Timeout is configurable.' }).value, '');
 });
 
+test('rejects an explicit type that conflicts with the declared Jira key', () => {
+  assert.equal(
+    inferTicketConfig({
+      key: 'KAN-2',
+      title: '[PSBO] Add request timeout config',
+      description: 'Type: config\nFlag key: ff.partner.request-timeout.enabled',
+    }).type,
+    '',
+  );
+  assert.equal(
+    inferTicketConfig({
+      key: 'KAN-2',
+      title: '[PSBO] Add request timeout config',
+      description: 'Type: flag\nConfig key: config.partner.request-timeout',
+    }).type,
+    '',
+  );
+});
+
 test('takes the short business name, not the implementation or purpose in the summary', () => {
   const checkout = inferTicketConfig({
     key: 'KAN-3', title: '[PSBO] Enable Quick Checkout via the new payment API v2 to reduce failed payments',

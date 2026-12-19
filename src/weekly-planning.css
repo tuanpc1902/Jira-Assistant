@@ -1,0 +1,35 @@
+.weekly-planning { display: grid; gap: 16px; min-width: 0; }
+.weekly-planning .workspace-card { padding: 16px; }
+.weekly-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.weekly-toolbar label { display: grid; gap: 6px; flex: 1 1 180px; min-width: 0; margin: 0; color: var(--text-muted); }
+.weekly-toolbar :is(input, select) { width: 100%; min-width: 0; }
+.weekly-toolbar > button { flex: 0 1 auto; }
+.weekly-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.weekly-kpis article { display: grid; align-content: start; gap: 6px; min-width: 0; min-height: 88px; }
+.weekly-kpis small { color: var(--text-muted); }
+.weekly-kpis strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.weekly-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.weekly-section-head h2, .weekly-notes h2 { margin: 0; }
+.weekly-list { display: grid; gap: 8px; min-width: 0; }
+.weekly-list article { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: start; gap: 10px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.weekly-list article > * { min-width: 0; overflow-wrap: anywhere; }
+.weekly-list article > button { max-width: 100%; white-space: normal; }
+.weekly-list article > .plain { justify-content: flex-start; height: auto; padding: 2px 0; text-align: left; line-height: 1.45; }
+.weekly-decision { display: grid; gap: 4px; }
+.weekly-notes { display: grid; gap: 12px; }
+.weekly-notes label { display: grid; gap: 6px; min-width: 0; margin: 0; color: var(--text-muted); }
+.weekly-notes textarea { width: 100%; min-height: 88px; resize: vertical; line-height: 1.5; }
+.weekly-quick-plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; min-width: 0; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.weekly-quick-plan h3, .weekly-quick-plan p, .weekly-quick-plan > div { grid-column: 1 / -1; margin: 0; }
+.weekly-quick-plan label { display: grid; gap: 6px; min-width: 0; margin: 0; color: var(--text-muted); }
+.weekly-quick-plan :is(input, select) { width: 100%; min-width: 0; }
+.weekly-quick-plan > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.weekly-quick-plan > div button { flex: 0 1 auto; max-width: 100%; white-space: normal; }
+@container workspace (max-width: 780px) {
+  .weekly-list article { grid-template-columns: minmax(0, 1fr); }
+}
+@container workspace (max-width: 560px) {
+  .weekly-planning .workspace-card { padding: 14px; }
+  .weekly-quick-plan { grid-template-columns: minmax(0, 1fr); }
+  .weekly-quick-plan > div button { flex: 1 1 120px; }
+}

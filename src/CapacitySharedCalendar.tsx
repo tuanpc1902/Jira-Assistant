@@ -1,0 +1,92 @@
+import { tr } from "./i18n";
+import type { SharedCalendar } from "../shared/capacity";
+
+const c = (key: string) => tr("capacity:" + key);
+
+export type SharedCalendarControls = {
+  issue: string;
+  incoming: SharedCalendar | null;
+  publishConfirm: boolean;
+  busy: boolean;
+  blocked: boolean;
+  connected: boolean;
+  changeIssue: (issue: string) => void;
+  load: () => void;
+  apply: () => void;
+  requestPublish: () => void;
+  cancelPublish: () => void;
+  publish: () => void;
+};
+
+export function CapacitySharedCalendar({
+  controls,
+}: {
+  controls: SharedCalendarControls;
+}) {
+  const disabled = controls.busy || controls.blocked || !controls.connected;
+  return (
+    <section className="cp-shared-calendar">
+      <h3>{c("sharedCalendar")}</h3>
+      <p className="muted">{c("sharedCalendarIntro")}</p>
+      <label>
+        {c("sharedIssue")}
+        <input
+          value={controls.issue}
+          maxLength={100}
+          placeholder="PROJ-123"
+          disabled={controls.busy || controls.blocked}
+          onChange={(event) =>
+            controls.changeIssue(event.target.value.toUpperCase())
+          }
+        />
+      </label>
+      <div className="cp-shared-actions">
+        <button type="button" disabled={disabled} onClick={controls.load}>
+          {c("loadSharedCalendar")}
+        </button>
+        <button
+          type="button"
+          disabled={disabled || !!controls.incoming}
+          onClick={controls.requestPublish}
+        >
+          {c("publishSharedCalendar")}
+        </button>
+      </div>
+      {controls.incoming && (
+        <div className="cp-shared-preview" role="status">
+          <p>
+            {c("sharedPreview")
+              .replace("{members}", String(controls.incoming.members.length))
+              .replace(
+                "{milestones}",
+                String(controls.incoming.milestones.length),
+              )}
+          </p>
+          <button type="button" disabled={disabled} onClick={controls.apply}>
+            {c("applySharedCalendar")}
+          </button>
+        </div>
+      )}
+      {controls.publishConfirm && (
+        <div className="cp-shared-confirm">
+          <p>{c("sharedVisibility")}</p>
+          <button
+            type="button"
+            disabled={controls.busy}
+            onClick={controls.cancelPublish}
+          >
+            {tr("common:cancel")}
+          </button>
+          <button
+            type="button"
+            className="button-primary"
+            disabled={disabled}
+            onClick={controls.publish}
+          >
+            {c("confirmPublish")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

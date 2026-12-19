@@ -36,6 +36,17 @@ export type CapacityIssue = {
   remaining: number | null;
   updated: string;
 };
+export function issueInMemberScope(
+  issue: CapacityIssue,
+  memberIds: Set<string>,
+  allocations: Allocation[],
+  active: boolean,
+  includeUnassigned: boolean,
+) {
+  if (!active) return true;
+  if (!issue.assignee) return includeUnassigned || allocations.some((row) => row.issue === issue.key && memberIds.has(row.member));
+  return memberIds.has(issue.assignee.id) || allocations.some((row) => row.issue === issue.key && memberIds.has(row.member));
+}
 export type RemotePlan = {
   version: 1;
   revision: string;
@@ -245,6 +256,7 @@ export function suggestSchedule(
   memberIds: string[],
   from: string,
   to: string,
+  allowReassignment = false,
 ) {
   const days = dates(from, to);
   const people = plan.members.filter((m) => memberIds.includes(m.id));
@@ -259,6 +271,7 @@ export function suggestSchedule(
     for (const date of days) {
       if (!left) break;
       const candidates = people
+        .filter((person) => allowReassignment || !issue.assignee?.id || person.id === issue.assignee.id)
         .map((person) => {
           const cap = available(person, date);
           const used = booked(projected, person.id, date);

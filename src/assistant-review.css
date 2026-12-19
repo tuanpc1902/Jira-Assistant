@@ -22,11 +22,67 @@
 }
 .assistant-review label,
 .assistant-control > label { min-width: 0; margin: 0; }
+.assistant-config {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.assistant-review > .muted { margin: 0; }
 .assistant-config form {
   display: grid;
   gap: 20px;
   min-width: 0;
 }
+.assistant-config-settings,
+.assistant-config-history {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.assistant-config-settings > summary { cursor: pointer; font-weight: 650; }
+.assistant-defaults-body { display: grid; gap: 20px; padding-top: 8px; }
+.assistant-defaults-body > p { margin: 0; }
+.assistant-default-procedure { display: grid; gap: 6px; margin: 0; }
+.assistant-team-scopes { display: grid; gap: 10px; min-width: 0; }
+.assistant-history-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.assistant-history-heading > div { display: grid; gap: 4px; min-width: 0; }
+.assistant-history-heading h2 { margin: 0; font-size: 16px; }
+.assistant-history-heading small { overflow-wrap: anywhere; }
+.assistant-team-scope-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+  align-items: end;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.assistant-team-scope-row label { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.assistant-team-scope-row .assistant-remove-mapping { width: 40px; min-height: 40px; padding: 8px; }
+.assistant-history-count { flex: 0 0 auto; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.assistant-history-list { display: grid; gap: 8px; margin-top: 12px; }
+.assistant-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+.assistant-history-content { display: grid; gap: 5px; min-width: 0; }
+.assistant-history-content > strong { overflow-wrap: anywhere; }
+.assistant-history-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.assistant-history-key code { overflow-wrap: anywhere; }
+.assistant-history-key > span { color: var(--text-muted); font-size: 12px; }
+.assistant-history-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 auto; }
+.assistant-history-actions button { white-space: normal; }
+.assistant-delete-history { color: var(--danger); }
+.assistant-editing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
 .assistant-overrides,
 .assistant-control,
 .assistant-comment-review,
@@ -92,7 +148,7 @@
 .assistant-config summary { cursor: pointer; font-weight: 600; }
 .assistant-config details[open] > :not(summary) { margin-block-start: 12px; }
 .assistant-result {
-  margin-top: 16px;
+  margin-top: 0;
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -144,5 +200,132 @@
 .bug-triage-rules button[aria-pressed='true'] { border-color: var(--accent-strong); background: var(--accent-soft); }
 @container workspace (max-width: 570px) {
   .assistant-review .assistant-inputs { grid-template-columns: minmax(0, 1fr); }
+  .assistant-history-item { align-items: stretch; flex-direction: column; }
+  .assistant-history-actions { justify-content: flex-start; }
+  .assistant-history-actions button { flex: 1 1 120px; }
+  .assistant-team-scope-row { grid-template-columns: minmax(0, 1fr); }
+  .assistant-team-scope-row .assistant-remove-mapping { justify-self: start; }
 }
 html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: minmax(0, 1fr); }
+
+/* Keep recent work in the form flow so it cannot cover the next action. */
+.assistant-config .ticket-search-field { gap: 8px; }
+.assistant-config .ticket-search-recent .ticket-search-options {
+  position: static;
+  margin: 4px 0 0;
+  box-shadow: none;
+  max-height: 280px;
+}
+.assistant-config .ticket-search-options li { padding: 10px 12px; gap: 12px; }
+.assistant-config .ticket-search-options li + li { margin-top: 4px; }
+.assistant-config .ticket-search-options li span { min-width: 0; }
+.assistant-config button { min-height: 40px; gap: 8px; }
+.assistant-config button svg { flex-shrink: 0; width: 18px; height: 18px; }
+.assistant-config form > button { padding: 10px 18px; }
+.assistant-config .assistant-config-settings { padding: 16px; }
+.assistant-config-history { padding: 16px; }
+.assistant-config-history > .muted { margin: 16px 0 0; }
+@container workspace (max-width: 570px) {
+  .assistant-config { gap: 20px; }
+  .assistant-history-heading { align-items: flex-start; }
+  .assistant-config .ticket-search-options li { flex-wrap: wrap; gap: 4px 10px; }
+  .assistant-config .ticket-search-options li span { flex-basis: 100%; }
+}
+
+.assistant-adjustment-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
+.assistant-adjustment-heading > p { flex: 1 1 280px; margin: 0; }
+.assistant-override-badge { display: inline-block; margin-inline-start: 10px; padding: 3px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--text); font-size: 12px; font-weight: 500; }
+.assistant-adjustment-group { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.assistant-adjustment-group legend { padding-inline: 6px; font-weight: 600; }
+.assistant-adjustment-group p { margin: 0; }
+/* Reserve separate rows for labels, controls and validation messages. */
+.assistant-adjustment-fields {
+  align-items: stretch;
+  column-gap: 16px;
+  row-gap: 8px;
+}
+.assistant-adjustment-fields > .assistant-adjustment-field {
+  grid-template-rows: auto 42px auto;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+}
+.assistant-adjustment-field > span {
+  display: grid;
+  min-block-size: 2lh;
+  align-content: end;
+  overflow-wrap: anywhere;
+}
+.assistant-adjustment-fields > .assistant-adjustment-field > :is(input, select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  min-height: 42px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 420;
+  line-height: 1.35;
+}
+.assistant-adjustment-fields > .assistant-adjustment-field > select {
+  padding-inline-end: 36px;
+}
+.assistant-adjustment-field > .warn {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+@supports (grid-template-rows: subgrid) {
+  .assistant-adjustment-fields > .assistant-adjustment-field {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+  .assistant-adjustment-field > span { min-block-size: 0; }
+}
+@container workspace (max-width: 570px) {
+  .assistant-adjustment-group { padding: 12px; }
+  .assistant-adjustment-field > span { min-block-size: 0; }
+}
+.assistant-adjustments [aria-invalid='true'] { border-color: var(--danger); }
+.assistant-adjustments [data-config-field]:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.assistant-adjustments .warn { margin: 0; }
+
+.assistant-comment-review { container: comment-review / inline-size; }
+.assistant-comment-status { color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
+.assistant-comment-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.assistant-comment-preview-field { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-width: 0; }
+.assistant-comment-preview-field > label {
+  display: grid;
+  align-content: end;
+  min-block-size: 2lh;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.assistant-comment-review .assistant-comment-preview textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(12rem, 28vh, 20rem);
+  min-height: 12rem;
+  margin: 0;
+  padding: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+@supports (grid-template-rows: subgrid) {
+  .assistant-comment-preview-field { grid-row: span 2; grid-template-rows: subgrid; }
+  .assistant-comment-preview-field > label { min-block-size: 0; }
+}
+@container comment-review (max-width: 640px) {
+  .assistant-comment-preview { grid-template-columns: minmax(0, 1fr); }
+  .assistant-comment-preview-field > label { min-block-size: 0; }
+}

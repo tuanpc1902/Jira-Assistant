@@ -1,0 +1,22 @@
+.daily-review { display: grid; gap: 16px; min-width: 0; }
+.daily-review .workspace-card { padding: 16px; }
+.daily-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.daily-controls label { display: grid; gap: 6px; flex: 1 1 190px; min-width: 0; margin: 0; color: var(--text-muted); }
+.daily-controls label:nth-child(2) { flex: 3 1 320px; }
+.daily-controls input { min-width: 0; width: 100%; }
+.daily-controls > button { flex: 0 0 auto; }
+.daily-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+.daily-grid h2, .daily-notes h2 { margin-top: 0; }
+.daily-grid ul { list-style: none; padding: 0; margin: 0; }
+.daily-grid li { display: grid; gap: 4px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.daily-grid li .plain { min-width: 0; height: auto; justify-content: flex-start; overflow-wrap: anywhere; text-align: left; white-space: normal; line-height: 1.45; }
+.daily-grid li span { color: var(--text-muted); font-size: .88rem; overflow-wrap: anywhere; }
+.daily-notes { display: grid; gap: 12px; }
+.daily-notes label { display: grid; gap: 6px; min-width: 0; margin: 0; color: var(--text-muted); }
+.daily-notes textarea { width: 100%; min-height: 88px; resize: vertical; line-height: 1.5; }
+@container workspace (max-width: 560px) {
+  .daily-review .workspace-card { padding: 14px; }
+  .daily-controls label,
+  .daily-controls label:nth-child(2) { flex: 1 1 100%; }
+  .daily-controls > button { flex: 1 1 120px; }
+}
