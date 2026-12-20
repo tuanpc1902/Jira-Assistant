@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { isBugTicket } from './ticketSuggestions';
 import { AssistantTicketPicker } from './AssistantTicketPicker';
 import { analyzeBug, bugCauses, fsLink, fsRequired, type BugTicket, type CauseKey, type TriageAnswer } from './bugTriage';
 import { tr } from './i18n';
@@ -122,7 +123,8 @@ export function BugTriageWorkspace({ user, issues, active }: { user: User | null
     try {
       const issue = user ? await api<Issue & BugTicket>('detail', { key: ticketKey, scope: user.scope }) : issues.find(item => item.key === ticketKey);
       if (request.current !== version) return;
-      if (issue) setTicket(issue);
+      if (issue && !isBugTicket(issue)) setError(tr('triage:bugOnly'));
+      else if (issue) setTicket(issue);
       else setError(tr('triage:noTicket'));
     } catch (reason) {
       if (request.current === version) setError(errorText(reason));
@@ -137,6 +139,7 @@ export function BugTriageWorkspace({ user, issues, active }: { user: User | null
       if (key && !loading) void load(key);
     }}>
       <AssistantTicketPicker
+        bugsOnly
         active={active}
         user={user}
         issues={issues}

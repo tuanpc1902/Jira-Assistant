@@ -1,9 +1,23 @@
 import { defineConfig } from 'vite';
+import { chunkBudget } from './scripts/chunkBudget.mjs';
 
 const lucideClientModules = /\/node_modules\/lucide-react\/dist\/esm\/(?:Icon|context)\.mjs$/;
 const clientDirective = /^((?:["']use strict["'];\r?\n)?)(["']use client["'];)(?=\r?\n|$)/;
 
 export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react-runtime', test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+            { name: 'locale-vi', test: /[\\/]src[\\/]locales[\\/]vi[\\/]/ },
+            { name: 'locale-en', test: /[\\/]src[\\/]locales[\\/]en[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [{
     name: 'jira-assistant:lucide-client-directives',
     apply: 'build',
@@ -15,5 +29,5 @@ export default defineConfig({
         return code.replace(clientDirective, (_, prefix, directive) => prefix + ' '.repeat(directive.length));
       },
     },
-  }],
+  }, chunkBudget()],
 });

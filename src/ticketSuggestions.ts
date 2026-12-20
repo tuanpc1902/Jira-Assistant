@@ -18,3 +18,17 @@ export function ticketSuggestions<T extends TicketCandidate>(issues: T[], value:
   const exact = matches.find((issue) => issue.key.toLowerCase() === query);
   return (exact ? [exact, ...matches.filter((issue) => issue !== exact)] : matches).slice(0, 6);
 }
+
+export function isBugTicket(issue: { kind?: string }) {
+  return issue.kind?.trim().toLowerCase() === 'bug';
+}
+
+export function ticketSearchJql(value: string, bugsOnly = false) {
+  const query = value.trim();
+  const condition = !query
+    ? 'assignee = currentUser() AND statusCategory != Done'
+    : /^[a-z][a-z0-9_]*-\d+$/i.test(query)
+      ? `key = ${query.toUpperCase()}`
+      : `summary ~ ${JSON.stringify(query)}`;
+  return `${bugsOnly ? 'issuetype = Bug AND ' : ''}${condition} ORDER BY updated DESC`;
+}

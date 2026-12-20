@@ -5,7 +5,7 @@
   "analyze": "Phân tích bằng chứng",
   "apply": "Điền vào trường",
   "applied": "Đã điền vào trường. Chưa cập nhật Jira.",
-  "ticketLoadHint": "Chọn gợi ý để tải ngay, hoặc nhập mã rồi bấm Tải ticket.",
+  "ticketLoadHint": "Chọn ticket Bug từ gợi ý để tải, hoặc nhập mã rồi bấm Tải ticket.",
   "load": "Tải ticket",
   "loading": "Đang tải ticket…",
   "noTicket": "Không tìm thấy ticket trong danh sách cục bộ. Bạn vẫn có thể dán bằng chứng để phân tích.",
@@ -56,5 +56,6 @@
   "rule_wrong": "FS đã mô tả hành vi và đã triển khai, nhưng triển khai sai. Xác nhận đúng mục FS.",
   "rule_design": "Giao diện khác với trạng thái đã được mô tả trong Figma hoặc FS.",
   "rule_technical": "Lỗi kỹ thuật, như race condition, crash hoặc cache sai, giải thích được sự cố mà không cần đối chiếu quy định trong FS.",
-  "rule_integration": "Lỗi contract dịch vụ, truy vấn, dữ liệu hoặc migration gây ra sự cố."
+  "rule_integration": "Lỗi contract dịch vụ, truy vấn, dữ liệu hoặc migration gây ra sự cố.",
+  "bugOnly": "Bug Triage chỉ tải ticket có loại Bug. Vui lòng chọn một ticket Bug."
 }

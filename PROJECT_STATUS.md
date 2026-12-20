@@ -26,6 +26,12 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 
 ## Đã hoàn thành
 
+- [x] **Khắc phục tái diễn cảnh báo chunk 500 kB:** tái hiện entry 523,95 kB. Tách React runtime và hai locale qua Rolldown codeSplitting, entry còn 169,00 kB, chunk lớn nhất 218,21 kB. Web và extension build vào thư mục tạm đều đạt và hết cảnh báo. Thêm budget 450 kB cho từng JS chunk, build dừng sớm nếu vượt mức. TypeScript, 4 test budget (có build fixture thực), liên kết ES modules và manifest của cả hai mode, diff check đạt. Bảy màn hình vẫn giữ tải lười. Chưa chạy smoke UI browser hoặc reload extension/Jira thật.
+
+- [x] **Bug Triage chỉ tải Bug:** gợi ý cục bộ và JQL gần đây/tìm tiêu đề/mã đều giới hạn issuetype Bug. Nhập mã Task/Story báo lỗi và không nạp vào panel phân tích. Flag/Config giữ phạm vi tìm riêng. TypeScript, test ticketSuggestions/bugTriage, locale VI/EN và diff check đạt. Chưa xác minh Jira thật.
+
+- [x] **Review Bug Triage:** phát hiện P1 về phủ định tạo gợi ý chắc chắn và thiếu kiểm tra FS khi Root Cause không có trong transition, P2 về xác nhận cũ khi bằng chứng đổi, P3 về token màu. Đã tái hiện helper/logic với Node, 5 test hiện có đạt, diff check đạt. Chưa sửa source hoặc kiểm tra UI/Jira thật. Chi tiết tại [review](docs/BUG_TRIAGE_REVIEW_2026-12-20.md).
+
 - [x] **Ô sửa mô tả bị co:** editor mô tả dùng toàn chiều rộng, cao tối thiểu 240px và giữ chiều cao phần đang xem khi mở. Focus giữ vị trí cuộn, textarea vẫn resize dọc được. TypeScript và diff check đạt. Chưa xác nhận trực quan bằng browser.
 
 - [x] **Rà và sửa lại bố cục Ticket Detail:** CSS riêng định nghĩa container theo modal, nhãn/giá trị thẳng hàng, trạng thái luôn hiện trên mobile, editor mở toàn chiều rộng dòng và giá trị cấu trúc hiển thị dễ đọc. Bỏ khung lồng ở mô tả, gỡ nhãn lặp khi sửa, đưa nút gửi vào form bình luận trước lịch sử. TypeScript, 4 file test, diff check đạt. Vite chạy và trả HTTP 200 cho trang, module và CSS. Chrome Windows headless chưa mở được phiên kiểm tra, chưa xem screenshot hoặc xác minh Jira thật.

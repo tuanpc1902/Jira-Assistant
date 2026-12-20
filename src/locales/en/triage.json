@@ -5,7 +5,7 @@
   "analyze": "Analyze evidence",
   "apply": "Apply to field",
   "applied": "Field filled. Jira has not been updated.",
-  "ticketLoadHint": "Choose a suggestion to load it, or enter a key and select Load ticket.",
+  "ticketLoadHint": "Choose a Bug issue suggestion to load it, or enter its key and select Load ticket.",
   "load": "Load ticket",
   "loading": "Loading ticket…",
   "noTicket": "Ticket not found in the local list. You can still analyze pasted evidence.",
@@ -56,5 +56,6 @@
   "rule_wrong": "The FS specifies the behavior, and it was built incorrectly. Confirm the exact FS section.",
   "rule_design": "The UI differs from a state that is specified in Figma or the FS.",
   "rule_technical": "A technical problem, such as a race condition, crash or cache error, explains the failure independently of any requirement.",
-  "rule_integration": "A service contract, query, or data or migration defect caused the issue."
+  "rule_integration": "A service contract, query, or data or migration defect caused the issue.",
+  "bugOnly": "Bug Triage only loads issues of type Bug. Choose a Bug issue."
 }

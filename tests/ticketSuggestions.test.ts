@@ -17,3 +17,21 @@ test('matches title or key, prioritizes an exact key, and preserves caller order
   assert.deepEqual(ticketSuggestions(issues, 'checkout'), issues.slice(0, 2));
   assert.deepEqual(ticketSuggestions(issues, ''), issues);
 });
+
+test('Bug Triage restricts recent, title and exact-key Jira searches to Bug', async () => {
+  const { ticketSearchJql } = await import('../src/ticketSuggestions.ts');
+  for (const input of ['', 'Checkout error', 'task-12']) {
+    const jql = ticketSearchJql(input, true);
+    assert.match(jql, /^issuetype = Bug AND /);
+    assert.match(jql, /ORDER BY updated DESC$/);
+  }
+  assert.match(ticketSearchJql('task-12', true), /key = TASK-12/);
+  assert.doesNotMatch(ticketSearchJql('task-12'), /issuetype/);
+});
+
+test('Bug ticket validation excludes Task, Story and missing types', async () => {
+  const { isBugTicket } = await import('../src/ticketSuggestions.ts');
+  assert.equal(isBugTicket({ kind: 'Bug' }), true);
+  assert.equal(isBugTicket({ kind: ' BUG ' }), true);
+  for (const kind of ['Task', 'Story', 'Sub-bug', undefined]) assert.equal(isBugTicket({ kind }), false);
+});

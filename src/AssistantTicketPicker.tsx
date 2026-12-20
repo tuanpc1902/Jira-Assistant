@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tr } from './i18n';
 import { api, errorText, type Issue, type User } from './model';
+import { isBugTicket, ticketSearchJql } from './ticketSuggestions';
 import { TicketSearchInput, ticketSuggestions } from './IssuePicker';
 
 export function AssistantTicketPicker({
-  user, issues, value, onChange, onSelect, active = true, actionHint,
+  user, issues, value, onChange, onSelect, active = true, actionHint, bugsOnly = false,
 }: {
   user: User | null;
   issues: Issue[];
@@ -13,8 +14,9 @@ export function AssistantTicketPicker({
   onSelect: (key: string) => void;
   active?: boolean;
   actionHint?: string;
+  bugsOnly?: boolean;
 }) {
-  const [remote, setRemote] = useState<{ query: string; issues: Issue[] } | null>(null);
+  const [remote, setRemote] = useState<{ query: string; bugsOnly: boolean; issues: Issue[] } | null>(null);
   const [loadingQuery, setLoadingQuery] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [selectedKey, setSelectedKey] = useState('');
@@ -36,14 +38,10 @@ export function AssistantTicketPicker({
     setLoadingQuery(normalizedQuery);
     setError('');
     const timer = window.setTimeout(() => {
-      const jql = !query
-        ? 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC'
-        : /^[a-z][a-z0-9_]*-\d+$/i.test(query)
-        ? `key = ${query.toUpperCase()}`
-        : `summary ~ ${JSON.stringify(query)} ORDER BY updated DESC`;
+      const jql = ticketSearchJql(query, bugsOnly);
       api<{ items: Issue[] }>('issues', { scope: user.scope, jql })
         .then((result) => {
-          if (request.current === version) setRemote({ query: normalizedQuery, issues: result.items });
+          if (request.current === version) setRemote({ query: normalizedQuery, bugsOnly, issues: result.items });
         })
         .catch((reason) => {
           if (request.current === version) setError(errorText(reason));
@@ -56,15 +54,16 @@ export function AssistantTicketPicker({
       request.current++;
       window.clearTimeout(timer);
     };
-  }, [active, normalizedQuery, query, selectedKey, user?.scope]);
+  }, [bugsOnly, active, normalizedQuery, query, selectedKey, user?.scope]);
 
   const suggestions = useMemo(() => {
-    const local = query ? ticketSuggestions(issues, query) : issues
+    const eligible = bugsOnly ? issues.filter(isBugTicket) : issues;
+    const local = query ? ticketSuggestions(eligible, query) : eligible
       .filter((issue) => !user || (issue.assigneeInfo?.id === user.id && issue.category?.toLowerCase() !== 'done'))
       .sort((a, b) => (Date.parse(b.updated || '') || 0) - (Date.parse(a.updated || '') || 0));
-    const matches = remote?.query === normalizedQuery ? remote.issues : [];
+    const matches = remote?.query === normalizedQuery && remote.bugsOnly === bugsOnly ? remote.issues.filter((issue) => !bugsOnly || isBugTicket(issue)) : [];
     const byKey = new Map<string, Issue>();
-    const candidates = !query && remote?.query === '' ? matches : [...matches, ...local];
+    const candidates = !query && remote?.query === '' && remote.bugsOnly === bugsOnly ? matches : [...matches, ...local];
     for (const issue of candidates) {
       if (!byKey.has(issue.key)) byKey.set(issue.key, issue);
     }
@@ -73,7 +72,7 @@ export function AssistantTicketPicker({
       title: issue.title,
       prefix: issue.key,
     }));
-  }, [issues, normalizedQuery, query, remote, user?.id]);
+  }, [bugsOnly, issues, normalizedQuery, query, remote, user?.id]);
 
   const help = !user
     ? tr('assistant:ticketSearchLocal')
