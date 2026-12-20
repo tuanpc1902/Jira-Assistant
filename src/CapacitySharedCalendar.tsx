@@ -1,10 +1,12 @@
 import { tr } from "./i18n";
-import type { SharedCalendar } from "../shared/capacity";
+import { CatalogTicketInput } from "./IssuePicker";
+import type { CapacityIssue, SharedCalendar } from "../shared/capacity";
 
 const c = (key: string) => tr("capacity:" + key);
 
 export type SharedCalendarControls = {
   issue: string;
+  issues: CapacityIssue[];
   incoming: SharedCalendar | null;
   publishConfirm: boolean;
   busy: boolean;
@@ -28,18 +30,15 @@ export function CapacitySharedCalendar({
     <section className="cp-shared-calendar">
       <h3>{c("sharedCalendar")}</h3>
       <p className="muted">{c("sharedCalendarIntro")}</p>
-      <label>
-        {c("sharedIssue")}
-        <input
-          value={controls.issue}
-          maxLength={100}
-          placeholder="PROJ-123"
-          disabled={controls.busy || controls.blocked}
-          onChange={(event) =>
-            controls.changeIssue(event.target.value.toUpperCase())
-          }
-        />
-      </label>
+      <CatalogTicketInput
+        issues={controls.issues}
+        labelText={c("sharedIssue")}
+        value={controls.issue}
+        maxLength={100}
+        placeholder="PROJ-123"
+        disabled={controls.busy || controls.blocked}
+        onChange={(value) => controls.changeIssue(value.toUpperCase())}
+      />
       <div className="cp-shared-actions">
         <button type="button" disabled={disabled} onClick={controls.load}>
           {c("loadSharedCalendar")}

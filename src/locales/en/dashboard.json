@@ -3,7 +3,6 @@
   "switchLanguage": "Switch to Vietnamese",
   "themeLight": "Switch to light theme",
   "themeDark": "Switch to dark theme",
-  "pageInfo": "About this page",
   "syncSettings": "Jira synchronization",
   "syncHelp": "Choose manual sync or refresh automatically while this tab is active. Use the refresh button in the header to sync now.",
   "workspace": "Workspace",

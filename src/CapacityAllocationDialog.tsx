@@ -1,6 +1,7 @@
 import type { FormEvent, ReactNode } from 'react';
 import { tr } from './i18n';
-import type { Plan } from '../shared/capacity';
+import { CatalogTicketInput } from './IssuePicker';
+import type { CapacityIssue, Plan } from '../shared/capacity';
 import { Modal } from './uiPrimitives';
 
 const c = (key: string) => tr('capacity:' + key);
@@ -17,10 +18,11 @@ export type Draft = {
   workingOnly: boolean;
 };
 
-export function CapacityAllocationDialog({ draft, setDraft, plan, busy, blocked, errorNotice, onSave, onClose, onDelete }: {
+export function CapacityAllocationDialog({ draft, setDraft, plan, issues, busy, blocked, errorNotice, onSave, onClose, onDelete }: {
   draft: Draft;
   setDraft: (draft: Draft | null) => void;
   plan: Plan;
+  issues: CapacityIssue[];
   busy: boolean;
   blocked: boolean;
   errorNotice: ReactNode;
@@ -38,19 +40,17 @@ export function CapacityAllocationDialog({ draft, setDraft, plan, busy, blocked,
           <form onSubmit={onSave}>
             <div className="modal-scroll-body">
               <fieldset disabled={busy || blocked} className="cp-form-grid">
-                <label>
-                  {c('issue')}
-                  <input
+                <div className="cp-span">
+                  <CatalogTicketInput
+                    issues={issues}
+                    labelText={c('issue')}
                     required
-                    list="capacity-issues"
                     pattern="[A-Z][A-Z0-9_]*-[0-9]+"
                     value={draft.issue}
-                    onChange={(e) =>
-                      setDraft({ ...draft, issue: e.target.value.toUpperCase() })
-                    }
+                    onChange={(issue) => setDraft({ ...draft, issue: issue.toUpperCase() })}
                   />
-                </label>
-                <label>
+                </div>
+                <label className="cp-span">
                   {c('person')}
                   <select
                     aria-label={c('person')}

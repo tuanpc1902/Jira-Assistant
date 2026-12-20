@@ -5,7 +5,7 @@
   "analyze": "Phân tích bằng chứng",
   "apply": "Điền vào trường",
   "applied": "Đã điền vào trường. Chưa cập nhật Jira.",
-  "ticket": "Ticket Jira",
+  "ticketLoadHint": "Chọn gợi ý để tải ngay, hoặc nhập mã rồi bấm Tải ticket.",
   "load": "Tải ticket",
   "loading": "Đang tải ticket…",
   "noTicket": "Không tìm thấy ticket trong danh sách cục bộ. Bạn vẫn có thể dán bằng chứng để phân tích.",

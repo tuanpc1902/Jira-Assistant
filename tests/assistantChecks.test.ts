@@ -141,6 +141,27 @@ test('does not invent a scope or default config value', () => {
   assert.deepEqual(suggestConfig({ ...flag, issueKey: 'invalid' }), { error: 'invalidTicket' });
   assert.deepEqual(suggestConfig({ ...flag, environments: [] }), { error: 'missingEnvironment' });
 });
+
+test('preserves explicitly named keys and rejects a conflicting kind or scope', () => {
+  const existing = 'config.partner.format-api-cancel-wager-url-v4';
+  const result = suggestConfig({ ...flag, kind: 'config', name: existing, value: 'test' });
+  assert.ok('suggestion' in result);
+  assert.equal(result.suggestion.key, existing);
+  assert.deepEqual(suggestConfig({ ...flag, name: existing }), { error: 'invalidName' });
+  assert.deepEqual(suggestConfig({ ...flag, kind: 'config', name: existing, scope: 'payment', value: 'test' }),
+    { error: 'keyScopeMismatch' });
+  assert.deepEqual(suggestConfig({ ...flag, kind: 'config', name: 'config.partner.checkout.enabled', value: 'test' }),
+    { error: 'invalidName' });
+});
+
+test('new names do not repeat the scope or flag suffix, and versions precede config resources', () => {
+  const result = suggestConfig({ ...flag, name: 'psbo-partner-user-login-history-date-range-filter-v4-enabled' });
+  assert.ok('suggestion' in result);
+  assert.equal(result.suggestion.key, 'ff.partner.user-login-history-date-range-filter.enabled');
+  const config = suggestConfig({ ...flag, kind: 'config', name: 'partner-wager-cancel-endpoint-v4', value: 'test' });
+  assert.ok('suggestion' in config);
+  assert.equal(config.suggestion.key, 'config.partner.wager-cancel-v4-endpoint');
+});
 test('comment review strips surrounding blank lines without rewriting claims or Markdown', () => {
   const input = '\n\n    indented code\nĐã kiểm thử trên UAT.\nTiếp theo: nhờ QA xác minh.  \n\n';
   assert.deepEqual(reviewComment(input), {

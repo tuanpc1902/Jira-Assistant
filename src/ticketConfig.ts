@@ -1,8 +1,8 @@
-import { scopeFromSummary, type ConfigKind, type ConfigValueType } from './configSuggestion.ts';
+import { parseConfigKey, scopeFromSummary, type ConfigKind, type ConfigValueType } from './configSuggestion.ts';
 
 export type ConfigTicket = { key: string; title: string; description?: string; labels?: string[] };
 
-const implementationDetail = /\b(?:via|using|by (?:calling|updating|changing|refactoring|adding)|to (?:improve|reduce|prevent|avoid|ensure|support|allow))\s+|\s+(?:[-–—]|[;|])\s*|\s*\([^)]*(?:implementation|backend|migration|refactor|deploy|rollout|qa|qat|uat|staging|v\d+)\b/i;
+const implementationDetail = /\b(?:via|using|by (?:calling|updating|changing|refactoring|adding)|to (?:improve|reduce|prevent|avoid|ensure|support|allow))\s+|\s+(?:[-\u2013\u2014]|[;|])\s*|\s*\([^)]*(?:implementation|backend|migration|refactor|deploy|rollout|qa|qat|uat|staging|v\d+)\b/i;
 const setting = /\b(?:limit|threshold|timeout|duration|interval|ttl|url|endpoint|format|rate|size|count|retry|quota|seconds?|minutes?)\b|(?:giới hạn|ngưỡng|thời gian|định dạng|số lần|hạn mức)/i;
 
 function nameFromTitle(title: string, kind: ConfigKind | '') {
@@ -42,15 +42,14 @@ export function inferTicketConfig(ticket: ConfigTicket, requestedType: ConfigKin
     return match?.[1]?.trim() ? [match[1].trim()] : [];
   });
   const key = [...new Set(field(/^(?:key|config key|flag key|mã cấu hình)\s*:\s*`?([a-z0-9.-]+)`?$/i))];
-  const flag = key.length === 1 ? key[0].match(/^ff\.([a-z0-9-]+)\.([a-z0-9-]+)\.enabled$/i) : null;
-  const config = key.length === 1 ? key[0].match(/^config\.([a-z0-9-]+)\.([a-z0-9-]+)$/i) : null;
+  const declaredKey = key.length === 1 ? parseConfigKey(key[0]) : undefined;
   const types = field(/^(?:type|kind|loại)\s*:\s*(.+)$/i);
   const declaredTypes = new Set(types.flatMap((entry) => {
     if (/^(?:flag|feature[ -]flag|cờ tính năng)$/i.test(entry)) return ['flag' as const];
     if (/^(?:config|config[ -]key|configuration|cấu hình)$/i.test(entry)) return ['config' as const];
     return [];
   }));
-  const keyType: ConfigKind | '' = flag ? 'flag' : config ? 'config' : '';
+  const keyType = declaredKey?.kind ?? '';
   const declaredType = [...declaredTypes][0] ?? '';
   const conflictingType = !!keyType && !!declaredType && keyType !== declaredType;
   const title = ticket.title.replace(/^\s*(?:\[[^\]]+\]\s*)+/, '').trim();
@@ -72,15 +71,15 @@ export function inferTicketConfig(ticket: ConfigTicket, requestedType: ConfigKin
   }
 
   const scopes = field(/^(?:scope|business scope|phạm vi(?: nghiệp vụ)?)\s*:\s*([\p{L}\d -]+)$/iu);
-  const scope = (flag ?? config)?.[1] || (scopes.length === 1 ? scopes[0] : scopeFromSummary(ticket.title));
+  const matchingKey = declaredKey?.kind === (requestedType || type) ? declaredKey : undefined;
+  const scope = matchingKey?.scope || (scopes.length === 1 ? scopes[0] : scopeFromSummary(ticket.title));
   const behavior = title.replace(/^(?:(?:feature flag|config(?:uration)?(?: key)?)\s*[:–-]\s*)?/i, '')
     .replace(/^(?:add|implement|introduce|enable|configure|set|thêm|bổ sung|cấu hình)\s+/i, '');
   const namingType = requestedType || type;
   const declaredNames = [...new Set(field(namingType === 'flag'
     ? /^(?:feature name|flag name|feature|tên tính năng)\s*:\s*`?([^`]+)`?$/i
     : /^(?:config name|setting name|setting|tên cấu hình|tên cài đặt)\s*:\s*`?([^`]+)`?$/i))];
-  const matchingKey = namingType === 'flag' ? flag : config;
-  const name = matchingKey?.[2] || (!key.length && namingType ?
+  const name = matchingKey?.name || (!key.length && namingType ?
     (declaredNames.length === 1 ? declaredNames[0] : declaredNames.length === 0 ? nameFromTitle(title, namingType) : '') : '');
-  return { type, scope, name, value: configValue, valueType, description: behavior };
+  return { type, scope, name, existingKey: matchingKey ? key[0] : undefined, value: configValue, valueType, description: behavior };
 }

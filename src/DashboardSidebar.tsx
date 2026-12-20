@@ -1,14 +1,16 @@
-import { PanelLeftClose, type LucideIcon } from 'lucide-react';
+import { PanelLeftClose, Plug, type LucideIcon } from 'lucide-react';
+import { Fragment } from 'react';
 import { tr } from './i18n';
 import type { useUIPreferences } from './WorkspaceSettings';
 
-export function DashboardSidebar({ ui, tabs, tabIcons, tab, go, offline }: {
+export function DashboardSidebar({ ui, tabs, tabIcons, tab, go, offline, openAiProvider }: {
   ui: ReturnType<typeof useUIPreferences>;
   tabs: string[];
   tabIcons: LucideIcon[];
   tab: number;
   go: (tab: number) => void;
   offline: boolean;
+  openAiProvider: () => void;
 }) {
   const BrandElement = ui.settings.sidebar === 'icon' ? 'button' : 'div';
   return (
@@ -34,17 +36,23 @@ export function DashboardSidebar({ ui, tabs, tabIcons, tab, go, offline }: {
             {[0, 1, 2, 3, 4, 5, 8, 9, 7, 6].map((i) => {
               const Icon = tabIcons[i];
               return (
-                <button
-                  key={i}
-                  className={(tab === i ? 'dashboard-nav-item active' : 'dashboard-nav-item') + (i === 6 ? ' dashboard-settings-link' : '')}
-                  aria-current={tab === i ? 'page' : undefined}
-                  aria-label={tabs[i]}
-                  title={tabs[i]}
-                  onClick={(event) => { go(i); event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}
-                >
-                  <Icon aria-hidden="true" />
-                  <span className="dashboard-nav-label">{tabs[i]}</span>
-                </button>
+                <Fragment key={i}>
+                  {i === 6 && <button type="button" className="dashboard-nav-item dashboard-settings-link" aria-haspopup="dialog"
+                    aria-label={tr('aiProvider:title')} title={tr('aiProvider:title')} onClick={openAiProvider}>
+                    <Plug aria-hidden="true" />
+                    <span className="dashboard-nav-label">{tr('aiProvider:title')}</span>
+                  </button>}
+                  <button
+                    className={tab === i ? 'dashboard-nav-item active' : 'dashboard-nav-item'}
+                    aria-current={tab === i ? 'page' : undefined}
+                    aria-label={tabs[i]}
+                    title={tabs[i]}
+                    onClick={(event) => { go(i); event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span className="dashboard-nav-label">{tabs[i]}</span>
+                  </button>
+                </Fragment>
               );
             })}
           </nav>

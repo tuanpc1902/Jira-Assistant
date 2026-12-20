@@ -10,15 +10,14 @@ type Props = {
   errorCode: string;
   validationAttempt: number;
   onChange: (patch: Partial<ConfigDraft>) => void;
-  onKindChange: (kind: ConfigDraft['kind']) => void;
   onReset: () => void;
 };
 
-export function AssistantConfigAdjustments({ draft, inferred, errorCode, validationAttempt, onChange, onKindChange, onReset }: Props) {
+export function AssistantConfigAdjustments({ draft, inferred, errorCode, validationAttempt, onChange, onReset }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDetailsElement>(null);
-  const kind = draft.kind || inferred.type;
+  const kind = draft.kind;
   const valueType = draft.valueType || (draft.value.trim() ? 'string' : inferred.valueType);
   const field = errorCode === 'invalidValue' && /[\\\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(draft.description) ? 'description' : configErrorFields[errorCode];
   useEffect(() => {
@@ -36,7 +35,7 @@ export function AssistantConfigAdjustments({ draft, inferred, errorCode, validat
     return field === name ? <small id={`${id}-${name}-error`} className="warn" role="alert">{tr(`assistant:${errorCode}`)}</small> : null;
   }
   const invalid = (name: string) => field === name || undefined;
-  const overridden = !!(draft.kind || draft.issueSummary.trim() || draft.scope.trim() || draft.name.trim() || draft.value.trim() || draft.valueType || draft.description.trim());
+  const overridden = !!(draft.issueSummary.trim() || draft.scope.trim() || draft.name.trim() || draft.value.trim() || draft.valueType || draft.description.trim());
   return (
     <details ref={root} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="assistant-adjustments">
       <summary>{tr('assistant:overrides')}{overridden && <span className="assistant-override-badge">{tr('assistant:overridesActive')}</span>}</summary>
@@ -44,18 +43,12 @@ export function AssistantConfigAdjustments({ draft, inferred, errorCode, validat
         <div className="assistant-adjustment-heading"><p className="muted">{tr('assistant:overridesHelp')}</p><button type="button" onClick={onReset}>{tr('assistant:resetOverrides')}</button></div>
         <fieldset className="assistant-adjustment-group">
           <legend>{tr('assistant:proposalIdentity')}</legend>
-          <div className="assistant-inputs assistant-adjustment-fields">
-            <label className="assistant-adjustment-field"><span>{tr('assistant:configType')}</span>
-              <select data-config-field="kind" aria-invalid={invalid('kind')} aria-describedby={invalid('kind') ? `${id}-kind-error` : undefined} value={draft.kind} onChange={(e) => onKindChange(e.target.value as ConfigDraft['kind'])}>
-                <option value="">{tr('assistant:autoKind')}</option><option value="flag">{tr('assistant:featureFlag')}</option><option value="config">{tr('assistant:configuration')}</option>
-              </select>{error('kind')}
-            </label>
+          <div className="assistant-inputs assistant-adjustment-fields assistant-identity-fields">
             <label className="assistant-adjustment-field"><span>{tr('assistant:issueSummary')}</span><input data-config-field="issueSummary" aria-invalid={invalid('issueSummary')} aria-describedby={invalid('issueSummary') ? `${id}-issueSummary-error` : undefined} value={draft.issueSummary} placeholder={tr('assistant:fromTicket')} maxLength={255} onChange={(e) => onChange({ issueSummary: e.target.value })} />{error('issueSummary')}</label>
             <label className="assistant-adjustment-field"><span>{tr('assistant:scope')}</span><input data-config-field="scope" aria-invalid={invalid('scope')} aria-describedby={invalid('scope') ? `${id}-scope-error` : undefined} value={draft.scope} placeholder={inferred.scope || tr('assistant:fromTicket')} maxLength={50} onChange={(e) => onChange({ scope: e.target.value })} />{error('scope')}</label>
-            <label className="assistant-adjustment-field"><span>{tr('assistant:featureName')}</span><input data-config-field="name" aria-invalid={invalid('name')} aria-describedby={invalid('name') ? `${id}-name-error` : undefined} value={draft.name} placeholder={inferred.name || tr('assistant:fromTicket')} maxLength={100} onChange={(e) => onChange({ name: e.target.value })} />{error('name')}</label>
+            <label className="assistant-adjustment-field"><span>{tr('assistant:featureName')}</span><input data-config-field="name" aria-invalid={invalid('name')} aria-describedby={invalid('name') ? `${id}-name-error` : undefined} value={draft.name} placeholder={inferred.existingKey || inferred.name || tr('assistant:fromTicket')} maxLength={160} onChange={(e) => onChange({ name: e.target.value })} />{error('name')}</label>
           </div>
-          <p className="muted" role="status">{tr('assistant:effectiveType')}: {tr(kind === 'flag' ? 'assistant:featureFlag' : kind === 'config' ? 'assistant:configuration' : 'assistant:typeUnknown')}</p>
-          {kind && <p className="muted">{tr(kind === 'flag' ? 'assistant:flagRuleHint' : 'assistant:configRuleHint')}</p>}
+          <p className="muted">{tr(kind === 'flag' ? 'assistant:flagRuleHint' : 'assistant:configRuleHint')}</p>
         </fieldset>
         {kind === 'config' && <fieldset className="assistant-adjustment-group">
           <legend>{tr('assistant:configValue')}</legend>

@@ -1,4 +1,4 @@
-# Rà soát Capacity Planner — 2026-12-19
+# Rà soát Capacity Planner - 2026-12-19
 
 Phạm vi: đọc `README.md`, `PROJECT_STATUS.md`, `docs/CAPACITY_PLANNER.md`, `src/CapacityPlanner.tsx`, `shared/capacity.ts`, `shared/capacityJira.ts` và CSS liên quan. Không thay đổi hành vi ứng dụng, không build extension, không thử Jira thật hoặc giao diện trình duyệt. Các nhận định về trải nghiệm cần xác nhận với người dùng trên dữ liệu thực.
 

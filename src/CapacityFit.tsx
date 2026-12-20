@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { tr } from "./i18n";
-import { fit, shift, type Plan } from "../shared/capacity";
+import { fit, shift, type CapacityIssue, type Plan } from "../shared/capacity";
+import { CatalogTicketInput } from "./IssuePicker";
 import { issueKey } from "./capacityPersistence";
 
 const c = (key: string) => tr("capacity:" + key);
@@ -12,6 +13,7 @@ const errorMessage = (error: unknown) =>
 
 export function CapacityFit({
   plan,
+  issues,
   week,
   busy,
   blocked,
@@ -19,6 +21,7 @@ export function CapacityFit({
   onError,
 }: {
   plan: Plan;
+  issues: CapacityIssue[];
   week: string;
   busy: boolean;
   blocked: boolean;
@@ -92,16 +95,14 @@ export function CapacityFit({
               ))}
             </select>
           </label>
-          <label>
-            {c("issue")}
-            <input
-              required
-              pattern="[A-Z][A-Z0-9_]*-[0-9]+"
-              list="capacity-issues"
-              value={issue}
-              onChange={(event) => setIssue(event.target.value.toUpperCase())}
-            />
-          </label>
+          <CatalogTicketInput
+            issues={issues}
+            labelText={c("issue")}
+            required
+            pattern="[A-Z][A-Z0-9_]*-[0-9]+"
+            value={issue}
+            onChange={(value) => setIssue(value.toUpperCase())}
+          />
           <label>
             {c("from")}
             <input

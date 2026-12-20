@@ -26,7 +26,7 @@ export function CapacityWorkView({ visibleIssues, plan, week, user, openIssue, a
               const short = i.remaining === null ? null : Math.max(0, i.remaining - planned);
               const late = !!i.due && future.some((row) => row.date > i.due);
               const warning = i.category === 'done' ? '' : i.remaining === null ? c('unknown') : late ? c('plannedLate') : short ? c('needsAllocation') : !i.assignee ? c('unassigned') : '';
-              return <tr key={i.key}><th scope="row"><button type="button" className="plain" disabled={!user} onClick={() => openIssue(i.key)}>{i.key} · {i.title}</button></th><td>{i.status}</td><td>{i.assignee?.name || c('unassigned')}</td><td>{i.remaining === null ? c('unknown') : hours(i.remaining)}</td><td>{hours(planned)}</td><td>{short === null ? '—' : hours(short)}</td><td>{i.due || '—'}</td><td>{warning || '—'}</td><td><button type="button" disabled={!plan.members.length} onClick={() => addAllocation(i.key, i.assignee?.id)}>{c('add')}</button></td></tr>;
+              return <tr key={i.key}><th scope="row"><button type="button" className="plain" disabled={!user} onClick={() => openIssue(i.key)}>{i.key} · {i.title}</button></th><td>{i.status}</td><td>{i.assignee?.name || c('unassigned')}</td><td>{i.remaining === null ? c('unknown') : hours(i.remaining)}</td><td>{hours(planned)}</td><td>{short === null ? '-' : hours(short)}</td><td>{i.due || '-'}</td><td>{warning || '-'}</td><td><button type="button" disabled={!plan.members.length} onClick={() => addAllocation(i.key, i.assignee?.id)}>{c('add')}</button></td></tr>;
             })}</tbody>
           </table>
         </div>

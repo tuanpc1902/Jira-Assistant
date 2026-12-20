@@ -1,4 +1,4 @@
-# Rà soát khả năng bảo trì mã nguồn — 2026-12-19
+# Rà soát khả năng bảo trì mã nguồn - 2026-12-19
 
 Phạm vi: đọc mã React/TypeScript, tài liệu và test hiện có để lập kế hoạch chia trách nhiệm. Lượt này không sửa hành vi ứng dụng. Working tree đang có nhiều thay đổi chưa commit từ các task trước; mọi bước triển khai phải giữ nguyên chúng.
 

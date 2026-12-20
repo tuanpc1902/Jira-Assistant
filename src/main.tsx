@@ -1,5 +1,4 @@
 import { tr } from './i18n';
-import { Calendar } from './Calendar';
 import { TimesheetPage } from './TimesheetPage';
 import { WorklogSidebar } from './WorklogSidebar';
 import { WorklogWeek } from './WorklogWeek';
@@ -7,10 +6,9 @@ import { WorklogReviewDialog } from './WorklogReviewDialog';
 import { WorklogDeleteDialog } from './WorklogDeleteDialog';
 import { WorklogDay } from './WorklogDay';
 import { DashboardSidebar } from './DashboardSidebar';
+import { AiProviderModal } from './AiProviderSettings';
 import { IssueSearchPage } from './IssueSearchPage';
 import { useIssueSearch } from './useIssueSearch';
-import { DailyReview } from './DailyReview';
-import { WeeklyPlanning } from './WeeklyPlanning';
 import { CalendarRange, Monitor } from 'lucide-react';
 import { language, setLanguage } from './i18n';
 import { lazy, Suspense, useCallback, useEffect, useState, useRef } from 'react';
@@ -70,10 +68,13 @@ import { validateWorklogPolicy } from './worklogPolicy';
 import { recordWorklogAction } from './worklogAudit';
 import { readWorkStore, submitWorklogDraft } from './worklogStorage';
 import { Problem } from '../shared/jira.ts';
-import { Settings } from 'lucide-react';
+import { Plug, Settings } from 'lucide-react';
 import { useUIPreferences, WorkspaceSettings } from './WorkspaceSettings';
 import './dashboard.css';
 
+const Calendar = lazy(() => import('./Calendar').then(module => ({ default: module.Calendar })));
+const DailyReview = lazy(() => import('./DailyReview').then(module => ({ default: module.DailyReview })));
+const WeeklyPlanning = lazy(() => import('./WeeklyPlanning').then(module => ({ default: module.WeeklyPlanning })));
 const Report = lazy(() => import('./Report').then(module => ({ default: module.Report })));
 const CapacityPlanner = lazy(() => import('./CapacityPlanner').then(module => ({ default: module.CapacityPlanner })));
 const AssistantReview = lazy(() => import('./AssistantReview').then(module => ({ default: module.AssistantReview })));
@@ -274,8 +275,8 @@ function App() {
   const ui = useUIPreferences();
   const [theme, chooseTheme] = useState(preference);
   const [settingsOpen, showSettings] = useState(false);
+  const [welcomeAiProviderOpen, showWelcomeAiProvider] = useState(false);
   const [welcomeGuideOpen, showWelcomeGuide] = useState(false);
-  const [welcomeInfoOpen, showWelcomeInfo] = useState(false);
   const welcomeGuideButtonRef = useRef<HTMLButtonElement>(null);
   function closeWelcomeGuide() {
     showWelcomeGuide(false);
@@ -311,14 +312,11 @@ function App() {
             <span>Jira Assistant</span>
           </a>
           <div className="row welcome-tools">
-            <span className="dashboard-page-info" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) showWelcomeInfo(false); }}>
-              <button type="button" className="icon" title={tr('dashboard:pageInfo')} aria-label={tr('dashboard:pageInfo')}
-                aria-expanded={welcomeInfoOpen} onClick={() => showWelcomeInfo(open => !open)}><Info aria-hidden="true" /></button>
-              {welcomeInfoOpen && <span className="dashboard-page-info-popover" role="tooltip">{tr('welcome:description')}</span>}
-            </span>
             <button ref={welcomeGuideButtonRef} type="button" className="icon" title={tr('guide:open')}
-              aria-label={tr('guide:open')} aria-haspopup="dialog" onClick={() => { showWelcomeInfo(false); showWelcomeGuide(true); }}><BookOpenCheck aria-hidden="true" /></button>
+              aria-label={tr('guide:open')} aria-haspopup="dialog" onClick={() => showWelcomeGuide(true)}><BookOpenCheck aria-hidden="true" /></button>
             <ThemeSwitch theme={theme} changeTheme={changeTheme} change={(v) => { setLanguage(v); redraw(v); }} />
+            <button type="button" className="icon" title={tr('aiProvider:title')} aria-label={tr('aiProvider:title')}
+              aria-haspopup="dialog" onClick={() => showWelcomeAiProvider(true)}><Plug aria-hidden="true" /></button>
             <button type="button" className="icon" title={tr('dashboard:settings')} aria-label={tr('dashboard:settings')} onClick={() => showSettings(true)}><Settings /></button>
           </div>
         </header>
@@ -374,6 +372,7 @@ function App() {
             />
           </Modal>
         )}
+        {welcomeAiProviderOpen && <AiProviderModal close={() => showWelcomeAiProvider(false)} />}
       </main>
     );
   return (
@@ -416,9 +415,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
 }) {
   const [, redraw] = useState(language);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [pageInfoOpen, setPageInfoOpen] = useState(false);
+  const [aiProviderOpen, setAiProviderOpen] = useState(false);
   const guideButtonRef = useRef<HTMLButtonElement>(null);
-  const pageInfoRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (theme !== 'system') return;
     const updateThemeIcon = () => redraw(language);
@@ -437,12 +435,14 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   const [date, select] = useState(today),
     [tab, go] = useState(() => readDashboardPage(selectedPageKey, legacySelectedPageKey));
   const [capacityView, setCapacityView] = useState<'people' | 'work' | 'heatmap' | 'schedule'>('people');
+  const [focusCapacityComparison, setFocusCapacityComparison] = useState(false);
   const capacityViews = ['people', 'work', 'heatmap', 'schedule'] as const;
   const capacityViewHelp = tr(`capacity:${capacityView}Help`);
   const guideScreen = tab === 5 ? ({ people: 5, work: 9, heatmap: 10, schedule: 11 } as const)[capacityView] : tab === 9 ? 12 : tab;
   const descriptions = [tr('worklog:subtitle'), tr('ticket:subtitle'), tr('worklog:sheetIntro'), tr('calendar:subtitle'), tr('report:subtitle'), capacityViewHelp, tr('dashboard:settingsSubtitle'), tr('assistant:subtitle'), tr('daily:subtitle'), tr('weekly:subtitle')];
   const [assistantVisited, setAssistantVisited] = useState(tab === 7);
-  useEffect(() => { setGuideOpen(false); setPageInfoOpen(false); }, [tab]);
+  useEffect(() => { setGuideOpen(false); }, [tab]);
+  useEffect(() => { if (tab !== 5) setFocusCapacityComparison(false); }, [tab]);
   useEffect(() => { if (tab === 7) setAssistantVisited(true); }, [tab]);
   function closeGuide() {
     setGuideOpen(false);
@@ -854,26 +854,15 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
 
   return (
     <div className="app-shell dashboard-shell" data-nav={ui.settings.sidebar} data-content-width={ui.settings.contentWidth}
-      onClick={(event) => {
-        open('');
-        if (!pageInfoRef.current?.contains(event.target as Node)) setPageInfoOpen(false);
-      }}>
+      onClick={() => open('')}>
       <a className="dashboard-skip" href="#workspace-content">{tr('dashboard:skip')}</a>
-      <DashboardSidebar ui={ui} tabs={tabs} tabIcons={tabIcons} tab={tab} go={go} offline={offline} />
+      <DashboardSidebar ui={ui} tabs={tabs} tabIcons={tabIcons} tab={tab} go={go} offline={offline} openAiProvider={() => setAiProviderOpen(true)} />
       <header className="dashboard-topbar">
           <div className="dashboard-breadcrumb">
             <span>{tr('dashboard:workspace')}</span><ChevronRight /><strong>{tabs[tab]}</strong>
-            <span ref={pageInfoRef} className="dashboard-page-info"
-              onPointerLeave={(event) => { if (event.pointerType !== 'touch') setPageInfoOpen(false); }}
-              onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPageInfoOpen(false); }}
-              onKeyDown={(event) => { if (event.key === 'Escape') setPageInfoOpen(false); }}>
-              <button type="button" className="icon" aria-label={tr('dashboard:pageInfo')} aria-expanded={pageInfoOpen}
-                title={tr('dashboard:pageInfo')} onClick={() => setPageInfoOpen(open => !open)}><Info aria-hidden="true" /></button>
-              {pageInfoOpen && <span className="dashboard-page-info-popover" role="tooltip">{descriptions[tab]}</span>}
-            </span>
             <button ref={guideButtonRef} type="button" className="icon dashboard-guide-button"
               aria-label={`${tr('guide:open')} ${tabs[tab]}`} title={tr('guide:open')}
-              aria-haspopup="dialog" onClick={() => { setPageInfoOpen(false); setGuideOpen(true); }}><BookOpenCheck aria-hidden="true" /><span>{tr('guide:button')}</span></button>
+              aria-haspopup="dialog" onClick={() => setGuideOpen(true)}><BookOpenCheck aria-hidden="true" /><span>{tr('guide:button')}</span></button>
           </div>
           <div className="dashboard-header-actions">
             {tab === 2 && <button type="button" onClick={csv} disabled={!!readyState || !logs.length}><Download />{tr('csv:export')}</button>}
@@ -935,39 +924,40 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
           </div>
         )}
         {tab === 3 && (
-          <Calendar
-            zoom={ui.settings.zoom}
-            now={now}
-            date={date}
-            days={days}
-            logs={logs}
-            select={changeDate}
-            create={(d, start, seconds) => create(undefined, d, start, seconds)}
-            edit={(l) => {
-              changeDate(day(l.start));
-              if (l.rich && user) {
-                window.open(link(l.key), '_blank', 'noopener');
-                return;
-              }
-              edit(l);
-              show('editor');
-            }}
-          >
-            <div className="row calendar-summary">
-              <small>
-                {tr('worklog:loggedWeek')} · {readyState ? '-' : fmt(weektime)} / 40h
-              </small>
-              <button
-                className="plain"
-                disabled={!!readyState || !drafts.length}
-                onClick={() => review(drafts)}
-              >
-                <CloudUpload />
-                {tr('worklog:review')}
-                {drafts.length})
-              </button>
-            </div>
-          </Calendar>
+          <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}>
+            <Calendar
+              zoom={ui.settings.zoom}
+              now={now}
+              date={date}
+              days={days}
+              logs={logs}
+              ready={!readyState}
+              memberId={user?.id}
+              capacityKey={user ? `ja-capacity-v1:${user.site}:${user.id}` : undefined}
+              select={changeDate}
+              create={(d, start, seconds) => create(undefined, d, start, seconds)}
+              edit={(l) => {
+                changeDate(day(l.start));
+                if (l.rich && user) {
+                  window.open(link(l.key), '_blank', 'noopener');
+                  return;
+                }
+                edit(l);
+                show('editor');
+              }}
+            >
+              <div className="row calendar-summary">
+                <button
+                  className="plain"
+                  disabled={!!readyState || !drafts.length}
+                  onClick={() => review(drafts)}
+                >
+                  <CloudUpload />
+                  {tr('worklog:review')} ({drafts.length})
+                </button>
+              </div>
+            </Calendar>
+          </Suspense>
         )}
         {tab < 3 && tab !== 1 && <WorklogWeek date={date} today={today} days={days} logs={logs}
           weektime={weektime} readyState={!!readyState} loading={loading} changeDate={changeDate} />}
@@ -986,14 +976,17 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         )}
 
         {tab === 1 && <IssueSearchPage user={user} offline={offline} issues={issues} loading={loading} searchState={issueSearch} openIssue={details} startTimer={pick} createLog={(issue) => create(issue)} link={link} />}
-        {tab === 2 && <TimesheetPage logs={logs} drafts={drafts} days={days} loadingWeek={loadingWeek} weektime={weektime} readyState={!!readyState} review={review} selectDay={(date) => { changeDate(date); go(0); }} />}
-        {tab === 4 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><Report user={user} drafts={store.logs} openIssue={details} recentIssues={issues} createDraft={(issue, start = Date.now(), seconds = 1800, note = '') => create(issue, day(start), start, seconds, note)} /></Suspense>}
-        {tab === 5 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><CapacityPlanner key={key} user={user} recentIssues={issues} openIssue={details} view={capacityView} onViewChange={setCapacityView} /></Suspense>}
-        {tab === 8 && <DailyReview user={user} openIssue={details} />}
-        {tab === 9 && <WeeklyPlanning user={user} openIssue={details} goToWork={() => { setCapacityView('work'); go(5); }} goToSchedule={() => { setCapacityView('schedule'); go(5); }} />}
+        {tab === 2 && <TimesheetPage logs={logs} drafts={drafts} days={days} loadingWeek={loadingWeek} weektime={weektime} weekUnavailable={!!readyState} review={review} selectDay={(date) => { changeDate(date); go(0); }} />}
+        {tab === 4 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><Report user={user} drafts={store.logs} openIssue={details} recentIssues={issues} createDraft={(issue, start = Date.now(), seconds = 1800, note = '') => create(issue, day(start), start, seconds, note)}
+          openDay={(date) => { changeDate(date); go(0); }}
+          openCapacityComparison={() => { setFocusCapacityComparison(true); go(5); }} /></Suspense>}
+        {tab === 5 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><CapacityPlanner key={key} user={user} recentIssues={issues} openIssue={details} view={capacityView} onViewChange={setCapacityView} focusActualComparison={focusCapacityComparison} /></Suspense>}
+        {tab === 8 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><DailyReview user={user} openIssue={details} /></Suspense>}
+        {tab === 9 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><WeeklyPlanning user={user} openIssue={details} goToWork={() => { setCapacityView('work'); go(5); }} goToSchedule={() => { setCapacityView('schedule'); go(5); }} /></Suspense>}
         {tab === 6 && <WorkspaceSettings {...ui} theme={theme} changeTheme={changeTheme} changeLanguage={(value) => { changeLanguage(value); redraw(value); tell(''); }} syncMode={syncMode} changeSyncMode={changeSyncMode} showSync={!!user} />}
         {(tab === 7 || assistantVisited) && <div hidden={tab !== 7}><Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><AssistantReview user={user} issues={issues} /></Suspense></div>}
       </main>
+      {aiProviderOpen && <AiProviderModal close={() => setAiProviderOpen(false)} />}
       {guideOpen && <Modal title={`${tr('guide:title')}: ${tabs[tab]}`} close={closeGuide}>
         <div className="dashboard-guide-content">
           <h3>{tr('guide:overview')}</h3><p>{descriptions[tab]}</p>

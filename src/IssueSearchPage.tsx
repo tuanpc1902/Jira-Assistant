@@ -25,7 +25,7 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
 
           <section className="workspace-card issues">
             <form
-              className="row"
+              className="issues-search-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 void search();
@@ -39,7 +39,7 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
                   ? jqlPresets.filter(({ name, jql }) => `${name} ${jql}`.toLowerCase().includes(query.trimStart().slice(4).trim().toLowerCase()))
                     .slice(0, 5).map(({ id, name, jql }) => ({ key: id, title: `${name} · ${jql}` }))
                     .concat(query.trim() === 'jql:' ? [{ key: 'example', title: 'project = ABC ORDER BY updated DESC' }] : [])
-                  : ticketSuggestions(issues, query).map((issue) => ({ ...issue, prefix: issue.key }))}
+                  : ticketSuggestions(results ? [...results, ...issues] : issues, query).map((issue) => ({ ...issue, prefix: issue.key }))}
                 onSelect={(key) => {
                   if (jqlMode) {
                     const jql = key === 'example' ? 'project = ABC ORDER BY updated DESC' : jqlPresets.find((preset) => preset.id === key)?.jql;
@@ -50,21 +50,23 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
                   }
                 }}
               />
-              <button className="button button-primary">{tr('common:search')}</button>
-              {results && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    searchVersion.current++;
-                    setSearching(false);
-                    found(null);
-                    type('');
-                    hint('');
-                  }}
-                >
-                  {tr('common:reset')}
-                </button>
-              )}
+              <div className="issues-search-actions">
+                <button className="button button-primary" disabled={searching}>{tr(searching ? 'ticket:searching' : 'common:search')}</button>
+                {(results || query || searching) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      searchVersion.current++;
+                      setSearching(false);
+                      found(null);
+                      type('');
+                      hint('');
+                    }}
+                  >
+                    {tr('common:reset')}
+                  </button>
+                )}
+              </div>
             </form>
             <div className="issue-jql-toolbar">
               <button type="button" aria-expanded={jqlBuilderOpen} onClick={() => setJqlBuilderOpen((open) => !open)} disabled={!user}>
@@ -101,7 +103,7 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
                 </div>
               </form>
             )}
-            {queryError && <p className="muted">{queryError}</p>}
+            {queryError && <p className="muted" role="status">{queryError}</p>}
             {currentIssues.map((i) => (
               <div key={i.key} className="issue">
                 <Kind kind={i.kind} />

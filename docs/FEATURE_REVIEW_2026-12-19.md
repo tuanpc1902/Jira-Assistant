@@ -1,4 +1,4 @@
-# Rà soát tính năng hiện tại — 2026-12-19
+# Rà soát tính năng hiện tại - 2026-12-19
 
 Phạm vi: đối chiếu README, PROJECT_STATUS, contract Capacity/Weekly Planning với các luồng Daily Review, Weekly Planning, Capacity Planner, Worklog, tìm ticket và chi tiết ticket sau đợt tách component. Đây là review mã nguồn; không sửa hành vi ứng dụng, không build, không ghi Jira và chưa kiểm tra giao diện hoặc Jira thật.
 

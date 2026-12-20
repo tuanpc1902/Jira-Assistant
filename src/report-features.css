@@ -1,7 +1,7 @@
 .report-feature-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
   .report-feature-card {
     min-width: 0;
@@ -76,6 +76,7 @@
 
 .report-feature-save input {
   flex: 1 1 160px;
+  min-width: 0;
 }
 
 .report-feature-card button {
@@ -174,7 +175,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 680px) {
+@container workspace (max-width: 900px) {
   .report-feature-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -182,13 +183,21 @@
   .report-feature-breakdown {
     grid-column: auto;
   }
+}
 
+@container workspace (max-width: 480px) {
   .report-feature-days {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
 
-@media (max-width: 380px) {
+  .report-feature-save {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .report-feature-save input { flex-basis: auto; }
+  .report-feature-save button { align-self: flex-start; }
+
   .report-feature-heading {
     align-items: flex-start;
     flex-direction: column;

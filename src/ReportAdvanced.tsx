@@ -267,16 +267,3 @@ export function IssueAgingBoard({ user, suggestedIssues, openIssue }: { user: Us
     </>}
   </section>;
 }
-
-export function ReportAdvanced({ user, start, end, suggestedIssues, openIssue }: {
-  user: User | null;
-  start: string;
-  end: string;
-  suggestedIssues: Issue[];
-  openIssue: (key: string) => void;
-}) {
-  return <div className="report-advanced-grid">
-    <JiraWorklogReconciliation user={user} start={start} end={end} />
-    <IssueAgingBoard user={user} suggestedIssues={suggestedIssues} openIssue={openIssue} />
-  </div>;
-}

@@ -33,6 +33,17 @@
   gap: 20px;
   min-width: 0;
 }
+.assistant-ticket-kind-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 210px);
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+.assistant-ticket-kind-row > * { min-width: 0; }
+.assistant-kind-field { display: grid; gap: 8px; }
+.assistant-kind-field > span { font-weight: 600; }
+.assistant-config .assistant-kind-field select { box-sizing: border-box; min-height: 42px; }
 .assistant-config-settings,
 .assistant-config-history {
   min-width: 0;
@@ -197,8 +208,17 @@
 .bug-triage-result blockquote { padding-inline-start: 10px; border-inline-start: 2px solid var(--accent-strong); }
 .bug-triage-rules summary { cursor: pointer; font-weight: 600; }
 .bug-triage-rules[open] > :not(summary) { margin-block-start: 10px; }
+.bug-triage-rules > label { margin-block-end: 0; }
+.bug-triage-rules > label > select {
+  padding-block: 10px;
+  padding-inline-start: 12px;
+  font-size: 14px;
+  font-weight: 420;
+  line-height: 1.35;
+}
 .bug-triage-rules button[aria-pressed='true'] { border-color: var(--accent-strong); background: var(--accent-soft); }
 @container workspace (max-width: 570px) {
+  .assistant-ticket-kind-row { grid-template-columns: minmax(0, 1fr); }
   .assistant-review .assistant-inputs { grid-template-columns: minmax(0, 1fr); }
   .assistant-history-item { align-items: stretch; flex-direction: column; }
   .assistant-history-actions { justify-content: flex-start; }
@@ -209,27 +229,62 @@
 html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: minmax(0, 1fr); }
 
 /* Keep recent work in the form flow so it cannot cover the next action. */
-.assistant-config .ticket-search-field { gap: 8px; }
-.assistant-config .ticket-search-recent .ticket-search-options {
+.assistant-review .ticket-search-field { gap: 8px; }
+.assistant-review .ticket-search-recent .ticket-search-options {
   position: static;
   margin: 4px 0 0;
   box-shadow: none;
   max-height: 280px;
 }
-.assistant-config .ticket-search-options li { padding: 10px 12px; gap: 12px; }
-.assistant-config .ticket-search-options li + li { margin-top: 4px; }
-.assistant-config .ticket-search-options li span { min-width: 0; }
+.assistant-review .ticket-search-options li { padding: 10px 12px; gap: 12px; }
+.assistant-review .ticket-search-options li + li { margin-top: 4px; }
+.assistant-review .ticket-search-options li span { min-width: 0; }
 .assistant-config button { min-height: 40px; gap: 8px; }
 .assistant-config button svg { flex-shrink: 0; width: 18px; height: 18px; }
-.assistant-config form > button { padding: 10px 18px; }
+.assistant-config-actions { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.assistant-config-actions > button { padding: 10px 18px; }
+.assistant-ai-dialog { display: grid; gap: 14px; min-width: 0; }
+.assistant-ai-dialog p { margin: 0; overflow-wrap: anywhere; }
+.assistant-ai-dialog > label { display: grid; gap: 8px; min-width: 0; margin: 0; }
+.assistant-ai-dialog :is(select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; }
+.assistant-ai-dialog textarea { font-family: inherit; }
+.assistant-ai-dialog pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
+.assistant-ai-result { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.assistant-key-block {
+  display: block;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent-strong);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: 650 .875rem/1.5 ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.assistant-environment-confirm { display: grid; gap: 14px; min-width: 0; }
+.assistant-environment-confirm p { margin: 0; }
+.assistant-environment-confirm .assistant-targets { padding: 10px; }
+.assistant-environment-confirm .assistant-targets label { flex: 1 1 8rem; min-width: 0; }
+.assistant-environment-confirm .assistant-targets label > span { overflow-wrap: anywhere; }
+.assistant-environment-code { white-space: nowrap; }
+.assistant-environment-message:empty { display: none; }
+.assistant-environment-message:not(:empty) {
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--accent-strong);
+  border-radius: 6px;
+  background: var(--surface-muted);
+}
+.assistant-environment-message p:not(.warn) { color: var(--text); }
 .assistant-config .assistant-config-settings { padding: 16px; }
 .assistant-config-history { padding: 16px; }
 .assistant-config-history > .muted { margin: 16px 0 0; }
 @container workspace (max-width: 570px) {
   .assistant-config { gap: 20px; }
   .assistant-history-heading { align-items: flex-start; }
-  .assistant-config .ticket-search-options li { flex-wrap: wrap; gap: 4px 10px; }
-  .assistant-config .ticket-search-options li span { flex-basis: 100%; }
+  .assistant-review .ticket-search-options li { flex-wrap: wrap; gap: 4px 10px; }
+  .assistant-review .ticket-search-options li span { flex-basis: 100%; }
 }
 
 .assistant-adjustment-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
@@ -244,6 +299,7 @@ html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: min
   column-gap: 16px;
   row-gap: 8px;
 }
+.assistant-identity-fields > .assistant-adjustment-field:first-child { grid-column: 1 / -1; }
 .assistant-adjustment-fields > .assistant-adjustment-field {
   grid-template-rows: auto 42px auto;
   align-content: start;

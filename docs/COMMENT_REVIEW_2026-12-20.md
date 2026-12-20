@@ -1,12 +1,12 @@
-# Review Comment — 2026-12-20
+# Review Comment - 2026-12-20
 
 Phạm vi: `assistantChecks.ts`, `CommentReview` trong `AssistantReview.tsx`, `TicketComments.tsx`, stylesheet, locale và test. Chỉ review source, không sửa hành vi ứng dụng hoặc ghi Jira.
 
 ## Phát hiện
 
-1. **P2 — Checklist bỏ sót từ ngữ phổ biến và môi trường của chính app.** `assistantChecks.ts:6–8` chỉ nhận test, verified, verification, evidence; không nhận tested/tests/testing. Environment thiếu QAT/STG/IW/PSG trong danh sách đích của Flag/Config; nextStep không nhận nhãn Next:. Câu `Tested on QAT.\nNext: deploy to STG.` trả false cả ba mục. Nên bổ sung alias có ranh giới từ, song ngữ và regression cases. Giữ mô tả nhận diện mention; không biến thành xác nhận kiểm thử thành công.
-2. **P2 — Apply xóa kết quả mà không thông báo hoặc quản lý focus.** `AssistantReview.tsx:262,286` áp dụng suggestion làm draft khác reviewed; result chuyển null, toàn bộ preview và nút Apply bị unmount. Không có aria-live báo đã áp dụng hoặc callback/ref trả focus về editor, ở cả trang riêng và TicketComments. Cần giữ trạng thái applied rõ ràng và chuyển focus có chủ đích về editor hoặc một control ổn định; xác nhận thao tác bàn phím trong browser.
-3. **P2 — Preview bình luận dài bị hạn chế và có nguy cơ lệch nhãn.** Hai textarea rows=4 tại `AssistantReview.tsx:276–283` chịu `src/style.css` height:80px, thiếu min-height riêng cho preview; desktop hai cột, label/control mỗi bên chạy grid độc lập (`assistant-review.css:95–99`). Nội dung tối đa 10.000 ký tự phải cuộn trong ô thấp, nhãn dài có thể đẩy lệch hàng control. Nên đặt chiều cao preview đủ đọc, tái sử dụng layout căn nhãn/control theo hàng và kiểm tra VI/EN ở vùng hẹp. Kích thước CSS được xác nhận từ source; chưa quan sát lỗi render bằng browser.
+1. **P2 - Checklist bỏ sót từ ngữ phổ biến và môi trường của chính app.** `assistantChecks.ts:6–8` chỉ nhận test, verified, verification, evidence; không nhận tested/tests/testing. Environment thiếu QAT/STG/IW/PSG trong danh sách đích của Flag/Config; nextStep không nhận nhãn Next:. Câu `Tested on QAT.\nNext: deploy to STG.` trả false cả ba mục. Nên bổ sung alias có ranh giới từ, song ngữ và regression cases. Giữ mô tả nhận diện mention; không biến thành xác nhận kiểm thử thành công.
+2. **P2 - Apply xóa kết quả mà không thông báo hoặc quản lý focus.** `AssistantReview.tsx:262,286` áp dụng suggestion làm draft khác reviewed; result chuyển null, toàn bộ preview và nút Apply bị unmount. Không có aria-live báo đã áp dụng hoặc callback/ref trả focus về editor, ở cả trang riêng và TicketComments. Cần giữ trạng thái applied rõ ràng và chuyển focus có chủ đích về editor hoặc một control ổn định; xác nhận thao tác bàn phím trong browser.
+3. **P2 - Preview bình luận dài bị hạn chế và có nguy cơ lệch nhãn.** Hai textarea rows=4 tại `AssistantReview.tsx:276–283` chịu `src/style.css` height:80px, thiếu min-height riêng cho preview; desktop hai cột, label/control mỗi bên chạy grid độc lập (`assistant-review.css:95–99`). Nội dung tối đa 10.000 ký tự phải cuộn trong ô thấp, nhãn dài có thể đẩy lệch hàng control. Nên đặt chiều cao preview đủ đọc, tái sử dụng layout căn nhãn/control theo hàng và kiểm tra VI/EN ở vùng hẹp. Kích thước CSS được xác nhận từ source; chưa quan sát lỗi render bằng browser.
 
 ## Hành vi đang đúng
 

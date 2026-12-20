@@ -30,9 +30,9 @@ Khi chưa kết nối, trang chào giới thiệu không gian làm việc và c�
 
 ## Giao diện và ngôn ngữ
 
-Mỗi màn hình có hai nút cạnh tên màn hình trên thanh trên: **i** mở phần tóm tắt ngắn về tính năng, còn nút **Hướng dẫn** có biểu tượng tài liệu mở modal gồm Tổng quan, Các bước sử dụng và Lưu ý riêng cho màn hình hiện tại. Hai nút vẫn hiện khi cửa sổ hẹp. Có thể đóng modal bằng nút Đóng hoặc phím Escape. Màn hình chào trước khi kết nối cũng có cả hai biểu tượng. Nội dung đổi theo ngôn ngữ Việt/Anh đang chọn.
+Nút **Hướng dẫn** cạnh tên màn hình mở hộp thoại gồm Tổng quan, Các bước sử dụng và Lưu ý riêng cho màn hình hiện tại. Nút vẫn hiện khi cửa sổ hẹp và có cả trên màn hình chào. Có thể đóng hộp thoại bằng nút Đóng hoặc phím Escape. Nội dung đổi theo ngôn ngữ Việt/Anh đang chọn.
 
-Giao diện dùng bố cục Dashboard cho cả extension và bản web. Thanh điều hướng bên trái có các màn hình **Worklog**, **Issues**, **Timesheet**, **Calendar**, **Report**, **Capacity Plan**, **Daily Review**, **Weekly Planning**, **AI Assistant** và **Settings**. Bấm nút ở góc trên bên phải sidebar để thu gọn; khi đã thu gọn, bấm logo để mở rộng. Nội dung mặc định tận dụng chiều rộng màn hình. Ở vùng hiển thị hẹp, điều hướng chuyển thành hàng ngang có thể cuộn.
+Giao diện dùng bố cục Dashboard cho cả extension và bản web. Thanh điều hướng bên trái có các màn hình **Worklog**, **Issues**, **Timesheet**, **Calendar**, **Report**, **Capacity Plan**, **Rà soát ngày**, **Kế hoạch tuần**, **Trợ lý AI** và **Settings** khi chọn tiếng Việt. Bấm nút ở góc trên bên phải sidebar để thu gọn; khi đã thu gọn, bấm logo để mở rộng. Nội dung mặc định tận dụng chiều rộng màn hình. Ở vùng hiển thị hẹp, điều hướng chuyển thành hàng ngang có thể cuộn và ẩn phần đầu sidebar.
 
 Trong **Cài đặt**, thay đổi giao diện không cần tải lại trang:
 
@@ -50,7 +50,23 @@ Nút hình lá cờ trên header chuyển ngay giữa VI và EN bằng một l�
 
 Mỗi namespace có một tệp JSON cho từng ngôn ngữ trong `src/locales/{vi,en}`. Ví dụ, `tr('calendar:today')` lấy khóa `today` trong `calendar.json`. Quyết định thiết kế và tiêu chí kiểm tra nằm trong [kế hoạch Dashboard](docs/DASHBOARD_PLAN.md).
 
-Thanh header giữ tên màn hình, mô tả ngắn có thể mở từ biểu tượng thông tin, ngôn ngữ, giao diện sáng/tối và thao tác nhanh của trang. Header đứng yên khi vùng nội dung chính cuộn, kể cả trên màn hình hẹp. Tiêu đề và mô tả lớn lặp lại trong nội dung đã được bỏ để tăng diện tích làm việc.
+Thanh header giữ tên màn hình, nút Hướng dẫn, ngôn ngữ, giao diện sáng/tối và thao tác nhanh của trang. Header đứng yên khi vùng nội dung chính cuộn, kể cả trên màn hình hẹp. Tiêu đề và mô tả lớn lặp lại trong nội dung đã được bỏ để tăng diện tích làm việc.
+
+## Bảng giờ tuần
+
+Trong **Timesheet**, chọn tuần để xem giờ đã ghi và giờ nháp theo ticket và ngày. Giờ nháp có nhãn riêng và không cộng vào tổng giờ đã ghi. Khi chưa tải được worklog, tổng ngày và tuần hiện `-` thay vì `0h`. Bấm ngày ở đầu cột để mở **Worklog** của ngày đó. **Xuất CSV** vẫn xuất cả giờ đã ghi và nháp, có cột trạng thái.
+
+## Báo cáo
+
+- **Thời gian:** giờ cá nhân trong kỳ, xu hướng, so với kỳ trước, phân bổ và bảng chi tiết. Giờ của bạn trong kỳ được ghi nhãn riêng với estimate và tổng giờ trên ticket Jira.
+- **Rà soát:** dùng chung kỳ với Thời gian để xem phát hiện, kiểm tra thay đổi worklog, nhật ký, và xuất/nhập gói duyệt bảng giờ. Đối chiếu Jira xét toàn bộ worklog cá nhân trong kỳ, không áp dụng lọc ticket/sprint.
+- **Tiến độ Jira:** xem sprint của nhóm hoặc ticket tồn đọng theo project. Bộ lọc ở đây độc lập với báo cáo cá nhân. Lối tắt **Kế hoạch và thực tế** chuyển đến công cụ có sẵn trong Capacity; chọn phạm vi và bấm tải ở đó.
+
+Trong bảng **Chi tiết worklog**, tìm theo mã, tiêu đề hoặc ghi chú; lọc theo trạng thái, bấm tiêu đề để sắp xếp và chuyển trang nếu có nhiều bản ghi. Tổng kết quả tách giờ đã ghi và nháp cục bộ trong kỳ. **Xuất CSV kết quả lọc** xuất tất cả dòng khớp trên mọi trang theo thứ tự đang xem; nút **Xuất CSV** trên thanh bộ lọc kỳ vẫn giữ phạm vi cũ. Tìm và lọc trong bảng không đổi các biểu đồ, chỉ số hoặc bộ lọc kỳ.
+
+**Tóm tắt theo tuần** trình bày tuần mới nhất trước, tách tổng giờ, số worklog đã gửi, số ticket, thời lượng và ghi chú theo từng ticket. Khoảng ngày trên mỗi thẻ là phần của tuần nằm trong kỳ đã chọn. Bản nháp không cộng vào tóm tắt; nút sao chép giữ cùng nội dung ở dạng văn bản.
+
+Mở từng nhóm trong **Cần xem lại** để biết ngày, ticket, khoảng giờ, trạng thái và ghi chú liên quan. Ngày chưa đủ giờ hiển thị giờ đã ghi, mục tiêu đã cấu hình và phần còn thiếu. Kết quả theo phạm vi bộ lọc báo cáo, có tính đến nháp cục bộ khi kiểm tra chồng lấn; một worklog có thể thuộc nhiều nhóm. Việc mở nhóm không chỉnh sửa worklog.
 
 ## Thông báo
 
@@ -58,12 +74,18 @@ Toast phân biệt thành công, thông tin, cảnh báo và lỗi. Thành công
 
 ## Lịch làm việc
 
-- Chọn **Lịch** rồi xem theo ngày, tuần làm việc từ thứ Hai đến thứ Sáu hoặc cả tuần. Thanh chế độ có đúng ba lựa chọn tương ứng. Bấm tiêu đề ngày để chuyển sang xem một ngày. Lịch sử dụng múi giờ trên máy.
+Mở **Hướng dẫn sử dụng** ở thanh tiêu đề Calendar để xem các bước lọc, đặt giờ làm, thêm worklog và đối chiếu Capacity. Nội dung đi theo ngôn ngữ giao diện.
+
+- Chọn **Lịch** rồi xem theo ngày, tuần làm việc từ thứ Hai đến thứ Sáu hoặc cả tuần. Lịch nhớ chế độ ngày/tuần và lựa chọn danh sách trên trình duyệt. Bấm tiêu đề ngày để chuyển sang xem một ngày. Timeline và Danh sách dùng phần chiều cao còn lại của dashboard và có vùng cuộn riêng. Lịch sử dụng múi giờ trên máy.
 - Bấm một ô trống hoặc kéo chuột theo chiều dọc trong cùng ngày để chọn giờ, mỗi ô 15 phút. Di chuyển tới mép trên hoặc dưới để cuộn khi kéo. Chọn ticket, kiểm tra thời lượng và bấm **Gửi lên Jira** để ghi trực tiếp, hoặc **Lưu nháp** để gửi sau.
 - Bấm một khối giờ để sửa. Màu vàng là bản nháp. Chọn **Xem nháp** ở cuối lịch để duyệt từng bản ghi trước khi gửi. Có thể lưu nháp cho ngày tới và gửi từ thời điểm bắt đầu. Sửa worklog đã đồng bộ sẽ cập nhật Jira ngay khi bấm **Cập nhật Jira**.
 - Mỗi tuần tải các worklog bắt đầu trong tuần đó. Bản ghi qua nửa đêm được tính vào ngày bắt đầu.
 
-## Daily Review
+- Tổng từng ngày tách giờ đã gửi và nháp. **Cài đặt lịch** đặt mục tiêu theo ngày làm việc (mặc định 480 phút từ thứ Hai đến thứ Sáu) và giờ bắt đầu/kết thúc. Bật **Chỉ giờ làm** để thu gọn timeline. Giờ còn thiếu dựa trên worklog đã gửi; thứ Bảy/CN không có mục tiêu.
+- Mở **Bộ lọc** để tìm theo mã ticket, tiêu đề hoặc ghi chú và lọc nháp/đã gửi. Ô tìm gợi ý tối đa 6 ticket từ worklog đã tải trong tuần; chọn một gợi ý để lọc đúng ticket đó. Nội dung tìm kiếm chỉ được xử lý cục bộ. Tổng theo bộ lọc chỉ tính những ngày đang xem; tổng ngày, tổng tuần, xung đột và khoảng trống vẫn dùng đầy đủ worklog đã tải. Chọn **Danh sách** để xem các bản ghi theo ngày bắt đầu. Nút **Thêm worklog** và các khoảng trống mở trình sửa worklog để kiểm tra trước khi lưu/gửi.
+- Khối chồng giờ có cảnh báo. Phần đối chiếu theo ngày hiển thị giờ dự kiến từ Capacity cục bộ cho thành viên có ID trùng tài khoản Jira đang kết nối, cùng giờ đã gửi của ngày. Nếu thiếu kế hoạch hoặc chưa khớp thành viên, lịch báo trạng thái tương ứng.
+
+## Rà soát ngày (Daily Review)
 
 Màn **Daily Review** chọn ngày họp và JQL phạm vi team, tải tối đa 50 ticket cập nhật từ hôm trước. Nếu JQL nhập vào có `ORDER BY`, ứng dụng dùng phần điều kiện và sắp lại theo lần cập nhật mới nhất. Nhóm Đã hoàn thành dựa vào status category Done; đây không phải thời điểm hoàn thành chính xác. Nhóm Cần chú ý đánh dấu ticket chưa Done bị quá hạn hoặc có trạng thái/nhãn chứa `block`. Nhóm Dự kiến hôm nay đọc allocation theo ngày từ Capacity Planner cục bộ; ticket không còn trong catalog vẫn hiện theo mã và tên người được phân bổ. Nếu cache Capacity sai cấu trúc, màn hình báo lỗi dữ liệu và không dùng phần hỏng. Dữ liệu dự kiến không phải worklog thực tế. Ba ô ghi chú Đã làm, Hôm nay, Vướng mắc lưu trong trình duyệt theo site/tài khoản/ngày và không gửi lên Jira. JQL chỉ lọc danh sách ticket cập nhật, không lọc phân bổ Capacity.
 
@@ -82,26 +104,56 @@ Header modal dùng mã ticket ngắn; phần nội dung đặt trạng thái, pr
 
 ## Tìm ticket bằng JQL
 
+Trong **Công việc (Issues)**, bấm vào ô tìm để xem tối đa 6 ticket từ dữ liệu đã tải. Nhập mã hoặc tiêu đề để thu hẹp gợi ý. Dùng phím mũi tên và Enter hoặc bấm vào gợi ý để tìm đúng mã, hoặc bấm **Tìm kiếm** để chạy truy vấn. Khi nhập `jql:`, gợi ý chuyển sang bộ lọc JQL đã lưu.
+
+Calendar, Worklog, AI Assistant, Capacity, Reports và nhập sự kiện lịch dùng cùng cách hiển thị mã và tiêu đề. Gợi ý lấy từ dữ liệu phù hợp với mỗi màn hình: worklog của tuần, kết quả tìm, catalog, hoặc worklog trong kỳ báo cáo. Trình chọn Worklog và AI Assistant cũng có thể tra Jira khi đã kết nối.
+
 Trong tab **Công việc**, mở **Dựng bộ lọc JQL** để ghép project, người được giao, status, loại ticket và từ khóa trong summary. Ứng dụng hiển thị JQL trước khi chạy; mặc định loại ticket thuộc status category Done. Có thể chọn bộ lọc đã lưu hoặc lưu cấu hình hiện tại theo tên. Bộ lọc lưu trong trình duyệt theo site/tài khoản, tối đa 30 mục; custom assignee nhận tên hoặc account ID. Vẫn có thể nhập JQL trực tiếp bằng tiền tố `jql:` trong ô tìm kiếm.
 
 **Dev Team** là bộ lọc theo trường Jira, không phải nhóm roster của Capacity. Nhập tên team hoặc ID; nếu cần phân biệt các trường trùng tên, nhập số ID của trường. Chọn **Có chứa** nếu trường dùng kiểu văn bản. Để xem ticket cả team trong Công việc, chọn người được giao **Bất kỳ** thay cho mặc định **Tôi**.
 
 Danh sách kết quả hiển thị thêm project, người được giao và avatar, nhãn, hạn xử lý, lần cập nhật gần nhất cùng số liệu dự kiến/đã ghi/còn lại khi Jira trả về. Các input và select của bộ lọc dùng cùng kiểu viền, kích thước và focus state với phần còn lại của ứng dụng.
 
-## AI Assistant
+## Trợ lý AI (AI Assistant)
 
-Mục **AI Assistant** chạy kiểm tra cục bộ, không kết nối mô hình AI và không tự ghi Jira.
+**Nhà cung cấp AI:** mở biểu tượng phích cắm ngay trên **Cài đặt** ở sidebar, hoặc ngay trước Cài đặt ở màn hình chào. Trong extension, nhập **ID model** và **API key** cho Gemini, Claude hoặc Codex rồi bấm **Lưu cấu hình**. Model lưu trên thiết bị; API key chỉ giữ trong phiên Chrome, không đồng bộ và có thể xóa ngay trong hộp thoại. Khi bấm **Kiểm tra kết nối**, Chrome có thể hỏi quyền truy cập đúng máy chủ của nhà cung cấp. Extension không cần máy chủ Node.
 
-- **Flag / Config:** chọn ticket từ danh sách, nhập mã Jira hoặc dùng ticket hiện tại đã điền sẵn. Công cụ đọc tiêu đề, mô tả và nhãn; áp dụng quy tắc Nex Dev Assistant v0.3.0 để sinh hai file SQL ON/OFF theo `ff.<scope>.<feature>.enabled` hoặc một file theo `config.<scope>.<description>`. Ví dụ, marker `[PSBO]` là `partner`; trong mô tả có thể dùng `Scope: partner`, `Type: config`, `Config key: config.partner.request-timeout` và `Default value: 0` để cung cấp dữ liệu rõ ràng.
+Mỗi tab hiển thị model đã lưu và trạng thái API key mà không hiện lại key. Extension dùng `chrome.storage.local` cho model và `chrome.storage.session` cho key, tách theo provider; nhập key mới rồi lưu để thay thế. Kiểm tra định dạng tại trường chỉ xác nhận kiểu ID phù hợp (Gemini: `gemini-` hoặc `models/gemini-`; Claude: `claude-`; OpenAI: `gpt-` hoặc `codex-`) và loại bỏ ký tự không hợp lệ trong key. Chỉ thao tác kiểm tra được xác nhận mới xác minh quyền truy cập với nhà cung cấp. Xem phạm vi truy cập ở nút **ⓘ** cạnh tiêu đề hộp thoại.
+
+Nếu không biết ID, nhập API key hoặc dùng key đã lưu rồi bấm **Tải danh sách model → Cho phép tải danh sách**. Không cần biết trước ID model. Chọn một ID từ kết quả; extension điền ID vào form để lưu, còn bản web chỉ dùng lựa chọn để kiểm tra và không sửa biến môi trường. Danh sách chỉ lấy một trang mỗi lần xác nhận, lọc ID theo quy tắc của tab và không bảo đảm quyền sinh nội dung; extension vẫn cho nhập ID thủ công.
+
+Nếu Chrome chưa cung cấp quyền lưu trữ, hộp thoại tạm khóa biểu mẫu. Sau khi cập nhật extension, bấm **Reload** ở `chrome://extensions`, đóng tab Jira Assistant cũ rồi mở lại từ biểu tượng extension.
+
+Bản web đọc cấu hình riêng từ biến môi trường của tiến trình Node; đặt cặp tương ứng rồi khởi động lại máy chủ:
+
+| Provider | API key | ID model |
+| --- | --- | --- |
+| Google Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` |
+| Anthropic Claude | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` |
+| OpenAI Codex | `OPENAI_API_KEY` | `CODEX_MODEL` |
+
+Chọn tab **Gemini**, **Claude** hoặc **Codex** để chỉ xem cấu hình của nhà cung cấp đó. Khối trên của biểu mẫu hiện cấu hình đã lưu; các trường bên dưới là dữ liệu đang chỉnh sửa. **Kiểm tra kết nối** hiển thị máy chủ đích và model trước; chỉ khi bấm **Cho phép kiểm tra** mới xin quyền host (nếu Chrome cần) và gửi yêu cầu. Yêu cầu chỉ đọc metadata model qua API chính thức với API key, không gửi cookie, prompt, ticket hoặc phiên Jira; kết quả thành công không xác nhận quota sinh nội dung. Không có tác vụ tự chạy hay tính năng kết nối Jira từ AI. Codex dùng API key của OpenAI, không dùng phiên CLI/ChatGPT hoặc quyền truy cập repo. Trên web, thao tác kiểm tra cần máy chủ Node, không hoạt động với Vite standalone.
+
+AI chỉ nhận văn bản người dùng chủ động cung cấp và đã xem trước cùng nhà cung cấp đích. Mọi lần gửi hoặc gửi lại đều cần xác nhận riêng; không cấp cho AI công cụ Jira, thông tin đăng nhập Jira hay quyền tự thực hiện hành động.
+
+Tên máy chủ nhận diện được trong URL, hostname dạng miền trong văn bản và các trường `host`/`hostname`/`server` được thay bằng `[HOST]` trong bản xem trước và trước khi gọi nhà cung cấp. Cổng và đường dẫn vẫn được giữ lại; kiểm tra bản xem trước để loại bỏ thông tin nhạy cảm khác nếu cần.
+
+Mục **AI Assistant** mặc định chạy quy tắc cục bộ và không tự ghi Jira.
+
+- **Tạo từ AI:** trong Flag / Config, tiêu đề và mô tả đã có của ticket đang chọn được điền sẵn; trường nhập tay trong Điều chỉnh tùy chọn được ưu tiên. Nếu chưa có nội dung, có thể tự dán vào. Bạn có thể sửa hoặc xóa nội dung rồi bấm **Xem trước yêu cầu → Cho phép gửi**. Nút này không tự tải thêm Jira; nội dung đã chỉnh hoặc đã xem trước không bị ghi đè khi dữ liệu đến muộn. AI chỉ gợi ý tên ngắn cho key, không chọn scope, giá trị, môi trường hay sinh SQL. Nút **Dùng tên và tạo đề xuất** mở xác nhận môi trường rồi tạo SQL theo luồng thông thường, không gọi lại AI. Nếu thiếu dữ liệu bắt buộc sau xác nhận, tên được giữ lại để sửa form. Nội dung gửi không được lưu trong lịch sử của ứng dụng.
+
+- **Flag / Config:** chọn **Feature Flag** hoặc **Cấu hình** ngay cạnh ô Jira ticket; mặc định là Feature Flag. Chọn ticket từ danh sách, nhập mã Jira hoặc dùng ticket hiện tại đã điền sẵn. Công cụ đọc tiêu đề, mô tả và nhãn để điền các dữ liệu còn thiếu; loại đã chọn quyết định sinh hai file SQL ON/OFF theo `ff.<scope>.<feature>.enabled` hoặc một file theo `config.<scope>.<description>`. Ví dụ, marker `[PSBO]` là `partner`; trong mô tả có thể dùng `Scope: partner`, `Config key: config.partner.request-timeout` và `Default value: 0` để cung cấp dữ liệu rõ ràng.
 - Ô **Jira ticket** khi trống hiển thị tối đa 6 ticket chưa hoàn thành được giao cho bạn, sắp theo lần cập nhật mới nhất; bấm vào ô để mở lại gợi ý. Ô tìm từ danh sách đã tải và tìm Jira khi nhập ít nhất hai ký tự; mã đầy đủ được tìm chính xác, phần chữ tìm trong summary. Khi mất kết nối, gợi ý chỉ lấy từ danh sách ticket đã tải.
 - **Cài đặt mặc định** ngay trong tab lưu procedure, môi trường và ánh xạ Dev Team sang scope. Có sẵn `Partner Service → partner` và `Payment → payment`; có thể sửa hoặc thêm ánh xạ. Scope nhập thủ công được ưu tiên, tiếp theo là scope rõ ràng trong ticket, rồi mới dùng Dev Team. Giá trị Dev Team được đọc từ ticket Jira khi tạo đề xuất.
 - Key ưu tiên `Flag key`/`Config key`, rồi `Feature name`/`Config name` trong mô tả. Nếu không có, công cụ chỉ lấy cụm tên tính năng hoặc cài đặt nhận diện được từ tiêu đề; thông tin triển khai, mục đích bổ sung và giá trị không đi vào key. Ví dụ, `[PSBO] Enable Quick Checkout via the new payment API` cho `ff.partner.quick-checkout.enabled`. Nếu không tách được tên rõ ràng, chưa sinh SQL; có thể điền tên ở **Điều chỉnh tùy chọn**.
-- Nếu ticket thiếu phạm vi, loại không rõ, `Type` mâu thuẫn với `Flag key`/`Config key`, hoặc Config chưa nêu giá trị, công cụ không tạo SQL giả định. Bổ sung dữ liệu ở **Điều chỉnh tùy chọn**, nơi cũng có thể đổi môi trường và procedure. Mặc định chọn DEV-ENV, QAT-ENV và STG-ENV, có thể chọn thêm IW hoặc PSG.
-- **Điều chỉnh tùy chọn:** tự đọc loại ticket để hiện trường Config ngay cả khi chọn “Theo ticket”. Trường trống dùng dữ liệu ticket; Value type có chế độ tự động riêng, còn kiểu chọn tay áp dụng cả khi giá trị lấy từ ticket. Giá trị nhập tay ở chế độ tự động dùng kiểu văn bản; chọn Number/Boolean nếu cần. Đổi loại sẽ xóa điều chỉnh giá trị; đổi ticket reset form về mặc định và thoát sửa lịch sử. Có nút đặt lại, chỉ báo đang điều chỉnh và lỗi tại trường; lỗi tự mở phần điều chỉnh và chuyển focus tới trường cần sửa. Không thể bỏ chọn môi trường cuối cùng.
+- Quy tắc tên theo Nex Dev Assistant v0.3.0: ghép chức năng nghiệp vụ và hành vi thành một đoạn kebab-case; không lặp scope và không thêm ID ticket. Ví dụ mẫu KAN-1 là `ff.partner.user-login-history-date-range-filter.enabled`. Config không thêm `.enabled`; tên mới có phiên bản đặt trước hậu tố tài nguyên (ví dụ `format-api-cancel-wager-v4-url`). Key đầy đủ đã khai báo đúng loại được giữ nguyên; nếu scope nhập tay mâu thuẫn thì báo lỗi thay vì sửa key. Khi đã có key đầy đủ, dùng luồng thường, không dùng AI để đặt lại tên. Công cụ không dò key trùng trong repo.
+- Nếu ticket thiếu phạm vi hoặc tên key, hoặc Cấu hình chưa nêu giá trị, công cụ không tạo SQL giả định. Người dùng chọn loại bên cạnh Jira ticket và kiểm tra tên key, giá trị trước khi tạo; thông tin `Type` trong ticket không tự thay lựa chọn này. Bổ sung dữ liệu ở **Điều chỉnh tùy chọn**, nơi cũng có thể đổi môi trường và procedure. Mặc định chọn DEV-ENV, QAT-ENV và STG-ENV, có thể chọn thêm IW hoặc PSG.
+- **Điều chỉnh tùy chọn:** khi chọn Cấu hình, trường giá trị xuất hiện; trường trống dùng dữ liệu ticket. Value type có chế độ tự động riêng, còn kiểu chọn tay áp dụng cả khi giá trị lấy từ ticket. Giá trị nhập tay ở chế độ tự động dùng kiểu văn bản; chọn Number/Boolean nếu cần. Đổi loại sẽ xóa điều chỉnh giá trị; đổi ticket reset các trường điều chỉnh nhưng giữ loại đang chọn và thoát sửa lịch sử. Có nút đặt lại, chỉ báo đang điều chỉnh và lỗi tại trường; lỗi tự mở phần điều chỉnh và chuyển focus tới trường cần sửa. Không thể bỏ chọn môi trường cuối cùng.
 - SQL dùng sáu tham số theo extension cũ. Các môi trường được gộp bằng dấu phẩy; `LAST_UPDATE_BY` lấy mã ticket hoặc `NULL`. Tên procedure mặc định là `up_dba_insert` và có thể đổi cho repo dùng tên khác. Có thể sao chép từng file SQL hoặc lệnh PowerShell tạo file theo cấu trúc repo cũ. Ứng dụng không tự tạo file, chạy PowerShell, kết nối DB hay thực thi procedure.
+- Trước khi tạo đề xuất từ form hoặc tên AI, hộp thoại **Xác nhận môi trường** hiển thị danh sách hiện tại và nhắc nếu bỏ IW hoặc PSG. Có thể thêm hoặc bỏ môi trường ngay tại đây; nếu hủy, không tạo SQL và không đổi biểu mẫu. Lựa chọn đã xác nhận áp dụng cho đề xuất hiện tại, không thay cài đặt mặc định.
 - **Lịch sử Flag / Config:** lưu tối đa 50 đề xuất gần nhất theo site/tài khoản trong localStorage. Có thể nạp đề xuất vào form để sửa rồi tạo lại, hoặc xóa mục. Cài đặt và lịch sử chỉ lưu trong trình duyệt hiện tại, không đồng bộ Jira.
 - **Rà soát bình luận:** dùng trong AI Assistant hoặc từ ô soạn bình luận trong **Chi tiết ticket**. Checklist chỉ phát hiện dấu hiệu nhắc đến môi trường, bằng chứng và bước tiếp theo; không xác minh các tuyên bố. Có thể xem và áp dụng đề xuất bỏ dòng trống ở đầu/cuối bản nháp. Sau khi áp dụng định dạng, checklist được giữ lại, có thông báo đã áp dụng và focus trở về ô soạn thảo. Sửa nội dung sẽ ẩn kết quả cũ để review lại. Preview cao tối thiểu 12rem, có thể kéo giãn và chuyển thành một cột ở vùng hẹp. Nhận diện thêm Tested/Testing, QAT/STG/IW/PSG và nhãn Next/TODO. Công cụ không tự đăng và không thay đổi phạm vi hiển thị bình luận.
-- **Phân loại lỗi:** tải ticket theo mã hoặc nhập thêm bằng chứng. Quy tắc xét 11 nguyên nhân theo thứ tự và chọn mục đầu tiên có căn cứ; có thể xác nhận/bác bỏ từng quy tắc. Nhóm tiếp nhận chỉ để tham khảo, không gán người trên Jira. Công cụ không mở hay xác minh tài liệu FS/Figma.
+- **Phân loại lỗi:** dùng chung ô gợi ý với Flag/Config để chọn ticket gần đây hoặc tìm theo tiêu đề/mã. Chọn một gợi ý sẽ tự tải chi tiết; nếu nhập mã thủ công, bấm **Tải ticket**. Có thể nhập bằng chứng để phân tích mà không cần tải ticket. Quy tắc xét 11 nguyên nhân theo thứ tự và chọn mục đầu tiên có căn cứ; có thể xác nhận/bác bỏ từng quy tắc. Nhóm tiếp nhận chỉ để tham khảo, không gán người trên Jira. Công cụ không mở hay xác minh tài liệu FS/Figma.
 - Khi chuyển **Bug → Code Review**, nếu Jira trả trường chọn đơn **Bug Root Cause**, chọn **Gợi ý nguyên nhân → Điền vào trường** để dùng đề xuất. **Missed requirement** và **Wrong implementation** cần link đúng mục FS và bình luận chứa link. Ứng dụng có thể chèn nội dung vào bản nháp mà không xóa bình luận đang soạn. Đăng bình luận và đổi trạng thái là hai thao tác riêng; có thể dùng lại bình luận chứa cùng link đã tải, kể cả qua **Tải bình luận cũ hơn**. Nếu không ánh xạ được lựa chọn, dùng dropdown Jira.
 
 Bản nháp Review Comment và nội dung chưa tạo đề xuất chỉ giữ trong phiên, mất khi tải lại. Cài đặt mặc định và đề xuất đã tạo được lưu cục bộ như mô tả trên.
@@ -163,6 +215,6 @@ Nháp, bộ đếm và dấu lần gửi lưu trong localStorage của hồ sơ 
 - **Ticket tồn đọng** lọc ticket chưa hoàn thành trong tối đa 12 project, đánh dấu quá hạn, lâu chưa cập nhật, chưa giao hoặc có từ khóa trạng thái/nhãn thể hiện bị chặn. Tải tối đa 50 ticket mỗi lần.
 - Trang đang chọn được lưu theo site/tài khoản và phục hồi sau khi tải lại.
 
-## Weekly Planning
+## Kế hoạch tuần (Weekly Planning)
 
 Màn **Weekly Planning** dùng kế hoạch Capacity và catalog ticket đang lưu trong trình duyệt để chuẩn bị họp tuần. Chọn tuần và nhóm cục bộ để xem giờ khả dụng, giờ dự kiến đã phân bổ, người quá tải, ticket cần quyết định và số ticket chưa đồng bộ. Khi lọc nhóm, số giờ dùng để tính thiếu phân bổ và phân bổ trễ hạn chỉ lấy từ người trong nhóm; giờ do nhóm khác nhận được ghi riêng bên cạnh ticket. Danh sách cần quyết định gồm ticket thiếu phân bổ so với remaining Jira, chưa có estimate, phân bổ sau hạn, quá hạn hoặc chưa có người được giao. Nút **Xếp việc** cho phép chọn thành viên, ngày và số giờ trong tuần; allocation được kiểm tra sức chứa, lưu cục bộ và đánh dấu chờ đồng bộ. Có nút mở **Theo ticket** và **Lịch phân bổ** để chỉnh kế hoạch chi tiết; tuần và nhóm đã chọn được dùng chung với Capacity. Ghi chú mục tiêu, quyết định và vướng mắc lưu cục bộ theo site/tài khoản/tuần, không gửi lên Jira. Màn hình chỉ hiển thị 100 mục cần quyết định đầu tiên và cảnh báo nếu catalog Jira đã bị giới hạn; dữ liệu dự kiến không phải worklog thực tế.

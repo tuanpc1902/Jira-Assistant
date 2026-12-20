@@ -1,14 +1,18 @@
-# Review Optional adjustments — 2026-12-20
+# Review Optional adjustments - 2026-12-20
+
+## Đối chiếu lại naming với Nex Dev Assistant v0.3.0
+
+Nguồn đối chiếu: phần `FEATURE FLAG RULES` và `CONFIGURATION RULES` trong `src/sidepanel/sidepanel.js` của bản v0.3.0, cùng hai SQL mẫu KAN-1. Mẫu Flag là `ff.partner.user-login-history-date-range-filter.enabled` và dùng cùng key ở hai file ON/OFF; mẫu quy tắc Config đặt `v4` trước `url` và không có hậu tố `.enabled`. Bản nguồn yêu cầu tên nghiệp vụ, không lặp scope, không sửa key hiện hữu và không tự suy đoán scope hoặc giá trị. Prompt AI hiện chỉ nhận nội dung đã duyệt và trả tên ngắn; app không nối repo, không yêu cầu AI trả SQL và không chạy lại tự động. SQL tiếp tục do builder cục bộ sinh; procedure giữ cài đặt hiện hành vì template và SQL mẫu của bản gốc dùng tên procedure khác nhau.
 
 Phạm vi: source của `AssistantReview.tsx`, `configSuggestion.ts`, `ticketConfig.ts`, locale và stylesheet liên quan. Chỉ review, không sửa ứng dụng. Giữ nguyên working tree có sẵn.
 
 ## Phát hiện
 
-1. **P1 — Override cũ đi theo ticket mới.** `AssistantReview.tsx:200–201` chỉ thay issueKey và xóa issueSummary; kind, scope, name, value, valueType và description vẫn còn. Sau khi nạp lịch sử ticket A rồi chọn B, các giá trị của A được ưu tiên khi tạo SQL cho B (dòng 124–142); editingId cũng vẫn trỏ vào A nên có thể cập nhật nhầm mục lịch sử. Cần quy định reset các override gắn với ticket khi đổi ticket, đồng thời thoát chế độ sửa hoặc yêu cầu thao tác rõ ràng để đổi ticket của mục lịch sử.
-2. **P1 — Giá trị bị ẩn vẫn quyết định SQL.** Trường value/valueType chỉ hiện khi draft.kind là config (dòng 222), nhưng generate vẫn áp dụng chúng trong Auto (dòng 140–141). Chọn Config → SQL NULL → Auto, rồi tạo ticket Config có Default value: 30 vẫn tạo NULL. Cần dùng effective kind, làm rõ override đang có hiệu lực và reset/khôi phục có chủ đích khi đổi loại.
-3. **P2 — Auto Config không cho sửa giá trị trực tiếp.** Loại suy ra chỉ tồn tại trong generate, không cập nhật UI. Ticket nhận diện Config nhưng thiếu giá trị trả missingValue; phần chỉnh tay vẫn không hiện value/valueType cho đến khi người dùng tự chọn Configuration. Cần hiện loại đã nhận diện và trường tương ứng, tự mở phần cần bổ sung khi validation thất bại.
-4. **P2 — Value type được chọn có thể bị bỏ qua.** Dòng 141 dùng trạng thái ô value để quyết định cả type. Chọn string nhưng để value trống trong ticket có Default value: 30 vẫn sinh số 30. Cần trạng thái Auto riêng cho valueType hoặc theo dõi override của type độc lập với value.
-5. **P2 — Feedback và tổ chức form chưa rõ.** Tất cả lỗi nằm sau details (dòng 262–263), không gắn trường hoặc mở/focus nhóm lỗi. Có thể bỏ chọn mọi môi trường rồi mới bị báo lỗi khi tạo. Các trường summary/scope/name dùng hai cột nên name nằm lẻ hàng; Type nằm trong flex riêng và không cùng grid. Nên nhóm thông tin ticket, key, giá trị và đích triển khai; dùng lỗi tại trường, nút reset về dữ liệu ticket/default và chỉ báo trường đang override. Đây là đề xuất từ source, chưa kết luận hình ảnh render.
+1. **P1 - Override cũ đi theo ticket mới.** `AssistantReview.tsx:200–201` chỉ thay issueKey và xóa issueSummary; kind, scope, name, value, valueType và description vẫn còn. Sau khi nạp lịch sử ticket A rồi chọn B, các giá trị của A được ưu tiên khi tạo SQL cho B (dòng 124–142); editingId cũng vẫn trỏ vào A nên có thể cập nhật nhầm mục lịch sử. Cần quy định reset các override gắn với ticket khi đổi ticket, đồng thời thoát chế độ sửa hoặc yêu cầu thao tác rõ ràng để đổi ticket của mục lịch sử.
+2. **P1 - Giá trị bị ẩn vẫn quyết định SQL.** Trường value/valueType chỉ hiện khi draft.kind là config (dòng 222), nhưng generate vẫn áp dụng chúng trong Auto (dòng 140–141). Chọn Config → SQL NULL → Auto, rồi tạo ticket Config có Default value: 30 vẫn tạo NULL. Cần dùng effective kind, làm rõ override đang có hiệu lực và reset/khôi phục có chủ đích khi đổi loại.
+3. **P2 - Auto Config không cho sửa giá trị trực tiếp.** Loại suy ra chỉ tồn tại trong generate, không cập nhật UI. Ticket nhận diện Config nhưng thiếu giá trị trả missingValue; phần chỉnh tay vẫn không hiện value/valueType cho đến khi người dùng tự chọn Configuration. Cần hiện loại đã nhận diện và trường tương ứng, tự mở phần cần bổ sung khi validation thất bại.
+4. **P2 - Value type được chọn có thể bị bỏ qua.** Dòng 141 dùng trạng thái ô value để quyết định cả type. Chọn string nhưng để value trống trong ticket có Default value: 30 vẫn sinh số 30. Cần trạng thái Auto riêng cho valueType hoặc theo dõi override của type độc lập với value.
+5. **P2 - Feedback và tổ chức form chưa rõ.** Tất cả lỗi nằm sau details (dòng 262–263), không gắn trường hoặc mở/focus nhóm lỗi. Có thể bỏ chọn mọi môi trường rồi mới bị báo lỗi khi tạo. Các trường summary/scope/name dùng hai cột nên name nằm lẻ hàng; Type nằm trong flex riêng và không cùng grid. Nên nhóm thông tin ticket, key, giá trị và đích triển khai; dùng lỗi tại trường, nút reset về dữ liệu ticket/default và chỉ báo trường đang override. Đây là đề xuất từ source, chưa kết luận hình ảnh render.
 
 ## Kiểm tra thực sự đã chạy
 
@@ -34,3 +38,7 @@ Kiểm tra: `./node_modules/.bin/tsc --noEmit`; `node --test tests/assistantConf
 - Input/select thống nhất box-sizing, height/min-height 42px, font 14px, line-height, padding và border radius; select giữ vùng riêng cho chevron của theme.
 - Tách ba hàng nhãn/control/lỗi. Dùng CSS subgrid khi browser hỗ trợ để nhãn dài và lỗi không đẩy lệch control; browser cũ dùng hàng nhãn dự phòng hai dòng. Vùng nội dung hẹp giữ một cột và giảm padding fieldset.
 - `./node_modules/.bin/tsc --noEmit` và `git diff --check` đạt. Không chạy lại test nghiệp vụ vì chỉ thay markup/CSS. Chưa kiểm tra screenshot/render do không có Playwright/Chromium; cần kiểm tra trực quan VI/EN, nhãn dài, lỗi và vùng nội dung hẹp khi browser khả dụng. Không build.
+
+## Chọn loại cạnh Jira ticket
+
+Sau review, loại Flag / Config được chọn trực tiếp cạnh ô Jira ticket, mặc định Feature Flag; không còn chế độ tự suy loại hoặc trường Loại trùng trong Điều chỉnh tùy chọn. Đổi ticket giữ loại đang chọn nhưng đặt lại các điều chỉnh khác; đổi loại xóa value/valueType nhập tay; nạp lịch sử khôi phục loại đã lưu. Dữ liệu ticket vẫn được dùng để gợi ý scope, tên và giá trị, không tự ghi Jira. Kiểm tra: `tsc --noEmit`, 24 test Assistant, khóa VI/EN và `git diff --check` đạt. Chưa xem trực quan vì browser được chia sẻ không truy cập được; không build hoặc xác minh Jira thật.

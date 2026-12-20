@@ -1,3 +1,4 @@
+import { CatalogTicketInput } from './IssuePicker';
 import {
   useEffect,
   useMemo,
@@ -90,17 +91,27 @@ export function CapacityPlanner({
   openIssue,
   view,
   onViewChange,
+  focusActualComparison = false,
 }: {
   user: User | null;
   recentIssues: Issue[];
   openIssue: (key: string) => void;
   view: 'people' | 'work' | 'heatmap' | 'schedule';
   onViewChange: (view: 'people' | 'work' | 'heatmap' | 'schedule') => void;
+  focusActualComparison?: boolean;
 }) {
   const site = user?.site || 'offline';
   const storageKey = `ja-capacity-v1:${site}:${user?.id || 'local'}`;
   const filterStorageKey = `${storageKey}:filters`;
   const raw = useRef<string | null>(null);
+  const actualButton = useRef<HTMLButtonElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusActualComparison) return;
+    const button = actualButton.current;
+    if (button && !button.matches(':disabled')) button.focus();
+    else toolbar.current?.focus();
+  }, [focusActualComparison]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [blocked, setBlocked] = useState(false);
@@ -675,15 +686,6 @@ export function CapacityPlanner({
       ))}
     </>
   );
-  const issueOptions = (
-    <datalist id="capacity-issues">
-      {issues.map((i) => (
-        <option key={i.key} value={i.key}>
-          {i.title}
-        </option>
-      ))}
-    </datalist>
-  );
   const errorNotice = error && (
     <p className="warn cp-message" role="alert">
       {error}
@@ -735,7 +737,7 @@ export function CapacityPlanner({
         </label>
       )}
       <fieldset className="cp-controls" disabled={busy || blocked}>
-        <div className="cp-toolbar">
+        <div className="cp-toolbar" ref={toolbar} tabIndex={-1}>
           <nav aria-label={c('views')}>
             {(['people', 'work', 'heatmap', 'schedule'] as const).map((item) => (
               <button key={item} type="button" aria-pressed={view === item} onClick={() => onViewChange(item)}>
@@ -751,10 +753,10 @@ export function CapacityPlanner({
               <Users />
               {c('settings')}
             </button>
-              <button onClick={() => void loadActualComparison()} disabled={!user || !actualKeys.length}>
-                <RefreshCw />
-                {c('planActual')}
-              </button>
+            <button ref={actualButton} type="button" onClick={() => void loadActualComparison()} disabled={!user || !actualKeys.length}>
+              <RefreshCw />
+              {c('planActual')}
+            </button>
             <button onClick={exportPlan}>
               <Download />
               {c('export')}
@@ -934,10 +936,7 @@ export function CapacityPlanner({
                 {options([...new Set(issues.map((i) => i.parent).filter(Boolean))], parent)}
               </select>
             </label>
-            <label>
-              {c('query')}
-              <input value={query} onChange={(e) => setQuery(e.target.value)} />
-            </label>
+            <CatalogTicketInput issues={issues} type="search" labelText={c('query')} value={query} onChange={setQuery} />
             <label>{c('statusMode')}<select value={statusMode} onChange={(e) => setStatusMode(e.target.value as 'all' | 'open' | 'done')}><option value="all">{c('all')}</option><option value="open">{c('statusOpen')}</option><option value="done">{c('statusDone')}</option></select></label>
             <label className="cp-checkbox" title={plan.deliveredStatuses?.join(', ') || c('deliveredConfigureHint')}>
               <input
@@ -973,7 +972,7 @@ export function CapacityPlanner({
         </details>
       </fieldset>
       <CapacitySummary plan={plan} week={week} selection={selection} />
-      <CapacityFit plan={plan} week={week} busy={busy} blocked={blocked} onApply={commit} onError={setError} />
+      <CapacityFit plan={plan} issues={issues} week={week} busy={busy} blocked={blocked} onApply={commit} onError={setError} />
       {!members.length && (
         <div className="cp-empty">
           {plan.members.length ? c('noData') : c('emptyMembers')}
@@ -985,13 +984,12 @@ export function CapacityPlanner({
       {view === 'schedule' && <CapacityScheduleView plan={plan} members={members} weekDays={weekDays} fullMemberRows={fullMemberRows} rows={rows} issueMap={issueMap} busy={busy} blocked={blocked} user={user} setWeek={setWeek} move={move} editAllocation={editAllocation} openIssue={openIssue} addAllocation={addAllocation} zoom={zoom} setZoom={setZoom} collapsedGroups={collapsedGroups} setCollapsedGroups={setCollapsedGroups} />}
       <CapacityUnplanned unplanned={unplanned} latePlanned={latePlanned} busy={busy} blocked={blocked} memberCount={plan.members.length} view={view} user={user} onSuggest={() => setAssistOpen(true)} addAllocation={addAllocation} openIssue={openIssue} />
       <p className="muted cp-hint">{c('localNotice')}</p>
-      {issueOptions}
-      {draft && <CapacityAllocationDialog draft={draft} setDraft={setDraft} plan={plan} busy={busy} blocked={blocked} errorNotice={errorNotice} onSave={saveAllocation} onClose={() => setDraft(null)} onDelete={(id) => setConfirmDelete({ type: 'allocation', id })} />}
+      {draft && <CapacityAllocationDialog issues={issues} draft={draft} setDraft={setDraft} plan={plan} busy={busy} blocked={blocked} errorNotice={errorNotice} onSave={saveAllocation} onClose={() => setDraft(null)} onDelete={(id) => setConfirmDelete({ type: 'allocation', id })} />}
       {settings && <CapacitySettingsDialog plan={plan} week={week} user={user} busy={busy} blocked={blocked}
         error={error} notice={notice} onError={setError} onNotice={setNotice} onSave={commit} onOpenMember={openMember}
         onDelete={(type, id) => setConfirmDelete({ type, id })} onImport={file => void importPlan(file)}
         shared={{
-          issue: sharedIssue, incoming: incomingCalendar, publishConfirm,
+          issue: sharedIssue, issues, incoming: incomingCalendar, publishConfirm,
           busy, blocked, connected: !!user,
           changeIssue: issue => { setSharedIssue(issue); setIncomingCalendar(null); setPublishConfirm(false); },
           load: () => void loadSharedCalendar(), apply: applySharedCalendar,

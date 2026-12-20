@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { connect, Problem, search, week, type Session } from './client.ts';
 import { detail, mutate, report, sprintDetails } from './jira.ts';
 import { begin, finish, oauthConfig, receive } from './oauth.ts';
+import { aiProviderStatus, generateAiConfigName, listAiProviderModels, testAiProvider } from './aiProviders.ts';
 
 const port = 4317,
   host = '127.0.0.1';
@@ -104,6 +105,10 @@ createServer(async (req, res) => {
     const s = sessions.get(sid);
     if (s) s.lastSeen = Date.now();
     if (url === '/api/session') return send(s?.user ?? null);
+    if (url === '/api/ai-provider/status') return send(aiProviderStatus());
+    if (url === '/api/ai-provider/test') return send(await testAiProvider(b?.provider, b?.model));
+    if (url === '/api/ai-provider/models') return send(await listAiProviderModels(b?.provider));
+    if (url === '/api/ai-provider/config-name') return send(await generateAiConfigName(b?.provider, b?.model, b?.kind, b?.content));
     if (url === '/api/oauth/config') return send(await oauthConfig());
     if (url === '/api/oauth/start') {
       const flow = await begin(b.site);

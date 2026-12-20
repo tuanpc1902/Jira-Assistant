@@ -1,11 +1,3 @@
-.report-advanced-grid {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  min-width: 0;
-}
-
 .report-advanced-card {
   display: grid;
   align-content: start;
@@ -188,11 +180,6 @@
   .report-health-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .report-aging-controls { grid-template-columns: minmax(0, 1fr) minmax(110px, .7fr); }
   .report-aging-controls button { grid-column: 1 / -1; justify-self: start; }
-}
-
-@media (max-width: 760px) {
-  .report-advanced-grid { grid-template-columns: minmax(0, 1fr); }
-  .report-health-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 440px) {

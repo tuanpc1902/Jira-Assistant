@@ -4,16 +4,12 @@ import { tr } from './i18n';
 import { api, errorText, label, type Issue, type User } from './model';
 import { Kind, LoadingStatus, Modal } from './uiPrimitives';
 
-export function ticketSuggestions(issues: Issue[], value: string) {
-  const query = value.trim().toLowerCase();
-  if (!query) return [];
-  const matches = issues.filter((issue) => `${issue.key} ${issue.title}`.toLowerCase().includes(query));
-  const exact = matches.find((issue) => issue.key.toLowerCase() === query);
-  return (exact ? [exact, ...matches.filter((issue) => issue !== exact)] : matches).slice(0, 6);
-}
+import { ticketSuggestions, type TicketCandidate } from './ticketSuggestions';
+
+export { ticketSuggestions } from './ticketSuggestions';
 
 export function TicketSearchInput({
-  value, onChange, help, suggestions, onSelect, autoFocus, name, labelText, placeholder, maxLength, showWhenEmpty,
+  value, onChange, help, suggestions, onSelect, autoFocus, name, labelText, placeholder, maxLength, showWhenEmpty, type, required, pattern, disabled,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -26,11 +22,15 @@ export function TicketSearchInput({
   placeholder?: string;
   maxLength?: number;
   showWhenEmpty?: boolean;
+  type?: 'text' | 'search';
+  required?: boolean;
+  pattern?: string;
+  disabled?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(Boolean(showWhenEmpty));
   const [selected, setSelected] = useState(-1);
-  const visible = open && suggestions.length > 0;
+  const visible = !disabled && open && suggestions.length > 0;
   const active = visible ? suggestions[selected] : undefined;
 
   function choose(key: string) {
@@ -46,9 +46,13 @@ export function TicketSearchInput({
         <Search aria-hidden="true" />
         <input
           id={id}
+          type={type}
           name={name}
           placeholder={placeholder}
           maxLength={maxLength}
+          required={required}
+          pattern={pattern}
+          disabled={disabled}
           autoFocus={autoFocus}
           value={value}
           role="combobox"
@@ -56,7 +60,7 @@ export function TicketSearchInput({
           aria-autocomplete="list"
           aria-expanded={visible}
           aria-controls={visible ? `${id}-options` : undefined}
-          aria-describedby={`${id}-hint`}
+          aria-describedby={help ? `${id}-hint` : undefined}
           aria-activedescendant={active ? `${id}-option-${selected}` : undefined}
           onChange={(event) => {
             onChange(event.target.value);
@@ -84,7 +88,7 @@ export function TicketSearchInput({
           }}
         />
       </div>
-      <small id={`${id}-hint`} className="muted" aria-live="polite">{help}</small>
+      {help && <small id={`${id}-hint`} className="muted" aria-live="polite">{help}</small>}
       {visible && (
         <ul id={`${id}-options`} role="listbox" aria-label={tr('ticket:suggestions')} className="ticket-search-options">
           {suggestions.map((item, index) => (
@@ -100,6 +104,17 @@ export function TicketSearchInput({
   );
 }
 
+type CatalogTicketInputProps = Omit<Parameters<typeof TicketSearchInput>[0], 'suggestions' | 'onSelect' | 'help'> & {
+  issues: TicketCandidate[];
+  onSelect?: (key: string) => void;
+};
+
+export function CatalogTicketInput({ issues, onSelect, ...input }: CatalogTicketInputProps) {
+  return <TicketSearchInput {...input} help=""
+    suggestions={ticketSuggestions(issues, input.value).map((issue) => ({ ...issue, prefix: issue.key }))}
+    onSelect={onSelect ?? input.onChange} />;
+}
+
 export function Picker({
   issues,
   select,
@@ -111,49 +126,43 @@ export function Picker({
   user: User | null;
   close: () => void;
 }) {
-  const [q, setQ] = useState(''),
-    [found, setFound] = useState(issues),
-    [msg, setMsg] = useState(''),
-    [loading, setLoading] = useState(false);
+  const [q, setQ] = useState('');
+  const [response, setResponse] = useState<{ query: string; scope: string; items: Issue[]; error?: string } | null>(null);
+  const query = q.trim();
+  const scope = user?.scope;
+  const current = response?.query === query && response.scope === scope ? response : null;
+  const local = issues.filter((issue) => `${issue.key} ${issue.title}`.toLowerCase().includes(query.toLowerCase()));
+  const found = current && !current.error ? current.items : local;
+  const loading = Boolean(scope && query.length >= 2 && !current);
   useEffect(() => {
-    const query = q.trim();
-    if (!query || !user) {
-      setLoading(false);
-      setMsg('');
-      setFound(
-        issues.filter((i) => (i.key + ' ' + i.title).toLowerCase().includes(query.toLowerCase())),
-      );
-      return;
-    }
+    if (!scope || query.length < 2) return;
     let active = true;
-    setMsg('');
-    setLoading(true);
-    setFound([]);
     const id = setTimeout(() => {
       const jql = /^[a-z][a-z0-9_]*-\d+$/i.test(query)
         ? 'key = ' + query.toUpperCase()
         : 'summary ~ ' + JSON.stringify(query) + ' ORDER BY updated DESC';
-      api<{ items: Issue[] }>('issues', { scope: user.scope, jql })
-        .then((r) => {
-          if (active) {
-            setFound(r.items);
-            setMsg('');
-          }
+      api<{ items: Issue[] }>('issues', { scope, jql })
+        .then((result) => {
+          if (active) setResponse({ scope, query, items: result.items });
         })
-        .catch((e) => active && setMsg(errorText(e)))
-        .finally(() => { if (active) setLoading(false); });
+        .catch((error) => {
+          if (active) setResponse({ scope, query, items: [], error: errorText(error) });
+        });
     }, 420);
     return () => {
       active = false;
       clearTimeout(id);
     };
-  }, [q, user, issues]);
+  }, [query, scope]);
+  const suggestions = current?.items.length
+    ? ticketSuggestions([...current.items, ...local], '')
+    : ticketSuggestions(local, query);
   return (
     <Modal title={tr('ticket:choose')} close={close}>
       <TicketSearchInput autoFocus value={q} onChange={setQ} help={tr('ticket:searchExample')}
-        suggestions={ticketSuggestions(issues, q).map((issue) => ({ ...issue, prefix: issue.key }))}
+        suggestions={suggestions.map((issue) => ({ ...issue, prefix: issue.key }))}
         onSelect={(key) => {
-          const issue = issues.find((item) => item.key === key);
+          const issue = [...found, ...issues].find((item) => item.key === key);
           if (issue) select(issue);
         }} />
       <div className="list">
@@ -166,7 +175,9 @@ export function Picker({
             </span>
           </button>
         ))}
-        {loading ? <LoadingStatus label={tr('ticket:searching')} skeleton="list" /> : !found.length && <p className="muted">{msg || tr('ticket:none')}</p>}
+        {loading && <LoadingStatus label={tr('ticket:searching')} skeleton="list" />}
+        {current?.error && <p className="muted" role="status">{current.error}</p>}
+        {!loading && !current?.error && !found.length && <p className="muted">{tr('ticket:none')}</p>}
       </div>
     </Modal>
   );

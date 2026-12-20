@@ -73,8 +73,6 @@ export function getReportBreakdown(logs: Log[], issues: ReportIssueMetadata[], g
 }
 
 export type ReportFeaturesProps = {
-  logs: Log[];
-  issues: ReportIssueMetadata[];
   filters: Record<string, string>;
   columns: ReportColumn[];
   onApplyPreset: (preset: ReportPreset) => void;
@@ -83,13 +81,11 @@ export type ReportFeaturesProps = {
   locale?: 'vi' | 'en';
 };
 
-export function ReportFeatures({ logs, issues, filters, columns, onApplyPreset, onChangeColumns, onTargetsChange, locale = 'vi' }: ReportFeaturesProps) {
+export function ReportFeatures({ filters, columns, onApplyPreset, onChangeColumns, onTargetsChange, locale = 'vi' }: ReportFeaturesProps) {
   const copy = labels[locale];
   const [targets, setTargets] = useState(loadWorkdayTargets);
   const [presets, setPresets] = useState(loadReportPresets);
   const [presetName, setPresetName] = useState('');
-  const [group, setGroup] = useState<ReportBreakdown>('project');
-  const summary = useMemo(() => getReportBreakdown(logs.filter((log) => log.synced), issues, group), [logs, issues, group]);
   useEffect(() => saveWorkdayTargets(targets), [targets]);
   useEffect(() => onTargetsChange?.(targets), [targets, onTargetsChange]);
   useEffect(() => saveReportPresets(presets), [presets]);
@@ -115,9 +111,19 @@ export function ReportFeatures({ logs, issues, filters, columns, onApplyPreset, 
       {presets.map((preset) => <div className="report-feature-preset" key={preset.id}><button type="button" onClick={() => onApplyPreset(preset)}>{preset.name}</button><button type="button" aria-label={`${copy.remove} ${preset.name}`} onClick={() => setPresets((current) => current.filter((item) => item.id !== preset.id))}>{copy.remove}</button></div>)}
       <h3>{copy.columns}</h3><div className="report-feature-columns">{availableColumns.map((column) => <label key={column}><input type="checkbox" checked={columns.includes(column)} onChange={(event) => onChangeColumns(event.target.checked ? [...columns, column] : columns.filter((item) => item !== column))} />{copy[column]}</label>)}</div>
     </section>
-    <section className="workspace-card report-feature-card report-feature-breakdown">
+  </section>;
+}
+
+export function ReportBreakdownPanel({ logs, issues, locale = 'vi' }: {
+  logs: Log[];
+  issues: ReportIssueMetadata[];
+  locale?: 'vi' | 'en';
+}) {
+  const copy = labels[locale];
+  const [group, setGroup] = useState<ReportBreakdown>('project');
+  const summary = useMemo(() => getReportBreakdown(logs.filter((log) => log.synced), issues, group), [logs, issues, group]);
+  return <section className="workspace-card report-feature-card report-feature-breakdown">
       <div className="report-feature-heading"><h2>{copy.breakdown}</h2><select aria-label={copy.breakdown} value={group} onChange={(event) => setGroup(event.target.value as ReportBreakdown)}>{(['project', 'type', 'label', 'status'] as const).map((value) => <option key={value} value={value}>{copy[value]}</option>)}</select></div>
       {summary.length ? <div className="report-feature-table-wrap"><table><thead><tr><th>{copy[group]}</th><th>{copy.duration}</th><th>{copy.issue}</th></tr></thead><tbody>{summary.map((row) => <tr key={row.name}><td>{row.name}</td><td>{Math.floor(row.seconds / 3600)}h {Math.round(row.seconds % 3600 / 60)}m</td><td>{row.issues}</td></tr>)}</tbody></table></div> : <p className="muted">{copy.noData}</p>}
-    </section>
   </section>;
 }

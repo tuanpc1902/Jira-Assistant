@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { AssistantTicketPicker } from './AssistantTicketPicker';
 import { analyzeBug, bugCauses, fsLink, fsRequired, type BugTicket, type CauseKey, type TriageAnswer } from './bugTriage';
 import { tr } from './i18n';
 import { api, errorText, type Issue, type User } from './model';
@@ -92,8 +93,7 @@ export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = fals
   </div>;
 }
 
-export function BugTriageWorkspace({ user, issues }: { user: User | null; issues: Issue[] }) {
-  const suggestions = useId();
+export function BugTriageWorkspace({ user, issues, active }: { user: User | null; issues: Issue[]; active: boolean }) {
   const [input, setInput] = useState(user?.currentIssue ?? '');
   const [ticket, setTicket] = useState<BugTicket>();
   const [loading, setLoading] = useState(false);
@@ -101,17 +101,26 @@ export function BugTriageWorkspace({ user, issues }: { user: User | null; issues
   const request = useRef(0);
   const key = input.trim().toUpperCase();
 
-  async function load() {
+  function changeTicket(next: string) {
+    setInput(next);
+    if (next.trim().toUpperCase() === key) return;
+    request.current++;
+    setTicket(undefined);
+    setError('');
+    setLoading(false);
+  }
+
+  async function load(ticketKey: string) {
     const version = ++request.current;
     setError('');
     setTicket(undefined);
-    if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) {
+    if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(ticketKey)) {
       setError(tr('assistant:invalidTicket'));
       return;
     }
     setLoading(true);
     try {
-      const issue = user ? await api<Issue & BugTicket>('detail', { key, scope: user.scope }) : issues.find(item => item.key === key);
+      const issue = user ? await api<Issue & BugTicket>('detail', { key: ticketKey, scope: user.scope }) : issues.find(item => item.key === ticketKey);
       if (request.current !== version) return;
       if (issue) setTicket(issue);
       else setError(tr('triage:noTicket'));
@@ -123,17 +132,22 @@ export function BugTriageWorkspace({ user, issues }: { user: User | null; issues
   }
 
   return <div className="bug-triage">
-    <form className="bug-triage" onSubmit={event => { event.preventDefault(); void load(); }}>
-      <label>{tr('triage:ticket')}
-        <input value={input} list={suggestions} maxLength={80} placeholder="PROJ-123" onChange={event => {
-          request.current++;
-          setInput(event.target.value);
-          setTicket(undefined);
-          setError('');
-          setLoading(false);
-        }} />
-      </label>
-      <datalist id={suggestions}>{issues.map(issue => <option key={issue.key} value={issue.key} label={issue.title} />)}</datalist>
+    <form className="bug-triage" onSubmit={event => {
+      event.preventDefault();
+      if (key && !loading) void load(key);
+    }}>
+      <AssistantTicketPicker
+        active={active}
+        user={user}
+        issues={issues}
+        value={input}
+        onChange={changeTicket}
+        onSelect={selectedKey => {
+          setInput(selectedKey);
+          void load(selectedKey);
+        }}
+        actionHint={tr('triage:ticketLoadHint')}
+      />
       <button disabled={!key || loading}>{tr(loading ? 'triage:loading' : 'triage:load')}</button>
     </form>
     {error && <p role="alert">{error}</p>}

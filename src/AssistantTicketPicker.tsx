@@ -4,13 +4,15 @@ import { api, errorText, type Issue, type User } from './model';
 import { TicketSearchInput, ticketSuggestions } from './IssuePicker';
 
 export function AssistantTicketPicker({
-  user, issues, value, onChange, onSelect,
+  user, issues, value, onChange, onSelect, active = true, actionHint,
 }: {
   user: User | null;
   issues: Issue[];
   value: string;
   onChange: (value: string) => void;
   onSelect: (key: string) => void;
+  active?: boolean;
+  actionHint?: string;
 }) {
   const [remote, setRemote] = useState<{ query: string; issues: Issue[] } | null>(null);
   const [loadingQuery, setLoadingQuery] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export function AssistantTicketPicker({
 
   useEffect(() => {
     const version = ++request.current;
-    if (!user || (query.length > 0 && query.length < 2) || (query && selectedKey === query.toUpperCase())) {
+    if (!active || !user || (query.length > 0 && query.length < 2) || (query && selectedKey === query.toUpperCase())) {
       setLoadingQuery(null);
       setError('');
       return;
@@ -50,12 +52,15 @@ export function AssistantTicketPicker({
           if (request.current === version) setLoadingQuery(null);
         });
     }, 300);
-    return () => window.clearTimeout(timer);
-  }, [normalizedQuery, query, selectedKey, user?.scope]);
+    return () => {
+      request.current++;
+      window.clearTimeout(timer);
+    };
+  }, [active, normalizedQuery, query, selectedKey, user?.scope]);
 
   const suggestions = useMemo(() => {
     const local = query ? ticketSuggestions(issues, query) : issues
-      .filter((issue) => user && issue.assigneeInfo?.id === user.id && issue.category !== 'done')
+      .filter((issue) => !user || (issue.assigneeInfo?.id === user.id && issue.category?.toLowerCase() !== 'done'))
       .sort((a, b) => (Date.parse(b.updated || '') || 0) - (Date.parse(a.updated || '') || 0));
     const matches = remote?.query === normalizedQuery ? remote.issues : [];
     const byKey = new Map<string, Issue>();
@@ -82,7 +87,7 @@ export function AssistantTicketPicker({
             ? tr(suggestions.length ? 'assistant:ticketRecentHint' : 'assistant:ticketRecentEmpty')
             : query && suggestions.length === 0
             ? tr('assistant:ticketSearchEmpty')
-            : tr('assistant:ticketGenerateHint');
+            : actionHint ?? tr('assistant:ticketGenerateHint');
 
   return (
     <TicketSearchInput

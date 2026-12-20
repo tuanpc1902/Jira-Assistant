@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { tr } from './i18n';
+import { CatalogTicketInput } from './IssuePicker';
 import { type Issue } from './model';
 
 type EventDraft = { id: string; title: string; start: number; seconds: number; issue: string };
@@ -57,10 +58,9 @@ export function CalendarDraftImport({ issues, createDraft }: { issues: Issue[]; 
       const issue = issues.find((item) => item.key === event.issue);
       return <article className="calendar-import-event" key={event.id}>
         <div><strong>{event.title}</strong><small>{new Date(event.start).toLocaleString(document.documentElement.lang)} · {Math.round(event.seconds / 60)} min</small></div>
-        <select aria-label={tr('calendarImport:issue')} value={event.issue} onChange={(change) => setEvents((items) => items.map((row) => row.id === event.id ? { ...row, issue: change.target.value } : row))}>
-          <option value="">{tr('calendarImport:chooseIssue')}</option>
-          {issues.map((item) => <option key={item.key} value={item.key}>{item.key} · {item.title}</option>)}
-        </select>
+        <CatalogTicketInput issues={issues} value={event.issue} labelText={tr('calendarImport:issue')}
+          placeholder={tr('calendarImport:chooseIssue')}
+          onChange={(issue) => setEvents((items) => items.map((row) => row.id === event.id ? { ...row, issue } : row))} />
         <button disabled={!issue} onClick={() => { createDraft(issue!, event.start, event.seconds, event.title); setEvents((items) => items.filter((row) => row.id !== event.id)); }}>{tr('calendarImport:createDraft')}</button>
       </article>;
     })}

@@ -24,7 +24,7 @@ export type ConfigSuggestion = {
   files: SqlFile[];
   repositoryCommand: string;
 };
-type SuggestionError = 'missingScope' | 'invalidName' | 'invalidTicket' | 'missingValue' | 'invalidValue' | 'missingEnvironment' | 'invalidProcedure';
+type SuggestionError = 'missingScope' | 'keyScopeMismatch' | 'invalidName' | 'invalidTicket' | 'missingValue' | 'invalidValue' | 'missingEnvironment' | 'invalidProcedure';
 
 function kebabCase(text: string) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd')
@@ -34,6 +34,25 @@ function kebabCase(text: string) {
 export function scopeFromSummary(summary: string) {
   const marker = summary.match(/\[([A-Za-z0-9-]+)\]/)?.[1]?.toLowerCase() ?? '';
   return marker === 'psbo' ? 'partner' : marker;
+}
+
+export function parseConfigKey(value: string) {
+  const flag = /^ff\.([a-z0-9]+(?:-[a-z0-9]+)*)\.([a-z0-9]+(?:-[a-z0-9]+)*)\.enabled$/.exec(value);
+  if (flag) return { kind: 'flag' as const, scope: flag[1], name: flag[2] };
+  const config = /^config\.([a-z0-9]+(?:-[a-z0-9]+)*)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(value);
+  if (config) return { kind: 'config' as const, scope: config[1], name: config[2] };
+}
+
+function newKeyName(raw: string, scope: string, kind: ConfigKind) {
+  let name = kebabCase(raw);
+  const prefixes = scope === 'partner' ? ['partner-', 'psbo-'] : [scope + '-'];
+  for (let prefix = prefixes.find((item) => name.startsWith(item)); prefix;
+    prefix = prefixes.find((item) => name.startsWith(item))) {
+    name = name.slice(prefix.length);
+  }
+  if (kind === 'flag') name = name.replace(/(?:-(?:enabled|v\d+))+$/, '');
+  else name = name.replace(/-(url|endpoint|uri|path|format)-(v\d+)$/, '-$2-$1');
+  return name;
 }
 
 function sqlString(value: string) {
@@ -67,16 +86,22 @@ function buildRepositoryCommand(files: SqlFile[]) {
 }
 
 export function suggestConfig(input: ConfigInput): { suggestion: ConfigSuggestion } | { error: SuggestionError } {
+  const rawName = input.name.trim();
+  const existing = parseConfigKey(rawName);
+  if (/^(?:ff|config)\./i.test(rawName) && existing?.kind !== input.kind) return { error: 'invalidName' };
   const explicitScope = kebabCase(input.scope);
-  const scope = explicitScope === 'psbo' ? 'partner' : explicitScope || scopeFromSummary(input.issueSummary);
+  const normalizedScope = explicitScope === 'psbo' ? 'partner' : explicitScope;
+  if (existing && normalizedScope && existing.scope !== normalizedScope) return { error: 'keyScopeMismatch' };
+  const scope = normalizedScope || existing?.scope || scopeFromSummary(input.issueSummary);
   if (!scope) return { error: 'missingScope' };
   const issueKey = input.issueKey.trim().toUpperCase();
   if (issueKey && !/^[A-Z][A-Z0-9_]*-\d+$/.test(issueKey)) return { error: 'invalidTicket' };
-  const rawName = input.name.trim();
-  let name = kebabCase(rawName).replace(new RegExp(`^(?:${scope}${scope === 'partner' ? '|psbo' : ''})-`), '');
-  if (input.kind === 'config') name = name.replace(/-url-(v\d+)$/, '-$1-url');
+  const name = existing?.name ?? newKeyName(rawName, scope, input.kind);
   if (!name || name.length > 100 || /\b[A-Z][A-Z0-9_]*-\d+\b/.test(rawName) ||
       (issueKey && `-${name}-`.includes(`-${issueKey.toLowerCase()}-`))) return { error: 'invalidName' };
+  if (!existing && (name === scope || /^(?:feature|flag|config|configuration|setting|enabled|fix|update|change|misc|none)$/.test(name))) {
+    return { error: 'invalidName' };
+  }
 
   const environments = configEnvironments.filter((env) => input.environments.includes(env));
   if (!environments.length) return { error: 'missingEnvironment' };

@@ -36,11 +36,12 @@ export function LoadingStatus({ label, skeleton }: { label: string; skeleton?: '
   );
 }
 
-export function Modal({ title, close, children, footer }: {
+export function Modal({ title, close, children, footer, titleAction }: {
   title: string;
   close: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  titleAction?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -51,7 +52,7 @@ export function Modal({ title, close, children, footer }: {
   return (
     <dialog ref={ref} onCancel={(event) => { event.preventDefault(); close(); }} aria-label={title}>
       <div className="between modalhead">
-        <h2>{title}</h2>
+        {titleAction ? <div className="modal-title-with-action"><h2>{title}</h2>{titleAction}</div> : <h2>{title}</h2>}
         <button type="button" className="icon" onClick={close} aria-label={tr('common:close')}><X /></button>
       </div>
       <div className="modal-content">{children}</div>

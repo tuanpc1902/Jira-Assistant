@@ -2,17 +2,16 @@ import { inferTicketConfig, type ConfigTicket } from './ticketConfig.ts';
 import { scopeFromTeamValues, type AssistantDefaults } from './assistantConfig.ts';
 import type { ConfigInput, ConfigKind, ConfigValueType } from './configSuggestion.ts';
 
-export type ConfigDraft = Omit<ConfigInput, 'kind' | 'valueType'> & {
-  kind: ConfigKind | '';
+export type ConfigDraft = Omit<ConfigInput, 'valueType'> & {
   valueType: ConfigValueType | '';
 };
-export function newConfigDraft(defaults: AssistantDefaults, issueKey = ''): ConfigDraft {
+export function newConfigDraft(defaults: AssistantDefaults, issueKey = '', kind: ConfigKind = 'flag'): ConfigDraft {
   return {
-    kind: '', issueKey, issueSummary: '', scope: '', name: '', value: '', valueType: '',
+    kind, issueKey, issueSummary: '', scope: '', name: '', value: '', valueType: '',
     description: '', procedure: defaults.procedure, environments: [...defaults.environments],
   };
 }
-export function changeConfigKind(draft: ConfigDraft, kind: ConfigDraft['kind']): ConfigDraft {
+export function changeConfigKind(draft: ConfigDraft, kind: ConfigKind): ConfigDraft {
   return { ...draft, kind, value: '', valueType: '' };
 }
 export function inferConfigDraft(draft: ConfigDraft, ticket?: ConfigTicket) {
@@ -23,13 +22,12 @@ export function inferConfigDraft(draft: ConfigDraft, ticket?: ConfigTicket) {
     description: `${ticket?.description || ''}\n${draft.description.trim()}`,
   }, draft.kind);
 }
-export function resolveConfigDraft(draft: ConfigDraft, defaults: AssistantDefaults, ticket?: ConfigTicket & { devTeams?: string[] }): { input: ConfigInput } | { error: 'ticketRequired' | 'ambiguousKind' | 'missingKeyName' } {
+export function resolveConfigDraft(draft: ConfigDraft, defaults: AssistantDefaults, ticket?: ConfigTicket & { devTeams?: string[] }): { input: ConfigInput } | { error: 'ticketRequired' | 'missingKeyName' } {
   const title = draft.issueSummary.trim() || ticket?.title || '';
   if (!title) return { error: 'ticketRequired' };
   const inferred = inferConfigDraft(draft, ticket);
-  const kind = draft.kind || inferred.type;
-  if (!kind) return { error: 'ambiguousKind' };
-  const name = draft.name.trim() || inferred.name;
+  const kind = draft.kind;
+  const name = draft.name.trim() || inferred.existingKey || inferred.name;
   if (!name) return { error: 'missingKeyName' };
   return { input: {
     ...draft, kind, name,
@@ -43,7 +41,7 @@ export function resolveConfigDraft(draft: ConfigDraft, defaults: AssistantDefaul
 }
 
 export const configErrorFields: Record<string, string> = {
-  invalidTicket: 'issueKey', ticketRequired: 'issueSummary', ambiguousKind: 'kind',
-  missingKeyName: 'name', invalidName: 'name', missingScope: 'scope',
+  invalidTicket: 'issueKey', ticketRequired: 'issueSummary',
+  missingKeyName: 'name', invalidName: 'name', missingScope: 'scope', keyScopeMismatch: 'scope',
   missingValue: 'value', invalidValue: 'value', missingEnvironment: 'environments', invalidProcedure: 'procedure',
 };

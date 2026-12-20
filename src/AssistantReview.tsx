@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { FileCheck2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { FileCheck2, Sparkles } from 'lucide-react';
 import { tr } from './i18n';
 import { CommentReview } from './CommentReview';
 import { CopyText } from './AssistantCopyText';
@@ -8,11 +8,13 @@ import { api, errorText, type Issue, type User } from './model';
 import { text } from '../shared/jira';
 import { AssistantConfigAdjustments } from './AssistantConfigAdjustments';
 import { changeConfigKind, inferConfigDraft, newConfigDraft, resolveConfigDraft, type ConfigDraft } from './assistantConfigDraft';
-import { suggestConfig } from './configSuggestion';
+import { parseConfigKey, suggestConfig } from './configSuggestion';
 import { assistantStorageKeys, readAssistantDefaults, readAssistantHistory, type AssistantDefaults, type AssistantHistoryEntry } from './assistantConfig';
 import { AssistantDefaultsPanel } from './AssistantDefaultsPanel';
 import { AssistantConfigHistory } from './AssistantConfigHistory';
 import { AssistantTicketPicker } from './AssistantTicketPicker';
+import { AssistantAiNameDialog } from './AssistantAiNameDialog';
+import { AssistantEnvironmentConfirm } from './AssistantEnvironmentConfirm';
 import './assistant-review.css';
 
 export { CommentReview } from './CommentReview';
@@ -36,6 +38,8 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   const [pending, setPending] = useState(false);
   const [editingId, setEditingId] = useState('');
   const [storageError, setStorageError] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [confirmationDraft, setConfirmationDraft] = useState<ConfigDraft | null>(null);
   const requestId = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -54,6 +58,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   const currentIssue = preview?.key === issueKey ? preview : issues.find((item) => item.key === issueKey);
   const ticket = currentIssue ? { ...currentIssue, description: 'description' in currentIssue ? text(currentIssue.description) : '' } : undefined;
   const inferred = inferConfigDraft(draft, ticket);
+  const hasExistingKey = Boolean(inferred.existingKey || parseConfigKey(draft.name.trim()));
 
   useEffect(() => {
     if (!user || !/^[A-Z][A-Z0-9_]*-\d+$/.test(issueKey)) return;
@@ -86,7 +91,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
     if (issueKey.trim().toUpperCase() === draft.issueKey.trim().toUpperCase()) return;
     setEditingId('');
     setPreview(null);
-    changeDraft(newConfigDraft(defaults, issueKey));
+    changeDraft(newConfigDraft(defaults, issueKey, draft.kind));
   }
 
   function changeDefaults(next: AssistantDefaults) {
@@ -107,9 +112,8 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
     }
   }
 
-  async function generate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const key = draft.issueKey.trim().toUpperCase();
+  async function generate(proposalDraft: ConfigDraft) {
+    const key = proposalDraft.issueKey.trim().toUpperCase();
     const request = ++requestId.current;
     setResult(null);
     setError('');
@@ -125,7 +129,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
         : issues.find((item) => item.key === key);
       if (request !== requestId.current) return;
       if (issue) setPreview(issue);
-      const resolved = resolveConfigDraft(draft, defaults, issue ? {
+      const resolved = resolveConfigDraft(proposalDraft, defaults, issue ? {
         ...issue, description: 'description' in issue ? text(issue.description) : '',
       } : undefined);
       if ('error' in resolved) {
@@ -186,31 +190,61 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
         <span>{tr('assistant:editingHistory')}</span>
         <button type="button" onClick={cancelEdit}>{tr('common:cancel')}</button>
       </div>}
-      <form ref={formRef} onSubmit={(event) => void generate(event)}>
-        <AssistantTicketPicker
-          user={user}
-          issues={issues}
-          value={draft.issueKey}
-          onChange={changeTicket}
-          onSelect={changeTicket}
-        />
+      <form ref={formRef} onSubmit={(event) => { event.preventDefault(); if (!pending) setConfirmationDraft(draft); }}>
+        <div className="assistant-ticket-kind-row">
+          <AssistantTicketPicker
+            user={user}
+            issues={issues}
+            value={draft.issueKey}
+            onChange={changeTicket}
+            onSelect={changeTicket}
+          />
+          <label className="assistant-kind-field">
+            <span>{tr('assistant:configType')}</span>
+            <select value={draft.kind} onChange={(event) => changeDraft(changeConfigKind(draft, event.target.value as ConfigDraft['kind']))}>
+              <option value="flag">{tr('assistant:featureFlag')}</option>
+              <option value="config">{tr('assistant:configuration')}</option>
+            </select>
+          </label>
+        </div>
         <AssistantConfigAdjustments
           draft={draft}
           inferred={inferred}
           errorCode={errorCode}
           validationAttempt={validationAttempt}
           onChange={changeDraft}
-          onKindChange={(kind) => changeDraft(changeConfigKind(draft, kind))}
-          onReset={() => changeDraft(newConfigDraft(defaults, draft.issueKey))}
+          onReset={() => changeDraft(newConfigDraft(defaults, draft.issueKey, draft.kind))}
         />
         {error && <p className="warn" role="alert">{error}</p>}
-        <button className="button button-primary" disabled={pending}><FileCheck2 aria-hidden="true" />
-          {tr(pending ? 'assistant:readingTicket' : editingId ? 'assistant:updateProposal' : 'assistant:generate')}
-        </button>
+        <div className="assistant-config-actions">
+          <button type="submit" className="button button-primary" disabled={pending}><FileCheck2 aria-hidden="true" />
+            {tr(pending ? 'assistant:readingTicket' : editingId ? 'assistant:updateProposal' : 'assistant:generate')}
+          </button>
+          <button type="button" aria-haspopup="dialog" disabled={pending || hasExistingKey} onClick={() => setAiOpen(true)}>
+            <Sparkles aria-hidden="true" />{tr('aiProvider:createFromAi')}
+          </button>
+        </div>
+        {hasExistingKey && <p className="muted">{tr('aiProvider:existingConfigKey')}</p>}
       </form>
+      {aiOpen && <AssistantAiNameDialog kind={draft.kind}
+        title={draft.issueSummary.trim() || ticket?.title || ''}
+        description={draft.description.trim() || ticket?.description || ''}
+        hasExistingKey={hasExistingKey}
+        close={() => setAiOpen(false)}
+        apply={(name) => {
+          setAiOpen(false);
+          setConfirmationDraft({ ...draft, name });
+        }} />}
+      {confirmationDraft && <AssistantEnvironmentConfirm initial={confirmationDraft.environments}
+        close={() => setConfirmationDraft(null)} confirm={(environments) => {
+          const proposalDraft = { ...confirmationDraft, environments };
+          setConfirmationDraft(null);
+          setDraft(proposalDraft);
+          void generate(proposalDraft);
+        }} />}
       {suggestion && <div className="assistant-result">
         <strong role="status">{tr('assistant:suggestedConfig')}</strong>
-        <code>{suggestion.key}</code>
+        <code className="assistant-key-block">{suggestion.key}</code>
         <ol className="assistant-checklist">{suggestion.environments.map((env) => (
           <li key={env}>{env} · {tr(`assistant:env_${env}`)}</li>
         ))}</ol>
@@ -262,7 +296,7 @@ export function AssistantReview({ user, issues }: { user: User | null; issues: I
         </div>
         <CommentReview draft={draft} onApply={setDraft} editorRef={commentEditor} />
       </div>
-      <div hidden={mode !== 'triage'}><BugTriageWorkspace key={user?.scope} user={user} issues={issues} /></div>
+      <div hidden={mode !== 'triage'}><BugTriageWorkspace key={user?.scope} user={user} issues={issues} active={mode === 'triage'} /></div>
     </section>
   );
 }

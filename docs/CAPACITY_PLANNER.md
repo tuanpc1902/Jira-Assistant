@@ -36,7 +36,7 @@ Không cần Jira để tạo thành viên, phân bổ bằng mã ticket, lịch
 - **Gợi ý xếp lịch:** mở **Chưa lên lịch** rồi chọn **Gợi ý xếp lịch**. Chọn khoảng ngày, xem trước các slot theo năng lực còn lại và xác nhận để thêm phân bổ cục bộ. Gợi ý tôn trọng giờ khả dụng, tải hiện có, team đang chọn và ưu tiên ticket gần hạn/assignee khi phù hợp. Không vượt capacity; phần chưa xếp đủ và ticket chưa có estimate được liệt kê. Không ghi Jira tự động.
 - **Nhập Jira Group:** trong **Thành viên & giờ làm**, tìm group Jira, tải roster active, kiểm tra danh sách rồi nhập vào tên team cục bộ. Người đã có trong plan được cập nhật tên/avatar/team; giờ làm, nghỉ và phân bổ hiện có được giữ. Tối đa 1.000 người mỗi lần, phần xem trước tối đa 100. Jira chỉ được đọc; membership không thay đổi. Jira cần cấp global permission **Browse users and groups** cho tài khoản hiện tại. Xem [Jira Groups API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-groups/).
 - **Dev Delivered:** chọn một hay nhiều status hiện có trong metadata ticket đã tải. Bộ lọc **Chỉ Dev Delivered** chỉ giữ ticket có một status được chọn; không tự suy luận từ Jira status category hoặc custom field.
-- **Kế hoạch và thực tế:** bấm nút trên thanh Capacity để tải worklog của tối đa 100 ticket trong catalog/bộ lọc hiện tại, ưu tiên ticket có allocation trong tuần. Bảng tổng hợp giờ dự kiến và worklog thực tế theo accountId/ticket, kèm chênh lệch `thực tế - dự kiến`. Người thực hiện cần có trong roster đang lọc để hiện trong bảng. Đây là truy vấn đọc; không thay đổi Jira, allocation hay worklog. Nếu cần thêm ticket, thu hẹp bộ lọc rồi tải lại.
+- **Kế hoạch và thực tế:** mở trực tiếp trong Capacity hoặc qua **Báo cáo → Tiến độ Jira**. Lối tắt chỉ chuyển màn hình và giữ phạm vi Capacity đang lưu; bấm nút trên thanh Capacity để tải worklog của tối đa 100 ticket trong catalog/bộ lọc hiện tại, ưu tiên ticket có allocation trong tuần. Bảng tổng hợp giờ dự kiến và worklog thực tế theo accountId/ticket, kèm chênh lệch `thực tế - dự kiến`. Người thực hiện cần có trong roster đang lọc để hiện trong bảng. Đây là truy vấn đọc; không thay đổi Jira, allocation hay worklog. Nếu cần thêm ticket, thu hẹp bộ lọc rồi tải lại.
 
 ## Bốn màn hình
 
@@ -66,6 +66,7 @@ Không cần Jira để tạo thành viên, phân bổ bằng mã ticket, lịch
 - Timeline theo người và ngày; có giờ theo ngày/tuần, thẻ ticket, note, trạng thái, hạn Jira và fix version.
 - Thêm phân bổ ở ô ngày, bấm thẻ để sửa hoặc kéo thẻ sang người/ngày khác. Sửa qua modal là lựa chọn tương đương cho bàn phím/thiết bị không kéo thả.
 - Chọn khoảng ngày để tạo nhiều phân bổ, số giờ nhập là **mỗi ngày**. Tùy chọn chỉ ngày làm việc bỏ qua các ngày capacity bằng 0.
+- Trong hộp thoại thêm phân bổ, tìm ticket bằng mã hoặc tiêu đề; danh sách gợi ý hiển thị đủ chiều rộng của form để đọc mã và tên ticket.
 - Đổi độ rộng ngày, về tuần hiện tại, xem mốc Release/QAT/UAT do người dùng đặt trong thiết lập.
 - Unplanned liệt kê thời lượng remaining chưa được phân bổ từ đầu tuần đang xem trở đi; ticket không có remaining được ghi rõ chưa có estimate, không tự đoán thời lượng.
 - Chọn **Mở chi tiết Jira** để cập nhật trường hoặc workflow qua màn hình ticket hiện có. Tải lại metadata planner sau khi sửa Jira.
@@ -138,7 +139,7 @@ Chưa xác nhận bằng site Jira thật và extension đã cài. Người dùn
 - Chưa chạy test unit/UI, browser, build hoặc Jira thật. Cần xác nhận quyền đọc worklog team trên site và view/edit property ticket neo. Extension chỉ cho phép đọc author worklog đầy đủ trong request đối chiếu; phía client trả về tổng giây theo accountId/ticket, không gửi ghi chú vào bảng.
 - Allocation/capacity calendar có revision check nhưng Jira không cung cấp compare-and-swap; ghi đồng thời vẫn có race. User tự build/reload extension theo quy ước repo.
 
-## Rà soát luồng planning — 2026-12-19
+## Rà soát luồng planning - 2026-12-19
 
 - Có thêm view **Theo ticket / Work** cho ticket trong catalog: remaining Jira, giờ đã phân bổ từ đầu tuần đang chọn, phần thiếu, hạn và cảnh báo phân bổ sau hạn. Có thể bắt đầu thêm phân bổ ngay từ hàng ticket. View này dựa trên catalog hiện đã tải, không tự tìm toàn bộ Jira.
 - JQL Planning mặc định gồm ticket chưa Done kể cả ticket chưa giao. Hai nút preset Planning và Review chỉ điền JQL; cần bấm **Tải từ Jira** để thay catalog. Dòng trạng thái hiển thị JQL đã tải, số ticket, thời điểm tải và cảnh báo khi JQL trên form khác bản đã tải. Bộ lọc đã lưu cũng cần tải lại khi đổi phạm vi Jira.
@@ -153,7 +154,7 @@ Kiểm tra source task này: `node --test tests/capacity.test.ts tests/assigneeW
 
 People, Work, Heatmap và Schedule là bốn mục trong điều hướng chính; không còn thanh tab nội bộ. Đổi giữa bốn mục giữ nguyên dữ liệu kế hoạch và bộ lọc trong phiên đang mở; trang đang chọn được khôi phục sau khi tải lại theo cơ chế Dashboard. Các hộp thoại cấu hình/dữ liệu vẫn nằm trong thành phần Capacity dùng chung.
 
-### Bộ lọc Capacity — 2026-12-19
+### Bộ lọc Capacity - 2026-12-19
 
 - **Nguồn Jira** gồm JQL và Dev Team Jira; chỉ đổi catalog khi chọn **Tải phạm vi Jira**. Dòng trạng thái cho biết nguồn cục bộ, backup, metadata Jira hay ticket+kế hoạch Jira, truy vấn đã tải, thời điểm và giới hạn. Khi form khác dữ liệu đã tải hoặc nguồn mới chỉ là metadata, banner yêu cầu tải đầy đủ. Tự phát hiện Dev Team chỉ tải metadata; không xác nhận allocation Jira.
 - **Người** gồm team cục bộ, tìm người và chỉ quá tải. Work, Unplanned, Schedule và đối chiếu đều dùng cùng phạm vi người. Ticket có assignee thuộc phạm vi hoặc đã phân bổ cho người trong phạm vi được giữ. Khi đang lọc người, ticket chưa giao chỉ hiện nếu bật **Gồm ticket chưa giao của phạm vi Jira**, hoặc đã có phân bổ cho người trong phạm vi. Khi không lọc người, toàn bộ ticket của catalog được xem.

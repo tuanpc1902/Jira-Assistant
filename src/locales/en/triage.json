@@ -5,7 +5,7 @@
   "analyze": "Analyze evidence",
   "apply": "Apply to field",
   "applied": "Field filled. Jira has not been updated.",
-  "ticket": "Jira ticket",
+  "ticketLoadHint": "Choose a suggestion to load it, or enter a key and select Load ticket.",
   "load": "Load ticket",
   "loading": "Loading ticket…",
   "noTicket": "Ticket not found in the local list. You can still analyze pasted evidence.",

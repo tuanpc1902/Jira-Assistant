@@ -6,7 +6,7 @@
   "description": "__MSG_description__",
   "permissions": [
     "activeTab",
-    "optional_host_permissions"
+    "storage"
   ],
   "background": {
     "service_worker": "launch.js"
@@ -27,10 +27,13 @@
     "128": "assets/sindri-128.png"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https://*.atlassian.net; img-src 'self' data: https://*.atlassian.net https://*.prod.public.atl-paas.net; base-uri 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https://*.atlassian.net https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com; img-src 'self' data: https://*.atlassian.net https://*.prod.public.atl-paas.net; base-uri 'none'"
   },
   "default_locale": "vi",
   "optional_host_permissions": [
-    "https://*.atlassian.net/*"
+    "https://*.atlassian.net/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.anthropic.com/*",
+    "https://api.openai.com/*"
   ]
 }
