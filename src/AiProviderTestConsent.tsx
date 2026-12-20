@@ -1,3 +1,4 @@
+import { CopyableCode } from './CopyableText';
 import { useState, type ReactNode } from 'react';
 import { aiProviderOrigins, type AiProvider } from '../shared/aiProviderProbe';
 import { tr } from './i18n';
@@ -36,8 +37,8 @@ export function AiProviderTestConsent({ id, model, disabled, busy, onConfirm, be
         <div className="ai-provider-confirm">
           <p>{tr(listing ? 'aiProvider:listDisclosure' : 'aiProvider:testDisclosure')}</p>
           <dl>
-            <dt>{tr('aiProvider:destination')}</dt><dd><code>{aiProviderOrigins[id]}</code></dd>
-            {!listing && <><dt>{tr('aiProvider:modelLabel')}</dt><dd><code>{model.trim()}</code></dd></>}
+            <dt>{tr('aiProvider:destination')}</dt><dd><CopyableCode>{aiProviderOrigins[id]}</CopyableCode></dd>
+            {!listing && <><dt>{tr('aiProvider:modelLabel')}</dt><dd><CopyableCode>{model.trim()}</CopyableCode></dd></>}
           </dl>
           <div className="ai-provider-actions">
             <button type="button" className="button button-primary" onClick={() => {

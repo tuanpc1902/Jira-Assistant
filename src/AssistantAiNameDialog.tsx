@@ -1,3 +1,4 @@
+import { CopyableCode, CopyableTextarea } from './CopyableText';
 import { useEffect, useRef, useState } from 'react';
 import { aiConfigContentLimit, suggestAiConfigName, type AiConfigKind } from '../shared/aiConfigName';
 import { reviewAiComment, type AiCommentContext } from '../shared/aiCommentReview';
@@ -112,8 +113,8 @@ function AssistantAiDialog(props: DialogActions & (
       {review ? <section className="ai-provider-confirm">
         <p>{tr(props.mode === 'config' ? 'aiProvider:generationDisclosure' : 'aiProvider:reviewEnglishDisclosure')}</p>
         <dl>
-          <dt>{tr('aiProvider:destination')}</dt><dd><code>{aiProviderOrigins[review.id]}</code></dd>
-          <dt>{tr('aiProvider:modelLabel')}</dt><dd><code>{review.model}</code></dd>
+          <dt>{tr('aiProvider:destination')}</dt><dd><CopyableCode>{aiProviderOrigins[review.id]}</CopyableCode></dd>
+          <dt>{tr('aiProvider:modelLabel')}</dt><dd><CopyableCode>{review.model}</CopyableCode></dd>
           {props.mode === 'config'
             ? <><dt>{tr('assistant:configType')}</dt><dd>{kindLabel}</dd></>
             : <><dt>{tr('aiProvider:writingContext')}</dt><dd>{tr(`aiProvider:commentContext_${review.context}`)}</dd></>}
@@ -139,11 +140,11 @@ function AssistantAiDialog(props: DialogActions & (
       {error && <p className="warn" role="alert">{tr(error)}</p>}
       {result && (props.mode === 'config' ? <section className="assistant-ai-result">
         <p>{tr('assistant:featureName')}</p>
-        <code className="assistant-key-block">{result.text}</code>
+        <CopyableCode block className="assistant-key-block">{result.text}</CopyableCode>
         <button type="button" className="button button-primary" disabled={hasExistingKey} onClick={() => apply(result.text)}>{tr('aiProvider:applyName')}</button>
       </section> : <section className="assistant-ai-result assistant-ai-comment-result">
-        <label>{tr('aiProvider:reviewedInput')}<textarea readOnly rows={4} value={result.approved.content} /></label>
-        <label>{tr('aiProvider:reviewedOutput')}<textarea readOnly rows={5} value={result.text} /></label>
+        <label>{tr('aiProvider:reviewedInput')}<CopyableTextarea rows={4} value={result.approved.content} /></label>
+        <label>{tr('aiProvider:reviewedOutput')}<CopyableTextarea rows={5} value={result.text} /></label>
         {(result.approved.hostsRedacted || result.text.includes('[HOST]')) && <p className="muted">{tr('aiProvider:restoreHostnames')}</p>}
         <div className="ai-provider-actions">
           <button type="button" className="button button-primary" onClick={() => apply(result.text)}>{tr('aiProvider:applyReview')}</button>

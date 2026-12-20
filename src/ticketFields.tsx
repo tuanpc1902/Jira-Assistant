@@ -1,3 +1,4 @@
+import { CopyableCode, CopyablePre } from './CopyableText';
 import { useState } from "react";
 import { TicketUserInput } from "./TicketUserInput";
 import type { ReactNode } from "react";
@@ -25,7 +26,7 @@ export function JiraContent({ value }: { value: unknown }) {
         else if (mark.type === "em") child = <em key={key}>{child}</em>;
         else if (mark.type === "strike") child = <s key={key}>{child}</s>;
         else if (mark.type === "underline") child = <u key={key}>{child}</u>;
-        else if (mark.type === "code") child = <code key={key}>{child}</code>;
+        else if (mark.type === "code") child = <CopyableCode key={key} text={String(node.text || "")}>{child}</CopyableCode>;
         else if (mark.type === "link") {
           const href = String(mark.attrs?.href || "");
           if (/^https?:\/\//i.test(href))
@@ -38,6 +39,7 @@ export function JiraContent({ value }: { value: unknown }) {
       }
       return child;
     }
+    if (node.type === "codeBlock") return <CopyablePre key={key} text={(node.content || []).map((item: { text?: string }) => item.text || '').join('')} />;
     const children = (node.content || []).map((item: unknown, index: number) =>
       render(item, `${key}-${index}`),
     );

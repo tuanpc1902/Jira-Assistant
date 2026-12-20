@@ -36,5 +36,6 @@
   "send": "Send",
   "times": "times",
   "notificationsWaiting": "notifications waiting",
-  "viewTimesheet": "View timesheet"
+  "viewTimesheet": "View timesheet",
+  "copy": "Copy"
 }

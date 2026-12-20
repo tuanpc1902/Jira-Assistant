@@ -1,3 +1,4 @@
+import { CopyableInput } from './CopyableText';
 import { useEffect, useId, useRef, useState } from 'react';
 import { tr } from './i18n';
 import { configEnvironments } from './configSuggestion';
@@ -58,7 +59,7 @@ export function AssistantConfigAdjustments({ draft, inferred, errorCode, validat
               {(['string', 'number', 'boolean', 'null'] as const).map((type) => <option key={type} value={type}>{tr(`assistant:value_${type}`)}</option>)}
             </select></label>
             <label className="assistant-adjustment-field"><span>{tr('assistant:configValue')}</span>
-              {valueType === 'null' ? <input data-config-field="value" value="SQL NULL" readOnly aria-invalid={invalid('value')} aria-describedby={invalid('value') ? `${id}-value-error` : undefined} /> : valueType === 'boolean' ? <select data-config-field="value" aria-invalid={invalid('value')} aria-describedby={invalid('value') ? `${id}-value-error` : undefined} value={draft.value} onChange={(e) => onChange({ value: e.target.value })}>
+              {valueType === 'null' ? <CopyableInput data-config-field="value" value="SQL NULL" aria-invalid={invalid('value')} aria-describedby={invalid('value') ? `${id}-value-error` : undefined} /> : valueType === 'boolean' ? <select data-config-field="value" aria-invalid={invalid('value')} aria-describedby={invalid('value') ? `${id}-value-error` : undefined} value={draft.value} onChange={(e) => onChange({ value: e.target.value })}>
                 <option value="">{tr('assistant:fromTicket')}{inferred.value ? ` (${inferred.value})` : ''}</option><option value="false">false</option><option value="true">true</option>
               </select> : <input data-config-field="value" aria-invalid={invalid('value')} aria-describedby={invalid('value') ? `${id}-value-error` : undefined} value={draft.value} placeholder={inferred.value || tr('assistant:fromTicket')} maxLength={2000} onChange={(e) => onChange({ value: e.target.value })} />}
               {error('value')}

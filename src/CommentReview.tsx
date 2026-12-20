@@ -1,3 +1,4 @@
+import { CopyableTextarea } from './CopyableText';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { FileCheck2, Sparkles } from 'lucide-react';
 import { tr } from './i18n';
@@ -64,11 +65,11 @@ export function CommentReview({ draft, onApply, editorRef, jira = false }: {
           <div className="assistant-comment-preview">
             <div className="assistant-comment-preview-field">
               <label htmlFor={`${resultId}-original`}>{tr('assistant:originalDraft')}</label>
-              <textarea id={`${resultId}-original`} rows={8} readOnly value={draft} />
+              <CopyableTextarea id={`${resultId}-original`} rows={8} value={draft} />
             </div>
             <div className="assistant-comment-preview-field">
               <label htmlFor={`${resultId}-formatted`}>{tr('assistant:formattedDraft')}</label>
-              <textarea id={`${resultId}-formatted`} rows={8} readOnly value={result.suggested} />
+              <CopyableTextarea id={`${resultId}-formatted`} rows={8} value={result.suggested} />
             </div>
           </div>
           {onApply && <button type="button" onClick={apply}>{tr('assistant:applyDraft')}</button>}

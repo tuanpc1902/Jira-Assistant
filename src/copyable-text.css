@@ -1,0 +1,53 @@
+.copyable-code {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: baseline;
+  cursor: copy;
+}
+.copyable-code > code { min-width: 0; overflow-wrap: anywhere; }
+.copyable-code.copyable-block { display: flex; width: 100%; }
+.copyable-block > code { width: 100%; padding-inline-end: 42px; }
+.copyable-field, .copyable-pre {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.copyable-field > :is(input, textarea) { box-sizing: border-box; width: 100%; padding-inline-end: 42px; cursor: copy; }
+.copyable-pre pre { padding-inline-end: 44px; cursor: copy; }
+.copyable-code .copy-control,
+.copyable-field .copy-control,
+.copyable-pre .copy-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 5px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.copyable-code.copyable-block > .copy-control,
+.copyable-field > .copy-control,
+.copyable-pre > .copy-control { position: absolute; inset-inline-end: 6px; inset-block-start: 6px; }
+.copyable-field:not(.copyable-multiline) > .copy-control { inset-block-start: 50%; transform: translateY(-50%); }
+.copyable-code .copy-control svg,
+.copyable-field .copy-control svg,
+.copyable-pre .copy-control svg { width: 16px; height: 16px; flex: none; }
+:is(.copyable-code, .copyable-field, .copyable-pre) .copy-control:hover:enabled { background: var(--accent-soft); color: var(--text); }
+:is(.copyable-code, .copyable-field, .copyable-pre) .copy-control[data-copy-state='copied'] { color: var(--success); }
+:is(.copyable-code, .copyable-field, .copyable-pre) .copy-control[data-copy-state='error'] { color: var(--danger); }
+.copy-control:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.copy-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

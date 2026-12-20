@@ -1,3 +1,4 @@
+import { CopyableCode } from './CopyableText';
 import { useEffect, useId, useState } from 'react';
 import { Info, Sparkles, Sun, Terminal } from 'lucide-react';
 import { isExtension } from './browserJira';
@@ -106,7 +107,7 @@ export function AiProviderSettings() {
               <div><dt>{tr('aiProvider:keyLabel')}</dt><dd>{tr(!entry ? 'aiProvider:unknown' : entry.hasKey ? 'aiProvider:keyOnServer' : 'aiProvider:keyMissing')}</dd></div>
             </dl>
             {entry?.issue && <p className="warn" role="status">{tr(entry.issue)}</p>}
-            <small><code>{key}</code> · <code>{model}</code></small>
+            <small><CopyableCode>{key}</CopyableCode> · <CopyableCode>{model}</CopyableCode></small>
           </div>
           {choices && <AiProviderModelPicker list={choices} model={modelForTest} disabled={testing !== null}
             onChange={(value) => {

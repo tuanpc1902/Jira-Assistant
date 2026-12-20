@@ -313,7 +313,8 @@ html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: min
   align-content: end;
   overflow-wrap: anywhere;
 }
-.assistant-adjustment-fields > .assistant-adjustment-field > :is(input, select) {
+.assistant-adjustment-fields > .assistant-adjustment-field > :is(input, select),
+.assistant-adjustment-fields > .assistant-adjustment-field > .copyable-field > input {
   box-sizing: border-box;
   display: block;
   width: 100%;

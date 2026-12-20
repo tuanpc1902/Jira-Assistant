@@ -1,3 +1,4 @@
+import { CopyableCode } from './CopyableText';
 import { tr } from './i18n';
 import { useState, useEffect } from 'react';
 import { Cloud, Copy, FileSpreadsheet, RefreshCw, ExternalLink } from 'lucide-react';
@@ -70,10 +71,10 @@ export function OAuth({ close }: { close: () => void }) {
             {config && (
               <>
                 <p className="muted">
-                  {tr('connect:request')} <code>.env</code> {tr('connect:local')}
+                  {tr('connect:request')} <CopyableCode>.env</CopyableCode> {tr('connect:local')}
                 </p>
                 <small>Callback URL</small>
-                <code>{config.callback}</code>
+                <CopyableCode>{config.callback}</CopyableCode>
                 <button
                   type="button"
                   className="plain"

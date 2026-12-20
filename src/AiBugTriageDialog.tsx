@@ -1,3 +1,4 @@
+import { CopyableCode } from './CopyableText';
 import { useEffect, useRef, useState } from 'react';
 import {
   aiTriageContentLimit, aiTriageFsLimit, analyzeBugWithAi, type AiTriageResult,
@@ -142,8 +143,8 @@ export function AiBugTriageDialog({ ticket, extra, close, apply, canApply, loadC
       {preview ? <section className="ai-provider-confirm">
         <p>{tr('triage:aiDisclosure')}</p>
         <dl>
-          <dt>{tr('aiProvider:destination')}</dt><dd><code>{aiProviderOrigins[preview.choice.id]}</code></dd>
-          <dt>{tr('aiProvider:modelLabel')}</dt><dd><code>{preview.choice.model}</code></dd>
+          <dt>{tr('aiProvider:destination')}</dt><dd><CopyableCode>{aiProviderOrigins[preview.choice.id]}</CopyableCode></dd>
+          <dt>{tr('aiProvider:modelLabel')}</dt><dd><CopyableCode>{preview.choice.model}</CopyableCode></dd>
           <dt>{tr('triage:aiContent')}</dt><dd><pre>{preview.content}</pre></dd>
           {preview.fsExcerpt && <><dt>{tr('triage:aiFsExcerpt')}</dt><dd><pre>{preview.fsExcerpt}</pre></dd></>}
         </dl>

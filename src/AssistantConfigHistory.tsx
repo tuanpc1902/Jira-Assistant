@@ -1,3 +1,4 @@
+import { CopyableCode } from './CopyableText';
 import { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { tr } from './i18n';
@@ -29,7 +30,7 @@ export function AssistantConfigHistory({
               <article className="assistant-history-item" key={entry.id}>
                 <div className="assistant-history-content">
                   <div className="assistant-history-key">
-                    <code>{entry.suggestion.key}</code>
+                    <CopyableCode>{entry.suggestion.key}</CopyableCode>
                     <span>{tr(entry.input.kind === 'flag' ? 'assistant:featureFlag' : 'assistant:configuration')}</span>
                   </div>
                   <strong>{entry.input.issueKey ? `${entry.input.issueKey} · ` : ''}{entry.input.issueSummary || tr('assistant:manualProposal')}</strong>

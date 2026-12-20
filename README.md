@@ -4,6 +4,8 @@
 
 Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết kiến trúc, trạng thái task, giới hạn đã biết và cách cập nhật ghi chú sau mỗi thay đổi.
 
+Các đoạn mã, SQL/lệnh tạo file và ô chỉ đọc có icon sao chép bên trong. Bấm nội dung hoặc icon để copy; khi thành công, icon đổi thành dấu xác nhận trong 2 giây. Nếu clipboard bị chặn, icon báo lỗi và có thể bấm để thử lại. Nút copy hỗ trợ bàn phím; ô nhập chỉnh sửa vẫn dùng để nhập liệu.
+
 ## Kế hoạch nguồn lực
 
 **Kế hoạch Capacity** có một mục điều hướng với bốn tab trong cùng trang: **Theo người (People)**, **Theo ticket (Work)**, **Bản đồ tải (Heatmap)** và **Lịch phân bổ (Schedule)**. Mỗi lần chỉ hiển thị một view; bộ lọc và dữ liệu phân bổ được dùng chung khi chuyển tab. Tải ticket theo JQL, đặt giờ làm/ngày nghỉ từng thành viên, thêm hoặc kéo chuyển phân bổ và kiểm tra khả năng nhận thêm việc. Có thể lưu bộ lọc, nhập roster từ Jira Group vào team cục bộ, chọn trạng thái **Dev Delivered**, hoặc tạo gợi ý xếp lịch từ ticket chưa lên lịch; gợi ý phải xem trước và xác nhận, chỉ lưu thành kế hoạch cục bộ. Màn hình đối chiếu so sánh allocation dự kiến với worklog Jira thực tế cho tối đa 100 ticket trong tuần. Có thể chia sẻ roster, giờ làm, ngày nghỉ, mốc và mapping trạng thái qua issue property trên một ticket Jira được chọn; allocation vẫn được đồng bộ theo từng ticket. Kế hoạch dự kiến không tạo worklog. Cấu hình có xuất/nhập bản sao JSON.

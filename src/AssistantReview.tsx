@@ -1,8 +1,8 @@
+import { CopyableCode, CopyablePre } from './CopyableText';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FileCheck2, Sparkles } from 'lucide-react';
 import { tr } from './i18n';
 import { CommentReview } from './CommentReview';
-import { CopyText } from './AssistantCopyText';
 import { BugTriageWorkspace } from './BugTriagePanel';
 import { api, errorText, type Issue, type User } from './model';
 import { text } from '../shared/jira';
@@ -244,21 +244,19 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
         }} />}
       {suggestion && <div className="assistant-result">
         <strong role="status">{tr('assistant:suggestedConfig')}</strong>
-        <code className="assistant-key-block">{suggestion.key}</code>
+        <CopyableCode block className="assistant-key-block">{suggestion.key}</CopyableCode>
         <ol className="assistant-checklist">{suggestion.environments.map((env) => (
           <li key={env}>{env} · {tr(`assistant:env_${env}`)}</li>
         ))}</ol>
         {suggestion.files.map((file) => (
           <div className="assistant-control" key={file.path}>
-            <strong><code>{file.path}</code></strong>
-            <pre>{file.contents}</pre>
-            <CopyText key={file.contents} text={file.contents} />
+            <strong><CopyableCode>{file.path}</CopyableCode></strong>
+            <CopyablePre key={file.contents} text={file.contents} />
           </div>
         ))}
         <details>
           <summary>{tr('assistant:repositoryCommand')}</summary>
-          <pre>{suggestion.repositoryCommand}</pre>
-          <CopyText key={suggestion.repositoryCommand} text={suggestion.repositoryCommand} />
+          <CopyablePre key={suggestion.repositoryCommand} text={suggestion.repositoryCommand} />
         </details>
       </div>}
       <AssistantConfigHistory
