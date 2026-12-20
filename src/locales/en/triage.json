@@ -57,5 +57,14 @@
   "rule_design": "The UI differs from a state that is specified in Figma or the FS.",
   "rule_technical": "A technical problem, such as a race condition, crash or cache error, explains the failure independently of any requirement.",
   "rule_integration": "A service contract, query, or data or migration defect caused the issue.",
-  "bugOnly": "Bug Triage only loads issues of type Bug. Choose a Bug issue."
+  "bugOnly": "Bug Triage only loads issues of type Bug. Choose a Bug issue.",
+  "aiTitle": "Classify with AI",
+  "aiIntro": "AI compares the evidence against the 11 ordered rules. Review the suggestion before using it.",
+  "aiContent": "Content to send to AI",
+  "aiTruncated": "The initial content was truncated. Add important evidence in the field above.",
+  "aiDisclosure": "Review the content below before allowing it to be sent to the provider. Remove any remaining sensitive information.",
+  "aiAssessments": "Review each rule",
+  "aiStatus_supported": "Supported",
+  "aiStatus_not_supported": "Not supported",
+  "aiStatus_uncertain": "Needs verification"
 }

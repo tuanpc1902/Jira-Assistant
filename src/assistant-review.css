@@ -388,3 +388,11 @@ html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: min
 }
 
 .assistant-comment-review > .assistant-comment-status:empty { display: none; }
+
+.bug-triage-assessment {
+  display: grid;
+  gap: 6px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--border);
+}
+.bug-triage-result > details > summary { cursor: pointer; font-weight: 600; }

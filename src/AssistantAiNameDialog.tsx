@@ -2,36 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { aiConfigContentLimit, suggestAiConfigName, type AiConfigKind } from '../shared/aiConfigName';
 import { reviewAiComment, type AiCommentContext } from '../shared/aiCommentReview';
 import { redactAiHostnames } from '../shared/aiContentPrivacy';
-import { aiModelError, aiProviderOrigins, type AiProvider } from '../shared/aiProviderProbe';
+import { aiProviderOrigins } from '../shared/aiProviderProbe';
+import { aiProviderLabels as labels, approvedExtensionProvider, configuredChoices, type Choice } from './aiProviderClient';
 import { isExtension } from './browserJira';
 import { tr } from './i18n';
 import { api } from './model';
 import { Modal } from './uiPrimitives';
 import { CopyText } from './AssistantCopyText';
 
-const labels = { gemini: 'Gemini', claude: 'Claude', codex: 'Codex (OpenAI API)' };
-const providerIds = Object.keys(labels) as AiProvider[];
-type Choice = { id: AiProvider; model: string };
 type Review = Choice & { content: string; hostsRedacted: boolean; context: AiCommentContext };
 type ConfigFields = { kind: AiConfigKind; title: string; description: string; hasExistingKey: boolean };
 type DialogActions = { close: () => void; apply: (text: string) => void };
 const commentContexts = ['slack', 'confirmation', 'jira'] as const;
-
-async function configuredChoices(): Promise<Choice[]> {
-  if (!isExtension) {
-    const status = await api<(Choice & { configured: boolean })[]>('ai-provider/status');
-    return status.filter((entry) => entry.configured && providerIds.includes(entry.id));
-  }
-  const storage = globalThis.chrome?.storage;
-  if (!storage?.local || !storage.session) throw new Error('aiProvider:storageUnavailable');
-  const keys = providerIds.map((id) => 'ja-ai-provider:' + id);
-  const [models, secrets] = await Promise.all([storage.local.get(keys), storage.session.get(keys)]);
-  return providerIds.flatMap((id, index) => {
-    const model = models[keys[index]];
-    const key = secrets[keys[index]];
-    return typeof model === 'string' && !aiModelError(id, model) && typeof key === 'string' && key ? [{ id, model }] : [];
-  });
-}
 
 export function AssistantAiNameDialog(props: ConfigFields & DialogActions) {
   return <AssistantAiDialog {...props} mode="config" />;
@@ -80,17 +62,8 @@ function AssistantAiDialog(props: DialogActions & (
     try {
       let generated: { name?: string; text?: string; error?: string };
       if (isExtension) {
-        const granted = await chrome.permissions.request({ origins: [aiProviderOrigins[approved.id] + '/*'] });
+        const key = await approvedExtensionProvider(approved);
         if (!active.current) return;
-        if (!granted) throw new Error('aiProvider:permissionDenied');
-        const storageKey = 'ja-ai-provider:' + approved.id;
-        const storage = chrome.storage;
-        const [local, session] = await Promise.all([storage.local.get(storageKey), storage.session.get(storageKey)]);
-        if (!active.current) return;
-        const key = session[storageKey];
-        if (local[storageKey] !== approved.model || typeof key !== 'string' || !key) {
-          throw new Error('aiProvider:configChanged');
-        }
         generated = props.mode === 'config'
           ? await suggestAiConfigName(approved.id, key, approved.model, props.kind, approved.content)
           : await reviewAiComment(approved.id, key, approved.model, approved.context, approved.content);

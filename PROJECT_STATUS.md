@@ -26,6 +26,8 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 
 ## Đã hoàn thành
 
+- **Phân loại Bug bằng AI:** bổ sung lựa chọn gửi nội dung đã duyệt đến Gemini, Claude hoặc OpenAI theo cấu hình hiện có ở web và extension. AI đánh giá 11 quy tắc dùng chung, trả lý do và trích dẫn được kiểm tra với nội dung gửi. Quy tắc ưu tiên cao hơn chưa rõ sẽ chặn đề xuất; việc áp dụng trường và bình luận FS theo luồng hiện có vẫn cần người dùng thực hiện. Không truy cập tài liệu FS/Figma. Kiểm tra TypeScript, test Node và diff; chưa xác minh giao diện trong trình duyệt, nhà cung cấp hoặc Jira thật.
+
 - [x] **Khắc phục tái diễn cảnh báo chunk 500 kB:** tái hiện entry 523,95 kB. Tách React runtime và hai locale qua Rolldown codeSplitting, entry còn 169,00 kB, chunk lớn nhất 218,21 kB. Web và extension build vào thư mục tạm đều đạt và hết cảnh báo. Thêm budget 450 kB cho từng JS chunk, build dừng sớm nếu vượt mức. TypeScript, 4 test budget (có build fixture thực), liên kết ES modules và manifest của cả hai mode, diff check đạt. Bảy màn hình vẫn giữ tải lười. Chưa chạy smoke UI browser hoặc reload extension/Jira thật.
 
 - [x] **Bug Triage chỉ tải Bug:** gợi ý cục bộ và JQL gần đây/tìm tiêu đề/mã đều giới hạn issuetype Bug. Nhập mã Task/Story báo lỗi và không nạp vào panel phân tích. Flag/Config giữ phạm vi tìm riêng. TypeScript, test ticketSuggestions/bugTriage, locale VI/EN và diff check đạt. Chưa xác minh Jira thật.

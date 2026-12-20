@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState } from 'react';
+import { aiTriageContentLimit, analyzeBugWithAi, type AiTriageResult } from '../shared/aiBugTriage';
+import { redactAiHostnames } from '../shared/aiContentPrivacy';
+import { aiProviderOrigins } from '../shared/aiProviderProbe';
+import { aiProviderLabels, approvedExtensionProvider, configuredChoices, type Choice } from './aiProviderClient';
+import { CopyText } from './AssistantCopyText';
+import { isExtension } from './browserJira';
+import { bugCauses, fsLink, fsRequired, ticketText, type BugTicket, type CauseKey } from './bugTriage';
+import { tr } from './i18n';
+import { api } from './model';
+import { Modal } from './uiPrimitives';
+
+export function AiBugTriageDialog({ ticket, extra, close, apply, canApply }: {
+  ticket: BugTicket;
+  extra: string;
+  close: () => void;
+  apply?: (key: CauseKey) => void;
+  canApply?: (key: CauseKey) => boolean;
+}) {
+  const initial = [ticket.key, ticket.title, ticketText(ticket.description), extra].filter(Boolean).join('\n\n');
+  const [content, setContent] = useState(initial.slice(0, aiTriageContentLimit));
+  const [choices, setChoices] = useState<Choice[] | null>(null);
+  const [provider, setProvider] = useState('');
+  const [preview, setPreview] = useState<{ choice: Choice; content: string } | null>(null);
+  const [result, setResult] = useState<AiTriageResult | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [reference, setReference] = useState('');
+  const active = useRef(false);
+
+  useEffect(() => {
+    let current = true;
+    active.current = true;
+    configuredChoices().then(items => {
+      if (current) {
+        setChoices(items);
+        setProvider(items[0]?.id ?? '');
+      }
+    }).catch(() => { if (current) setError('aiProvider:loadError'); });
+    return () => { current = false; active.current = false; };
+  }, []);
+
+  async function send(approved: NonNullable<typeof preview>) {
+    setPending(true);
+    setPreview(null);
+    setError('');
+    setResult(null);
+    try {
+      let response: { result?: AiTriageResult; error?: string };
+      if (isExtension) {
+        const key = await approvedExtensionProvider(approved.choice);
+        if (!active.current) return;
+        response = await analyzeBugWithAi(approved.choice.id, key, approved.choice.model, approved.content);
+      } else {
+        response = await api('ai-provider/bug-triage', {
+          provider: approved.choice.id, model: approved.choice.model, content: approved.content,
+        });
+      }
+      if (!active.current) return;
+      if (response.error || !response.result) setError(response.error || 'aiProvider:invalidTriage');
+      else setResult(response.result);
+    } catch (reason) {
+      if (active.current) setError(reason instanceof Error && reason.message.startsWith('aiProvider:')
+        ? reason.message : 'aiProvider:unreachable');
+    } finally {
+      if (active.current) setPending(false);
+    }
+  }
+
+  const suggested = result?.suggested ? bugCauses.find(item => item.key === result.suggested) : undefined;
+  const assessment = result?.assessments.find(item => item.key === suggested?.key);
+  const needsFs = fsRequired(suggested?.key);
+  const link = fsLink(reference);
+  const comment = suggested && assessment
+    ? [`Bug Root Cause: ${suggested.name}`, `Reason: ${assessment.reason}`, `Evidence: ${assessment.evidence}`,
+        needsFs && link ? `FS reference: ${link}` : ''].filter(Boolean).join('\n')
+    : '';
+
+  return <Modal title={tr('triage:aiTitle')} close={close}>
+    <div className="assistant-ai-dialog bug-triage">
+      <p>{tr('triage:aiIntro')}</p>
+      {!choices && !error && <p role="status">{tr('aiProvider:loading')}</p>}
+      {choices?.length === 0 && <p>{tr('aiProvider:configureFirst')}</p>}
+      {!!choices?.length && <label>{tr('aiProvider:title')}
+        <select value={provider} disabled={!!preview || pending} onChange={event => {
+          setProvider(event.target.value); setResult(null); setError('');
+        }}>
+          {choices.map(choice => <option key={choice.id} value={choice.id}>{aiProviderLabels[choice.id]}: {choice.model}</option>)}
+        </select>
+      </label>}
+      <label>{tr('triage:aiContent')}
+        <textarea rows={8} maxLength={aiTriageContentLimit} value={content} disabled={!!preview || pending}
+          onChange={event => { setContent(event.target.value); setResult(null); setError(''); }} />
+      </label>
+      {initial.length > aiTriageContentLimit && <p className="muted">{tr('triage:aiTruncated')}</p>}
+      {preview ? <section className="ai-provider-confirm">
+        <p>{tr('triage:aiDisclosure')}</p>
+        <dl>
+          <dt>{tr('aiProvider:destination')}</dt><dd><code>{aiProviderOrigins[preview.choice.id]}</code></dd>
+          <dt>{tr('aiProvider:modelLabel')}</dt><dd><code>{preview.choice.model}</code></dd>
+        </dl>
+        <pre>{preview.content}</pre>
+        <p className="muted">{tr('aiProvider:hostnamesRedacted')}</p>
+        <div className="ai-provider-actions">
+          <button type="button" className="button button-primary" onClick={() => void send(preview)}>{tr('aiProvider:approveSend')}</button>
+          <button type="button" onClick={() => setPreview(null)}>{tr('common:cancel')}</button>
+        </div>
+      </section> : <button type="button" disabled={!content.trim() || !choices?.some(item => item.id === provider) || pending}
+        onClick={() => {
+          const choice = choices?.find(item => item.id === provider);
+          if (!choice) return;
+          setResult(null); setError(''); setReference('');
+          setPreview({ choice, content: redactAiHostnames(content).slice(0, aiTriageContentLimit) });
+        }}>{tr('aiProvider:previewSend')}</button>}
+      {pending && <p role="status">{tr('aiProvider:working')}</p>}
+      {error && <p role="alert" className="warn">{tr(error)}</p>}
+      {result && <section className="bug-triage-result" aria-live="polite">
+        <strong>{suggested ? tr(`triage:name_${suggested.key}`) : tr('triage:uncertain')}</strong>
+        {suggested && <small>{tr('triage:owner')}: {suggested.owner}</small>}
+        {!suggested && <p>{tr('triage:askLead')}</p>}
+        <details>
+          <summary>{tr('triage:aiAssessments')}</summary>
+          {result.assessments.map(item => <div key={item.key} className="bug-triage-assessment">
+            <strong>{tr(`triage:name_${item.key}`)} · {tr(`triage:aiStatus_${item.status}`)}</strong>
+            <p>{item.reason}</p>
+            {item.evidence && <blockquote>{item.evidence}</blockquote>}
+          </div>)}
+        </details>
+        {suggested && assessment && <>
+          <p>{assessment.reason}</p>
+          <blockquote>{assessment.evidence}</blockquote>
+          {needsFs && !apply && <label>{tr('triage:fsSection')}
+            <input type="url" value={reference} maxLength={2048} onChange={event => setReference(event.target.value)} />
+          </label>}
+          {apply && !canApply?.(suggested.key) && <p className="muted">{tr('triage:unmapped')}</p>}
+          <div className="assistant-controls">
+            {apply && <button type="button" disabled={!canApply?.(suggested.key)} onClick={() => {
+              apply(suggested.key); close();
+            }}>{tr('triage:apply')}</button>}
+            {(!needsFs || link) && <CopyText text={comment} />}
+          </div>
+        </>}
+      </section>}
+    </div>
+  </Modal>;
+}

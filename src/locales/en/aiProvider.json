@@ -77,5 +77,6 @@
   "denied": "The provider denied access. Check your API key and account permissions.",
   "modelMissing": "The model was not found or your account does not have access.",
   "rateLimited": "The provider is rate-limiting requests. Try again later.",
-  "unreachable": "Could not verify the provider connection."
+  "unreachable": "Could not verify the provider connection.",
+  "invalidTriage": "The AI response was invalid or its evidence did not match. Review the input and try again."
 }

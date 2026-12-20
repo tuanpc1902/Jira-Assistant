@@ -1,3 +1,4 @@
+import { AiBugTriageDialog } from './AiBugTriageDialog';
 import { useRef, useState } from 'react';
 import { isBugTicket } from './ticketSuggestions';
 import { AssistantTicketPicker } from './AssistantTicketPicker';
@@ -22,6 +23,7 @@ export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = fals
   const [question, setQuestion] = useState<CauseKey | ''>('');
   const [reference, setReference] = useState('');
   const [notice, setNotice] = useState('');
+  const [aiOpen, setAiOpen] = useState(false);
   const result = review ? analyzeBug(ticket, extra, answers) : undefined;
   const cause = result?.kind === 'suggested' ? bugCauses.find(item => item.key === result.key) : undefined;
   const currentQuestion = question || (result?.kind === 'uncertain' ? result.key : undefined);
@@ -50,6 +52,11 @@ export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = fals
         setNotice('');
       }} />
     </label>
+    <button type="button" onClick={() => setAiOpen(true)} disabled={!ticket.title.trim() && !extra.trim()}>
+      {tr('triage:aiTitle')}
+    </button>
+    {aiOpen && <AiBugTriageDialog ticket={ticket} extra={extra} close={() => setAiOpen(false)}
+      canApply={canApply} apply={onApply ? (key) => { onApply(key); setNotice(tr('triage:applied')); } : undefined} />}
     {!review && <button type="button" onClick={() => setReview(true)}>{tr('triage:analyze')}</button>}
     {result && <div className="bug-triage-result" aria-live="polite">
       <div>

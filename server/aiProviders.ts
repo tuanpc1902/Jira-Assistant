@@ -1,3 +1,4 @@
+import { analyzeBugWithAi } from '../shared/aiBugTriage.ts';
 import { Problem } from './client.ts';
 import { aiKeyError, aiModelError, listAiModels, probeAiModel } from '../shared/aiProviderProbe.ts';
 import { suggestAiConfigName } from '../shared/aiConfigName.ts';
@@ -79,6 +80,14 @@ export async function generateAiCommentReview(provider: unknown, model: unknown,
   const configured = approvedConfiguration(provider, model);
   if (!isAiCommentContext(context) || typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
   const result = await reviewAiComment(configured.id, configured.key, configured.model, context, content);
+  if ('error' in result && result.error) throw new Problem(502, result.error);
+  return result;
+}
+
+export async function generateAiBugTriage(provider: unknown, model: unknown, content: unknown) {
+  const configured = approvedConfiguration(provider, model);
+  if (typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
+  const result = await analyzeBugWithAi(configured.id, configured.key, configured.model, content);
   if ('error' in result && result.error) throw new Problem(502, result.error);
   return result;
 }

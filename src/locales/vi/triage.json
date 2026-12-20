@@ -57,5 +57,14 @@
   "rule_design": "Giao diện khác với trạng thái đã được mô tả trong Figma hoặc FS.",
   "rule_technical": "Lỗi kỹ thuật, như race condition, crash hoặc cache sai, giải thích được sự cố mà không cần đối chiếu quy định trong FS.",
   "rule_integration": "Lỗi contract dịch vụ, truy vấn, dữ liệu hoặc migration gây ra sự cố.",
-  "bugOnly": "Bug Triage chỉ tải ticket có loại Bug. Vui lòng chọn một ticket Bug."
+  "bugOnly": "Bug Triage chỉ tải ticket có loại Bug. Vui lòng chọn một ticket Bug.",
+  "aiTitle": "Phân loại bằng AI",
+  "aiIntro": "AI đối chiếu bằng chứng với 11 quy tắc theo thứ tự. Kết quả cần được bạn kiểm tra trước khi sử dụng.",
+  "aiContent": "Nội dung gửi cho AI",
+  "aiTruncated": "Nội dung ban đầu vượt giới hạn và đã được cắt. Hãy bổ sung bằng chứng quan trọng vào ô trên.",
+  "aiDisclosure": "Kiểm tra nội dung bên dưới trước khi cho phép gửi đến nhà cung cấp. Xóa thông tin nhạy cảm còn sót lại nếu cần.",
+  "aiAssessments": "Xem đánh giá từng quy tắc",
+  "aiStatus_supported": "Có bằng chứng",
+  "aiStatus_not_supported": "Chưa có căn cứ phù hợp",
+  "aiStatus_uncertain": "Cần xác minh"
 }

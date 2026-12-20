@@ -77,5 +77,6 @@
   "denied": "Nhà cung cấp từ chối quyền truy cập. Kiểm tra API key và quyền của tài khoản.",
   "modelMissing": "Không tìm thấy model hoặc tài khoản chưa được cấp quyền.",
   "rateLimited": "Nhà cung cấp đang giới hạn yêu cầu. Hãy thử lại sau.",
-  "unreachable": "Không xác minh được kết nối với nhà cung cấp."
+  "unreachable": "Không xác minh được kết nối với nhà cung cấp.",
+  "invalidTriage": "AI trả về kết quả không hợp lệ hoặc bằng chứng không khớp. Hãy kiểm tra nội dung và thử lại."
 }
