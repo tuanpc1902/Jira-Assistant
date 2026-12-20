@@ -42,7 +42,7 @@ function AssistantAiDialog(props: DialogActions & (
   const choice = choices?.find((option) => option.id === provider);
   const prefilled = props.mode === 'comment' ? props.draft : [props.title.trim(), props.description.trim()].filter(Boolean).join('\n\n');
   const content = editedContent ?? prefilled.slice(0, aiConfigContentLimit);
-  const showEditor = props.mode === 'config' || (!review && !result);
+  const showEditor = !review && !result;
 
   useEffect(() => {
     let current = true;
@@ -86,8 +86,31 @@ function AssistantAiDialog(props: DialogActions & (
     }
   }
 
-  return <Modal title={tr(props.mode === 'config' ? 'aiProvider:createFromAi' : 'aiProvider:reviewEnglish')} close={close}>
-    <div className="assistant-ai-dialog">
+  function preview() {
+    if (!choice) return;
+    setResult(null);
+    setError('');
+    setEditedContent(content);
+    const masked = redactAiHostnames(content);
+    setReview({ ...choice, context, content: masked.slice(0, aiConfigContentLimit), hostsRedacted: masked !== content });
+  }
+
+  const configFooter = props.mode === 'config' ? <>
+    {review ? <>
+      <button type="button" onClick={() => setReview(null)}>{tr('aiProvider:backToContent')}</button>
+      <button type="button" className="button button-primary" disabled={hasExistingKey} onClick={() => void confirm(review)}>{tr('aiProvider:approveSend')}</button>
+    </> : result ? <>
+      <button type="button" onClick={() => setResult(null)}>{tr('aiProvider:editGenerationInput')}</button>
+      <button type="button" className="button button-primary" disabled={hasExistingKey} onClick={() => apply(result.text)}>{tr('aiProvider:applyName')}</button>
+    </> : <>
+      <button type="button" onClick={close}>{tr('common:cancel')}</button>
+      <button type="button" className="button button-primary" disabled={hasExistingKey || !choice || !content.trim() || pending} onClick={preview}>{tr(pending ? 'aiProvider:working' : 'aiProvider:previewSend')}</button>
+    </>}
+  </> : undefined;
+
+  return <Modal title={tr(props.mode === 'config' ? 'aiProvider:createFromAi' : 'aiProvider:reviewEnglish')} close={close} footer={configFooter}>
+    <div className={'assistant-ai-dialog' + (props.mode === 'config' ? ' assistant-ai-name-dialog' : '')}>
+      {props.mode === 'config' && <p className="assistant-ai-step" role="status">{tr(result ? 'aiProvider:generationStepResult' : review || pending ? 'aiProvider:generationStepPreview' : 'aiProvider:generationStepInput')}</p>}
       {showEditor && <p>{tr(props.mode === 'config' ? 'aiProvider:prefilledContent' : 'aiProvider:reviewEnglishIntro')}</p>}
       {hasExistingKey && <p role="status">{tr('aiProvider:existingConfigKey')}</p>}
       {!choices && !error && <p role="status">{tr('aiProvider:loading')}</p>}
@@ -104,11 +127,12 @@ function AssistantAiDialog(props: DialogActions & (
           {commentContexts.map((item) => <option key={item} value={item}>{tr(`aiProvider:commentContext_${item}`)}</option>)}
         </select>
       </label>}
-      {showEditor && <label>{tr('aiProvider:contentLabel')}
-        <textarea rows={4} value={content} maxLength={aiConfigContentLimit} disabled={!!review || pending}
+      {showEditor && <label className={props.mode === 'config' ? 'assistant-ai-source' : undefined}>{tr('aiProvider:contentLabel')}
+        <textarea rows={props.mode === 'config' ? 9 : 4} value={content} maxLength={aiConfigContentLimit} disabled={!!review || pending}
           onChange={(event) => { setEditedContent(event.target.value); setResult(null); setError(''); }} />
+        {props.mode === 'config' && <span className="assistant-ai-source-count">{content.length.toLocaleString()} / {aiConfigContentLimit.toLocaleString()}</span>}
       </label>}
-      {editedContent === null && prefilled.length > aiConfigContentLimit &&
+      {showEditor && editedContent === null && prefilled.length > aiConfigContentLimit &&
         <p className="muted" role="status">{tr('aiProvider:prefillTruncated')}</p>}
       {review ? <section className="ai-provider-confirm">
         <p>{tr(props.mode === 'config' ? 'aiProvider:generationDisclosure' : 'aiProvider:reviewEnglishDisclosure')}</p>
@@ -119,29 +143,23 @@ function AssistantAiDialog(props: DialogActions & (
             ? <><dt>{tr('assistant:configType')}</dt><dd>{kindLabel}</dd></>
             : <><dt>{tr('aiProvider:writingContext')}</dt><dd>{tr(`aiProvider:commentContext_${review.context}`)}</dd></>}
         </dl>
-        <pre>{review.content}</pre>
+        {props.mode === 'config' ? <label className="assistant-ai-source">{tr('aiProvider:contentLabel')}<CopyableTextarea rows={9} value={review.content} /></label> : <pre>{review.content}</pre>}
         {review.hostsRedacted && <p className="muted">{tr('aiProvider:hostnamesRedacted')}</p>}
-        <div className="ai-provider-actions">
+        {props.mode !== 'config' && <div className="ai-provider-actions">
           <button type="button" className="button button-primary" disabled={hasExistingKey} onClick={() => void confirm(review)}>{tr('aiProvider:approveSend')}</button>
           <button type="button" onClick={() => setReview(null)}>{tr('common:cancel')}</button>
-        </div>
-      </section> : showEditor && <div className="ai-provider-actions">
+        </div>}
+      </section> : showEditor && props.mode !== 'config' && <div className="ai-provider-actions">
         <button type="button" disabled={hasExistingKey || !choice || !content.trim() || pending}
-          onClick={() => {
-            if (!choice) return;
-            setResult(null);
-            setError('');
-            setEditedContent(content);
-            const masked = redactAiHostnames(content);
-            setReview({ ...choice, context, content: masked.slice(0, aiConfigContentLimit), hostsRedacted: masked !== content });
-          }}>{tr('aiProvider:previewSend')}</button>
+          onClick={preview}>{tr('aiProvider:previewSend')}</button>
       </div>}
       {pending && <p role="status">{tr('aiProvider:working')}</p>}
       {error && <p className="warn" role="alert">{tr(error)}</p>}
       {result && (props.mode === 'config' ? <section className="assistant-ai-result">
         <p>{tr('assistant:featureName')}</p>
         <CopyableCode block className="assistant-key-block">{result.text}</CopyableCode>
-        <button type="button" className="button button-primary" disabled={hasExistingKey} onClick={() => apply(result.text)}>{tr('aiProvider:applyName')}</button>
+        <p className="muted">{tr('aiProvider:nameResultHint')}</p>
+        <details className="assistant-ai-submitted"><summary>{tr('aiProvider:submittedContent')}</summary><CopyableTextarea rows={6} value={result.approved.content} /></details>
       </section> : <section className="assistant-ai-result assistant-ai-comment-result">
         <label>{tr('aiProvider:reviewedInput')}<CopyableTextarea rows={4} value={result.approved.content} /></label>
         <label>{tr('aiProvider:reviewedOutput')}<CopyableTextarea rows={5} value={result.text} /></label>

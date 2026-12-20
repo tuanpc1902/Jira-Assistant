@@ -32,7 +32,7 @@ export function resolveConfigDraft(draft: ConfigDraft, defaults: AssistantDefaul
   return { input: {
     ...draft, kind, name,
     issueKey: draft.issueKey.trim().toUpperCase(), issueSummary: title,
-    scope: draft.scope.trim() || inferred.scope || scopeFromTeamValues(ticket?.devTeams || [], defaults.teamScopes),
+    scope: scopeFromTeamValues(ticket?.devTeams || [], defaults.teamScopes) || inferred.scope || draft.scope.trim(),
     value: draft.value.trim() ? draft.value : inferred.value,
     // An explicit type applies independently of the presence of a manual value.
     valueType: draft.valueType || (draft.value.trim() ? 'string' : inferred.valueType),

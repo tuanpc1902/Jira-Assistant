@@ -243,14 +243,63 @@ html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: min
 .assistant-config button svg { flex-shrink: 0; width: 18px; height: 18px; }
 .assistant-config-actions { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .assistant-config-actions > button { padding: 10px 18px; }
+.assistant-scope-source { margin: -8px 0 0; color: var(--text-muted); font-size: 13px; }
+.assistant-decision-note { display: grid; gap: 6px; }
+.assistant-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
 .assistant-ai-dialog { display: grid; gap: 14px; min-width: 0; }
 .assistant-ai-dialog p { margin: 0; overflow-wrap: anywhere; }
 .assistant-ai-dialog > label { display: grid; gap: 8px; min-width: 0; margin: 0; }
 .assistant-ai-dialog :is(select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; }
 .assistant-ai-dialog textarea { font-family: inherit; }
+.ai-workspace-form,
+.ai-workspace-form fieldset,
+.ai-workspace-form label { display: grid; gap: 10px; min-width: 0; }
+.ai-workspace-form fieldset { margin: 0; padding: 14px; border: 1px solid var(--border); border-radius: 8px; }
+.ai-workspace-form :is(input, textarea, select) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+.ai-workspace-form textarea { resize: vertical; font-family: inherit; }
+.ai-workspace-form :is(p, legend, span, dd) { overflow-wrap: anywhere; }
+.ai-workspace-form button { justify-self: start; max-width: 100%; white-space: normal; }
+.ai-workspace-source { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-workspace-form .ai-source-checkbox { width: auto; vertical-align: middle; }
 .assistant-ai-dialog pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
 .assistant-ai-result { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
 .assistant-ai-comment-result > label { display: grid; gap: 6px; min-width: 0; margin: 0; }
+/* Scope the naming flow so the shared comment and text dialogs keep their layout. */
+dialog:has(.assistant-ai-name-dialog) {
+  width: min(640px, calc(var(--ui-viewport-width, 100vw) - 24px));
+  container: ai-name-dialog / inline-size;
+}
+.assistant-ai-name-dialog { gap: 18px; }
+.assistant-ai-name-dialog .assistant-ai-step {
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 650;
+}
+.assistant-ai-name-dialog > label,
+.assistant-ai-name-dialog .assistant-ai-source { display: grid; gap: 8px; min-width: 0; margin: 0; }
+.assistant-ai-name-dialog :is(select, textarea) { margin: 0; }
+.assistant-ai-name-dialog .assistant-ai-source textarea {
+  min-height: 10rem;
+  max-height: 24rem;
+  padding: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.assistant-ai-name-dialog .assistant-ai-source-count { justify-self: end; color: var(--text-muted); font-size: 12px; font-weight: 400; }
+.assistant-ai-name-dialog .ai-provider-confirm { display: grid; gap: 16px; min-width: 0; }
+.assistant-ai-name-dialog .ai-provider-confirm dl { grid-template-columns: minmax(7rem, .4fr) minmax(0, 1fr); align-items: baseline; gap: 10px 16px; }
+.assistant-ai-name-dialog .ai-provider-confirm :is(dt, dd) { margin: 0; min-width: 0; }
+.assistant-ai-name-dialog .assistant-ai-result { padding: 16px; gap: 14px; }
+.assistant-ai-name-dialog .assistant-ai-submitted { min-width: 0; }
+.assistant-ai-name-dialog .assistant-ai-submitted summary { cursor: pointer; font-weight: 600; }
+.assistant-ai-name-dialog .assistant-ai-submitted[open] > .copyable-field { margin-block-start: 12px; }
+dialog:has(.assistant-ai-name-dialog) > .modal-actions > button { min-width: 0; min-height: 40px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@container ai-name-dialog (max-width: 440px) {
+  .assistant-ai-name-dialog .ai-provider-confirm dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .assistant-ai-name-dialog .ai-provider-confirm dd { margin-block-end: 8px; }
+  .assistant-ai-name-dialog .assistant-ai-result { padding: 12px; }
+  .modal-actions > button { flex: 1 1 100%; }
+}
 .assistant-key-block {
   display: block;
   min-width: 0;

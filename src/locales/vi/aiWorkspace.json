@@ -1,0 +1,10 @@
+{
+  "disclosure": "Chỉ nội dung đã xem này được gửi đến nhà cung cấp AI sau khi bạn xác nhận. Kết quả là bản nháp; không thực hiện thao tác Jira. Hãy loại bỏ thông tin nhạy cảm trước khi tiếp tục.",
+  "payload": "Nội dung gửi sau khi che hostname",
+  "tooLong": "Tổng nội dung vượt 16.000 ký tự. Rút ngắn trước khi tiếp tục; ứng dụng không tự cắt nội dung.",
+  "editBeforeSend": "Đóng hộp thoại để chỉnh các trường nguồn. Mỗi lần gửi, kể cả thử lại, đều cần xác nhận mới.",
+  "selectSources": "Nguồn đã chọn / hiện có:",
+  "includeSource": "Đưa vào nội dung gửi AI",
+  "addNote": "Thêm ghi chú nguồn thủ công",
+  "noEvidence": "Chưa có phát biểu đủ căn cứ trong mục này; không có nghĩa là thực tế không có."
+}

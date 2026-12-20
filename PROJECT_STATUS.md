@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật lần cuối: 2026-12-20
+Cập nhật lần cuối: 2026-12-21
 
 Tài liệu bàn giao nhanh cho người phát triển và AI. README là hướng dẫn sử dụng; hãy cập nhật file này khi thay đổi trạng thái task, kiến trúc hoặc giới hạn đã biết.
 
@@ -25,6 +25,12 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 - `extension/` - manifest, mã khởi chạy và đóng gói extension.
 
 ## Đã hoàn thành
+
+- [x] **Layout dialog Tạo từ AI — 2026-12-21:** tách ba trạng thái nội dung/xem trước/kết quả, không lặp editor; mở rộng dialog tối đa 640px và textarea, thêm bộ đếm ký tự, bố trí metadata thích ứng theo chiều rộng dialog. Thao tác chính dùng footer ngoài vùng cuộn; kết quả có mục xem nội dung đã gửi và nút sửa/tạo lại. Giữ API, giới hạn 4.000 ký tự, xác nhận từng lần gửi và luồng chọn môi trường/sinh SQL. `tsc --noEmit`, 3 test trong `aiConfigName.test.ts`/`aiCommentReview.test.ts`, khóa VI/EN và diff check phạm vi task đạt. Chưa xem render/screenshot vì không có Playwright/Chromium; chưa build hoặc gọi AI/Jira thật. Chi tiết tại [review](docs/ASSISTANT_ADJUSTMENTS_REVIEW_2026-12-20.md).
+
+- [x] **Bổ sung review proposal AI Assistant:** hiển thị nguồn scope, môi trường đích và cảnh báo key trùng trong lịch sử; cho ghi chú quyết định vào lịch sử và tải từng file SQL. Dữ liệu note cũ vẫn đọc được. TypeScript và diff check trên file task đạt. Chưa kiểm tra trực quan/browser. Chưa triển khai chọn nhiều ticket trong lượt này.
+
+- [x] **Ràng buộc môi trường Flag / Config:** bước xác nhận chỉ cho tạo đề xuất khi đã chọn `IW` hoặc `PSG`; hiển thị hướng dẫn nếu cả hai đều bỏ chọn. Cập nhật locale VI/EN và README. Chưa chạy test theo yêu cầu hiện hành.
 
 - **Rà soát phân loại Bug bằng AI:** bổ sung kiểm tra ngữ cảnh phủ định, trích đoạn FS riêng cho option 7/8, xác nhận bằng chứng và ticket đích trước khi áp dụng. Có thể tải bình luận Jira theo yêu cầu, loại bình luận có giới hạn hiển thị và duyệt nội dung trước khi gửi. Gắn nhãn gợi ý cục bộ và AI. Chưa xác minh giao diện, Jira hoặc nhà cung cấp AI thật.
 
@@ -209,8 +215,8 @@ Rà soát riêng bộ lọc Capacity ngày 2026-12-19: các lớp JQL/Dev Team, 
 - [ ] Xác minh trực quan Capacity mới với dữ liệu nhiều ticket/người trên extension; kiểm tra phạm vi KPI, bảng Theo ticket, bộ lọc lưu và preview gợi ý. Chưa thử Jira thật.
 
 - Xác nhận trên Jira thật rằng workflow của project trả đúng tên trường **Bug Root Cause**, tên trạng thái đích và danh sách lựa chọn; xác nhận quyền bình luận và validator riêng của project. Không tự cấu hình Jira.
-- **AI Assistant:** bản cục bộ đã xong. Chưa nối mô hình AI; đây là phần riêng nếu sau này có nơi xử lý dữ liệu phù hợp và cần diễn giải theo ngữ cảnh hoặc viết lại bình luận.
-- Ảnh Review Comment tham chiếu có ngữ cảnh bổ sung và sáu preset giọng văn để AI rà ngữ pháp, giọng điệu và độ rõ ràng. Bản hiện tại vẫn là checklist/định dạng cục bộ; chưa triển khai viết lại theo preset.
+- **AI Assistant:** đã có provider và các luồng soạn thảo có xem trước/xác nhận. Còn cần kiểm tra UI, provider/Jira thật và bản extension đóng gói cho các luồng mới; xem [AI Workspaces](docs/AI_WORKSPACES.md).
+- Ảnh Review Comment tham chiếu có ngữ cảnh bổ sung và sáu preset giọng văn để AI rà ngữ pháp, giọng điệu và độ rõ ràng. Đã có checklist/định dạng cục bộ và rà tiếng Anh bằng AI; chưa triển khai sáu preset giọng văn của ảnh tham chiếu.
 
 - [ ] Gợi ý metadata Jira theo ngữ cảnh chưa triển khai; cần xác minh API, quyền và luồng web/extension trước khi bổ sung.
 
@@ -467,3 +473,11 @@ npm.cmd run build:extension
 2. Cập nhật mục **Đã hoàn thành**, **Cần làm tiếp** hoặc **Chưa hỗ trợ** ở đây; xóa task khỏi mục cũ khi trạng thái đổi.
 3. Ghi lệnh kiểm tra và kết quả. Tách kiểm tra build/type-check khỏi kiểm tra thủ công cần Jira thật.
 4. Khi có, dẫn tới file mã hoặc commit liên quan. Không đánh dấu hoàn thành chỉ vì task đã được lên kế hoạch.
+
+### AI Assistant: các luồng chi tiết — 2026-12-21
+
+Đã tích hợp form riêng cho tóm tắt/diễn biến, test case từ yêu cầu, mô tả thành JQL và bàn giao/release note. Tóm tắt chủ động tải ticket + 20 bình luận gần nhất, chọn/sửa nguồn bằng checkbox và giữ kết quả riêng. Test case có parser, sửa từng trường, đối chiếu mã AC và sao chép bảng Markdown/CSV. JQL làm rõ phạm vi/ngày/sort và chặn query còn mơ hồ. Bàn giao/release note có người đọc, nhiều nguồn nhập tay, ngữ cảnh và kết quả phân biệt thông tin theo nguồn/đề xuất/chưa rõ.
+
+Mỗi lần gửi cần duyệt payload đã che hostname và xác nhận provider/model; web và extension dùng chung generator/parser. Không tự cắt đầu vào, chạy JQL, ghi Jira hoặc xuất bản. Chi tiết contract, file thay đổi và giới hạn: [AI Workspaces](docs/AI_WORKSPACES.md).
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/aiTextWorkspace.test.ts tests/aiSummary.test.ts tests/requirementsTestCases.test.ts tests/handoverDraft.test.ts tests/aiHandover.test.ts tests/aiJqlDraft.test.ts tests/aiProviders.test.ts` đạt 7 file. Diff check trong source/docs và file mới đạt. Chưa kiểm tra trực quan do thiếu Playwright/Chromium; chưa gọi provider/Jira thật, build hoặc reload extension. Giữ nguyên thay đổi chưa commit và whitespace có sẵn ngoài phạm vi.

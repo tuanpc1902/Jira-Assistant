@@ -1,0 +1,10 @@
+{
+  "disclosure": "Only this reviewed payload is sent to the selected AI provider after your confirmation. Results are drafts; no Jira action is performed. Remove any sensitive information before continuing.",
+  "payload": "Payload after hostname masking",
+  "tooLong": "The combined input exceeds 16,000 characters. Shorten it before continuing; content is never silently cut.",
+  "editBeforeSend": "Close this dialog to edit the source fields. Every attempt, including a retry, requires a new confirmation.",
+  "selectSources": "Selected / available sources:",
+  "includeSource": "Include in the AI request",
+  "addNote": "Add a manual source note",
+  "noEvidence": "No supported statement returned for this section; this does not confirm that nothing exists."
+}

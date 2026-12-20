@@ -20,6 +20,7 @@ export type AssistantHistoryEntry = {
   updatedAt: number;
   input: ConfigInput;
   suggestion: ConfigSuggestion;
+  decisionNote?: string;
 };
 
 export const defaultAssistantDefaults: AssistantDefaults = {
@@ -101,6 +102,7 @@ export function readAssistantHistory(raw: string | null): AssistantHistoryEntry[
         updatedAt: item.updatedAt,
         input: item.input,
         suggestion: item.suggestion,
+        ...(typeof item.decisionNote === 'string' ? { decisionNote: item.decisionNote.slice(0, 1000) } : {}),
       }];
     }).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 50);
   } catch {

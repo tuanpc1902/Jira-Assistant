@@ -1,3 +1,4 @@
+import { generateAiTextWorkspace, isAiTextTask } from '../shared/aiTextWorkspace.ts';
 import { analyzeBugWithAi } from '../shared/aiBugTriage.ts';
 import { Problem } from './client.ts';
 import { aiKeyError, aiModelError, listAiModels, probeAiModel } from '../shared/aiProviderProbe.ts';
@@ -88,6 +89,14 @@ export async function generateAiBugTriage(provider: unknown, model: unknown, con
   const configured = approvedConfiguration(provider, model);
   if (typeof content !== 'string' || typeof fsExcerpt !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
   const result = await analyzeBugWithAi(configured.id, configured.key, configured.model, content, fsExcerpt);
+  if ('error' in result && result.error) throw new Problem(502, result.error);
+  return result;
+}
+
+export async function generateAiWorkspace(provider: unknown, model: unknown, task: unknown, content: unknown) {
+  const configured = approvedConfiguration(provider, model);
+  if (!isAiTextTask(task) || typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
+  const result = await generateAiTextWorkspace(configured.id, configured.key, configured.model, task, content);
   if ('error' in result && result.error) throw new Problem(502, result.error);
   return result;
 }

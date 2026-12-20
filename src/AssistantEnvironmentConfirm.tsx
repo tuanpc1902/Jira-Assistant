@@ -10,10 +10,11 @@ export function AssistantEnvironmentConfirm({ initial, close, confirm }: {
 }) {
   const [selected, setSelected] = useState(initial);
   const missing = (['IW', 'PSG'] as const).filter((env) => !selected.includes(env));
+  const hasPortalEnvironment = selected.includes('IW') || selected.includes('PSG');
 
   return <Modal title={tr('assistant:confirmEnvironmentTitle')} close={close} footer={<>
     <button type="button" onClick={close}>{tr('common:cancel')}</button>
-    <button type="button" className="button button-primary" disabled={!selected.length}
+    <button type="button" className="button button-primary" disabled={!hasPortalEnvironment}
       onClick={() => confirm(configEnvironments.filter((env) => selected.includes(env)))}>
       {tr('assistant:confirmEnvironmentGenerate')}
     </button>
@@ -31,7 +32,7 @@ export function AssistantEnvironmentConfirm({ initial, close, confirm }: {
         </label>)}
       </fieldset>
       <div role="status" className="assistant-environment-message">
-        {!selected.length ? <p className="warn">{tr('assistant:missingEnvironment')}</p> :
+        {!hasPortalEnvironment ? <p className="warn">{tr('assistant:confirmEnvironmentRequired')}</p> :
           missing.length > 0 && <p><strong>{missing.join(', ')}</strong> {tr('assistant:confirmEnvironmentMissing')}</p>}
       </div>
     </div>

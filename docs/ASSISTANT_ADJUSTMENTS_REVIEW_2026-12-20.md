@@ -42,3 +42,20 @@ Kiểm tra: `./node_modules/.bin/tsc --noEmit`; `node --test tests/assistantConf
 ## Chọn loại cạnh Jira ticket
 
 Sau review, loại Flag / Config được chọn trực tiếp cạnh ô Jira ticket, mặc định Feature Flag; không còn chế độ tự suy loại hoặc trường Loại trùng trong Điều chỉnh tùy chọn. Đổi ticket giữ loại đang chọn nhưng đặt lại các điều chỉnh khác; đổi loại xóa value/valueType nhập tay; nạp lịch sử khôi phục loại đã lưu. Dữ liệu ticket vẫn được dùng để gợi ý scope, tên và giá trị, không tự ghi Jira. Kiểm tra: `tsc --noEmit`, 24 test Assistant, khóa VI/EN và `git diff --check` đạt. Chưa xem trực quan vì browser được chia sẻ không truy cập được; không build hoặc xác minh Jira thật.
+
+
+## Layout dialog Tạo từ AI — 2026-12-21
+
+Review source phát hiện form config vẫn hiện cùng preview hoặc kết quả (`showEditor` luôn true trong mode config), khiến nội dung trùng và tăng cuộn; textarea chỉ bốn dòng; thao tác xác nhận/áp dụng nằm trong phần nội dung cuộn. Modal dùng chiều rộng chung 480px, metadata xếp dọc và không có bố cục riêng cho nội dung dài.
+
+Đã sửa trong `src/AssistantAiNameDialog.tsx`, `src/assistant-review.css` và `src/locales/{vi,en}/aiProvider.json`:
+
+- Tách rõ Nội dung → Xem trước → Kết quả bằng nhãn bước. Chỉ hiện editor khi chưa có preview/kết quả. Giữ nội dung đã nhập khi quay lại hoặc sửa/tạo lại.
+- Dialog config có chiều rộng tối đa 640px, giới hạn theo viewport logic hiện có để hỗ trợ zoom; textarea chín dòng và vùng nhập/xem trước có chiều cao tối thiểu 10rem, bộ đếm ký tự ở form.
+- Metadata preview có cột nhãn/giá trị, chuyển một cột khi dialog hẹp. Nút footer cho phép xuống dòng/xếp dọc theo chiều rộng container; dùng theme token hiện có.
+- Chuyển nút xem trước, cho phép gửi và áp dụng tên sang `Modal.footer`, nằm ngoài vùng cuộn. Kết quả có mục mở rộng để đọc/sao chép nội dung đã gửi, cùng nút sửa nội dung/tạo lại.
+- CSS mới chỉ áp dụng cho `.assistant-ai-name-dialog`; không đổi CSS toàn bộ modal. Mode rà tiếng Anh vẫn dùng nội dung và nhóm thao tác hiện có. Preview handler được tách hàm, giữ payload, masking, giới hạn và API cũ. Không đổi SQL generator, lưu trữ, quyền Jira hoặc xác nhận mỗi lần gửi.
+
+Kiểm tra đã chạy: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/aiConfigName.test.ts tests/aiCommentReview.test.ts` đạt 3 test; JSON/khóa VI/EN và `git diff --check` trên file task đạt. Không thêm test chỉ kiểm tra markup/CSS.
+
+Giới hạn: chưa mở trang render hoặc screenshot. Không có Playwright trong `.local/tools/node_modules`/project và không tìm thấy Chromium/Chrome/Firefox tại các đường dẫn/công cụ hệ thống đã kiểm tra; không cài thêm dependency/browser. Cần xác minh trực quan input/preview/result/loading/error/disabled, VI/EN, light/dark, desktop/hẹp, zoom 75–150%, keyboard/focus và clipboard khi browser khả dụng. Source review và test hợp đồng AI không thay thế kiểm tra này. Không build, không gọi provider AI hoặc Jira thật.

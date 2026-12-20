@@ -34,6 +34,7 @@ export function AssistantConfigHistory({
                     <span>{tr(entry.input.kind === 'flag' ? 'assistant:featureFlag' : 'assistant:configuration')}</span>
                   </div>
                   <strong>{entry.input.issueKey ? `${entry.input.issueKey} · ` : ''}{entry.input.issueSummary || tr('assistant:manualProposal')}</strong>
+                  {entry.decisionNote && <small>{tr('assistant:decisionNote')}: {entry.decisionNote}</small>}
                   <small className="muted">{new Date(entry.updatedAt).toLocaleString(document.documentElement.lang)}</small>
                 </div>
                 <div className="assistant-history-actions">

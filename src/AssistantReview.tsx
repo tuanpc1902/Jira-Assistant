@@ -1,3 +1,6 @@
+import { SummaryWorkspace } from './SummaryWorkspace';
+import { AiTextWorkspace } from './AiTextWorkspace';
+import { textTasks, type AiTextTask } from '../shared/aiTextWorkspace';
 import { CopyableCode, CopyablePre } from './CopyableText';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FileCheck2, Sparkles } from 'lucide-react';
@@ -40,6 +43,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   const [storageError, setStorageError] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [confirmationDraft, setConfirmationDraft] = useState<ConfigDraft | null>(null);
+  const [decisionNote, setDecisionNote] = useState('');
   const requestId = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -58,6 +62,10 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   const currentIssue = preview?.key === issueKey ? preview : issues.find((item) => item.key === issueKey);
   const ticket = currentIssue ? { ...currentIssue, description: 'description' in currentIssue ? text(currentIssue.description) : '' } : undefined;
   const inferred = inferConfigDraft(draft, ticket);
+  const mappedScope = preview?.key === issueKey && preview.devTeams?.length
+    ? defaults.teamScopes.find((mapping) => preview.devTeams?.some((team) => team.trim().toLowerCase() === mapping.team.trim().toLowerCase()))?.scope
+    : '';
+  const scopeSource = mappedScope ? tr('assistant:scopeSourceTeam') : inferred.scope ? tr('assistant:scopeSourceTitle') : draft.scope.trim() ? tr('assistant:scopeSourceManual') : tr('assistant:scopeSourceMissing');
   const hasExistingKey = Boolean(inferred.existingKey || parseConfigKey(draft.name.trim()));
 
   useEffect(() => {
@@ -149,6 +157,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
           updatedAt: now,
           input,
           suggestion: generated.suggestion,
+          decisionNote: decisionNote.trim(),
         };
         setHistory((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 50));
         setEditingId('');
@@ -167,6 +176,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
     setEditingId(entry.id);
     setDraft({ ...entry.input, environments: [...entry.input.environments] });
     setResult({ suggestion: entry.suggestion });
+    setDecisionNote(entry.decisionNote || '');
     setError('');
     setErrorCode('');
     window.requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: 'start' }));
@@ -215,6 +225,8 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
           onChange={changeDraft}
           onReset={() => changeDraft(newConfigDraft(defaults, draft.issueKey, draft.kind))}
         />
+        <p className="assistant-scope-source">{tr('assistant:scopeSource')}: <strong>{scopeSource}</strong></p>
+        <label className="assistant-decision-note">{tr('assistant:decisionNote')}<textarea rows={2} maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} placeholder={tr('assistant:decisionNoteHint')} /></label>
         {error && <p className="warn" role="alert">{error}</p>}
         <div className="assistant-config-actions">
           <button type="submit" className="button button-primary" disabled={pending}><FileCheck2 aria-hidden="true" />
@@ -245,6 +257,12 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
       {suggestion && <div className="assistant-result">
         <strong role="status">{tr('assistant:suggestedConfig')}</strong>
         <CopyableCode block className="assistant-key-block">{suggestion.key}</CopyableCode>
+        {history.filter((entry) => entry.suggestion.key === suggestion.key && entry.id !== editingId).length > 0 && <p className="warn" role="status">{tr('assistant:duplicateKey')}</p>}
+        <p className="muted">{tr('assistant:environmentPreview')}: {suggestion.environments.map((env) => tr(`assistant:env_${env}`)).join(', ')}</p>
+        <div className="assistant-downloads">{suggestion.files.map((file) => <button type="button" key={file.path} onClick={() => {
+          const url = URL.createObjectURL(new Blob([file.contents], { type: 'text/sql;charset=utf-8' }));
+          const link = document.createElement('a'); link.href = url; link.download = file.path.split('/').pop() || 'proposal.sql'; link.click(); URL.revokeObjectURL(url);
+        }}>{tr('assistant:downloadSql')}: {file.path.split('/').pop()}</button>)}</div>
         <ol className="assistant-checklist">{suggestion.environments.map((env) => (
           <li key={env}>{env} · {tr(`assistant:env_${env}`)}</li>
         ))}</ol>
@@ -275,17 +293,19 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
 export function AssistantReview({ user, issues }: { user: User | null; issues: Issue[] }) {
   const draftId = useId();
   const commentEditor = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<'config' | 'comment' | 'triage'>('config');
+  const [mode, setMode] = useState<'config' | 'comment' | 'triage' | AiTextTask>('config');
   const [draft, setDraft] = useState('');
   return (
     <section className="workspace-card assistant-review">
       <h1>{tr('assistant:title')}</h1>
       <p className="muted">{tr('assistant:localOnly')}</p>
       <div className="assistant-controls">
+        {/* {textTasks.map((task) => <button key={task} type="button" aria-pressed={mode === task} onClick={() => setMode(task)}>{tr(`assistant:task_${task}`)}</button>)} */}
         <button type="button" aria-pressed={mode === 'config'} onClick={() => setMode('config')}>{tr('assistant:configTitle')}</button>
         <button type="button" aria-pressed={mode === 'comment'} onClick={() => setMode('comment')}>{tr('assistant:commentTitle')}</button>
         <button type="button" aria-pressed={mode === 'triage'} onClick={() => setMode('triage')}>{tr('triage:title')}</button>
       </div>
+      {textTasks.map((task) => <div key={`${task}:${user?.site || 'offline'}:${user?.id || 'local'}`} hidden={mode !== task}>{task === 'summary' ? <SummaryWorkspace user={user} /> : <AiTextWorkspace task={task} />}</div>)}
       <div hidden={mode !== 'config'}><ConfigGenerator key={`${user?.site || 'offline'}:${user?.id || 'local'}`} user={user} issues={issues} /></div>
       <div hidden={mode !== 'comment'}>
         <div className="assistant-control">
