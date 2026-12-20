@@ -996,6 +996,10 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
       </Modal>}
       {popup === 'ticket' && user && (
         <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="detail" />}><TicketDetails
+          onNotice={(message, tone) => tell(message, { tone })}
+          toast={toasts.length > 0 && <div className="toast-region">
+            <ToastCard key={toasts[0].id} item={toasts[0]} queued={toasts.length - 1} dismiss={dismissToast} />
+          </div>}
           changed={(i) => {
             const replace = (a: Issue[]) =>
               a.map((t) =>
@@ -1056,7 +1060,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         onSelectionChange={id => choose(chosen.includes(id) ? chosen.filter(value => value !== id) : [...chosen, id])}
         firstDay={first} lastDay={days[6]} ready={!!readyState} busy={busy} error={err}
         onClose={close} onSubmit={submit} />}
-      {toasts.length > 0 && (
+      {toasts.length > 0 && popup !== 'ticket' && (
         <div className="toast-region">
           <ToastCard key={toasts[0].id} item={toasts[0]} queued={toasts.length - 1} dismiss={dismissToast} />
         </div>

@@ -14,7 +14,7 @@
   "screen0Step3": "Select the drafts to send to Jira. Draft time is not logged time; editing or deleting a sent worklog updates Jira.",
   "screen0Note": "Check the date, issue, and duration before sending. Sent worklogs are actual time in Jira.",
   "screen1Step1": "Focus the search field to see up to six loaded issues. Type a key or title to narrow the suggestions, then choose an issue or select Search. Use the jql: prefix to run JQL.",
-  "screen1Step2": "Use filters to narrow results by project, status, or Dev Team, then reload when the Jira scope changes.",
+  "screen1Step2": "In issue details, click the summary at the top to edit the title. Open the current status to choose a transition. Edit supported fields at their displayed values. Dropdowns save on selection. Enter or leaving the field saves text and dates, and Escape cancels. Transitions with required data open an additional confirmation form.",
   "screen1Step3": "Open an issue to review details and update fields, comments, or status when Jira permits it.",
   "screen1Note": "Results are limited by the query and the current account's Jira permissions.",
   "screen2Step1": "Choose a week to see logged time and drafts by issue and day.",

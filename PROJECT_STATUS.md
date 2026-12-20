@@ -26,6 +26,22 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 
 ## Đã hoàn thành
 
+- [x] **Ô sửa mô tả bị co:** editor mô tả dùng toàn chiều rộng, cao tối thiểu 240px và giữ chiều cao phần đang xem khi mở. Focus giữ vị trí cuộn, textarea vẫn resize dọc được. TypeScript và diff check đạt. Chưa xác nhận trực quan bằng browser.
+
+- [x] **Rà và sửa lại bố cục Ticket Detail:** CSS riêng định nghĩa container theo modal, nhãn/giá trị thẳng hàng, trạng thái luôn hiện trên mobile, editor mở toàn chiều rộng dòng và giá trị cấu trúc hiển thị dễ đọc. Bỏ khung lồng ở mô tả, gỡ nhãn lặp khi sửa, đưa nút gửi vào form bình luận trước lịch sử. TypeScript, 4 file test, diff check đạt. Vite chạy và trả HTTP 200 cho trang, module và CSS. Chrome Windows headless chưa mở được phiên kiểm tra, chưa xem screenshot hoặc xác minh Jira thật.
+
+- [x] **Trường Jira và thông báo Ticket Detail:** mở các trường metadata cho phép set, thêm user lookup, labels, boolean, multi-select và editor JSON cho dữ liệu phức tạp. Description sửa tại vị trí mô tả, giữ ADF khi xem. Lưu dùng toast chung trong top layer của modal. Trạng thái Review Comment trống được loại khỏi layout. TypeScript, 3 file test Jira fields/permission/triage, locale và diff check đạt. Chưa xác minh UI/Jira thật.
+
+- [x] **Edit đúng vị trí hiển thị của Ticket Detail:** Summary chỉnh ngay trong tiêu đề. Trạng thái hiện tại là dropdown ở đầu, chọn bước chuyển để cập nhật hoặc hiện trường bắt buộc. Bỏ sidebar form và trạng thái lặp, các trường metadata có editor tại giá trị duy nhất. Tái sử dụng metadata/quyền/API hiện có. TypeScript, test assigneeWrites/bugTriage và diff check đạt. Chưa xác minh browser/Jira thật.
+
+- [x] **Sửa trường tại chỗ trong Ticket Detail:** click giá trị để sửa, dropdown lưu khi chọn, Enter/blur lưu và Escape hủy. Textarea dùng Ctrl/Cmd+Enter. Mỗi request fields chỉ gửi trường vừa sửa, có khóa đồng bộ chống submit trùng. Workflow đơn giản chạy khi chọn, workflow có trường bắt buộc giữ bước điền/xác nhận. TypeScript, test assigneeWrites/bugTriage và diff check đạt. Chưa kiểm tra browser/Jira thật.
+
+- [x] **Ticket Detail một màn hình:** bỏ bốn tab, mô tả/bình luận ở cột chính, workflow/trường dữ liệu/thông tin ở cột phải. Mỗi form có ID và nút riêng, khóa khi đang lưu. Liên kết từ workflow tới bình luận cuộn/focus đúng vùng. TypeScript, test assigneeWrites/bugTriage và diff check đạt. Chưa xác minh UI/browser hoặc Jira thật.
+
+- [x] **Rà tiếng Anh bằng AI:** Rà soát bình luận có chế độ Slack, lời xác nhận và bình luận Jira. Xem trước bản đã che hostname, xác nhận từng lần, so sánh và sao chép hoặc áp dụng vào draft; không tự đăng hay đổi quyền xem. Giữ checklist cục bộ. Luồng gọi text Gemini/Claude/OpenAI dùng chung với Flag/Config. TypeScript, 12 test Node, khóa VI/EN và diff check đạt. Chrome với API giả lập xác nhận đổi ngữ cảnh, Hủy không gửi, gửi bản đã che, áp dụng có chủ đích và sửa lại từ draft; đã xem ảnh 390/1200 px. Chưa thử từ extension đóng gói, với AI thật hoặc đăng lên Jira/Slack.
+
+- [x] **Ticket Detail:** bố cục hai cột mô tả/thông tin, bình luận ngay trong tổng quan có nút đăng và phạm vi hiển thị hiện có. Nút trạng thái ở header mở workflow. CSS riêng hỗ trợ vùng hẹp/zoom. TypeScript và diff check đạt. Chưa kiểm tra trực quan hoặc Jira thật do thiếu browser.
+
 - [x] **Xác nhận môi trường và hiển thị key:** tên AI và key SQL có khối monospace riêng. Luồng thường và AI xác nhận lại môi trường, nhắc IW/PSG chưa chọn, cho chỉnh trước khi sinh SQL; Hủy không đổi form. **Che hostname khi gửi AI:** bản xem trước và adapter gửi dùng `[HOST]` cho hostname nhận diện được, giữ cổng/đường dẫn; không đổi nội dung bản nháp. TypeScript, 22 test, khóa VI/EN và diff check đạt. Chrome giả lập xác nhận hủy, chặn lựa chọn rỗng, IW/PSG xuất hiện trong SQL và payload AI khớp bản đã che; đã xem ảnh ở 390/1200 px. Chưa build hoặc gọi AI/Jira thật.
 
 - [x] **Đối chiếu lại naming Flag/Config với Nex Dev Assistant v0.3.0:** cập nhật prompt AI theo thứ tự chức năng nghiệp vụ rồi hành vi/cài đặt, không lặp scope hoặc đưa chi tiết triển khai vào key. Tên mới chuẩn hóa hậu tố Flag và thứ tự phiên bản Config; key đầy đủ được giữ nguyên, báo lỗi nếu scope hoặc loại mâu thuẫn và không mời AI đặt lại tên. Không đổi procedure mặc định, không tự đặt giá trị hoặc dò repo. TypeScript, 25 test, khóa VI/EN và diff check đạt. Cả SQL ON/OFF khớp nội dung file mẫu KAN-1 gốc khi dùng cùng procedure; Chrome giả lập xác nhận giữ nguyên key và khóa nút AI, đã xem ảnh 390 px. Chưa build extension, dùng provider/Jira thật hoặc chạy SQL.

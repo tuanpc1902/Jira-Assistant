@@ -1,5 +1,9 @@
 # Review Comment - 2026-12-20
 
+## Rà tiếng Anh trước khi gửi
+
+Rà soát bình luận có thêm chế độ AI cho Slack, lời xác nhận và bình luận Jira. Dùng chung hộp thoại duyệt yêu cầu với Flag/Config: chọn provider, xem nội dung đã che hostname, xác nhận trước khi gửi. Chỉ gửi bản nháp và ngữ cảnh, không tải thêm Jira hay đăng ra ngoài. Kết quả hiển thị cạnh bản đã gửi; Sao chép hoặc Áp dụng là lựa chọn riêng, không thay đổi quyền xem bình luận. Kiểm tra cục bộ vẫn hoạt động không cần AI.
+
 Phạm vi: `assistantChecks.ts`, `CommentReview` trong `AssistantReview.tsx`, `TicketComments.tsx`, stylesheet, locale và test. Chỉ review source, không sửa hành vi ứng dụng hoặc ghi Jira.
 
 ## Phát hiện

@@ -1,6 +1,7 @@
 import { Problem } from './client.ts';
 import { aiKeyError, aiModelError, listAiModels, probeAiModel } from '../shared/aiProviderProbe.ts';
 import { suggestAiConfigName } from '../shared/aiConfigName.ts';
+import { isAiCommentContext, reviewAiComment } from '../shared/aiCommentReview.ts';
 
 const providers = {
   gemini: { key: 'GEMINI_API_KEY', model: 'GEMINI_MODEL' },
@@ -56,15 +57,28 @@ export async function listAiProviderModels(provider: unknown) {
   return result;
 }
 
-export async function generateAiConfigName(provider: unknown, model: unknown, kind: unknown, content: unknown) {
+function approvedConfiguration(provider: unknown, model: unknown) {
   const id = requireProvider(provider);
   const configured = configuration(id);
   if (!configured.key || !configured.model) throw new Problem(400, 'aiProvider:notConfigured');
   if (model !== configured.model) throw new Problem(409, 'aiProvider:configChanged');
+  return { id, key: configured.key, model: configured.model };
+}
+
+export async function generateAiConfigName(provider: unknown, model: unknown, kind: unknown, content: unknown) {
+  const configured = approvedConfiguration(provider, model);
   if ((kind !== 'flag' && kind !== 'config') || typeof content !== 'string') {
     throw new Problem(400, 'aiProvider:invalidContent');
   }
-  const result = await suggestAiConfigName(id, configured.key, configured.model, kind, content);
+  const result = await suggestAiConfigName(configured.id, configured.key, configured.model, kind, content);
+  if ('error' in result && result.error) throw new Problem(502, result.error);
+  return result;
+}
+
+export async function generateAiCommentReview(provider: unknown, model: unknown, context: unknown, content: unknown) {
+  const configured = approvedConfiguration(provider, model);
+  if (!isAiCommentContext(context) || typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
+  const result = await reviewAiComment(configured.id, configured.key, configured.model, context, content);
   if ('error' in result && result.error) throw new Problem(502, result.error);
   return result;
 }

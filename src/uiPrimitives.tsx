@@ -36,12 +36,13 @@ export function LoadingStatus({ label, skeleton }: { label: string; skeleton?: '
   );
 }
 
-export function Modal({ title, close, children, footer, titleAction }: {
+export function Modal({ title, close, children, footer, titleAction, overlay }: {
   title: string;
   close: () => void;
   children: ReactNode;
   footer?: ReactNode;
   titleAction?: ReactNode;
+  overlay?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -56,6 +57,7 @@ export function Modal({ title, close, children, footer, titleAction }: {
         <button type="button" className="icon" onClick={close} aria-label={tr('common:close')}><X /></button>
       </div>
       <div className="modal-content">{children}</div>
+      {overlay}
       {footer && <footer className="modal-actions">{footer}</footer>}
     </dialog>
   );

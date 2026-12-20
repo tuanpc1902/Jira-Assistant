@@ -250,6 +250,7 @@ html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: min
 .assistant-ai-dialog textarea { font-family: inherit; }
 .assistant-ai-dialog pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
 .assistant-ai-result { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.assistant-ai-comment-result > label { display: grid; gap: 6px; min-width: 0; margin: 0; }
 .assistant-key-block {
   display: block;
   min-width: 0;
@@ -385,3 +386,5 @@ html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: min
   .assistant-comment-preview { grid-template-columns: minmax(0, 1fr); }
   .assistant-comment-preview-field > label { min-block-size: 0; }
 }
+
+.assistant-comment-review > .assistant-comment-status:empty { display: none; }

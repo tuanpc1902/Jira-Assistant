@@ -103,5 +103,10 @@
   "includeDone": "Bao gồm ticket hoàn thành",
   "filterName": "Tên bộ lọc",
   "saveFilter": "Lưu bộ lọc",
-  "runBuilder": "Tìm theo bộ lọc này"
+  "runBuilder": "Tìm theo bộ lọc này",
+  "userSearchHint": "Nhập ít nhất 2 ký tự để tìm người dùng Jira.",
+  "clearValue": "Xóa giá trị",
+  "structuredValue": "Dữ liệu cấu trúc JSON. Giữ nguyên cấu trúc và chỉ thay đổi nội dung cần sửa.",
+  "invalidJson": "JSON không hợp lệ.",
+  "stringListHint": "Phân tách các giá trị bằng dấu phẩy."
 }

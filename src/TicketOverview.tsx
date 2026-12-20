@@ -1,74 +1,115 @@
-import type { ReactNode } from 'react';
-import { tr } from './i18n';
-import type { Field } from '../shared/tickets';
-import { fmt } from './model';
-import { JiraContent } from './ticketFields';
-import type { Detail } from './ticketTypes';
+import type { ReactNode } from "react";
+import type { Field } from "../shared/tickets";
+import { tr } from "./i18n";
+import { fmt } from "./model";
+import { JiraContent } from "./ticketFields";
+import type { Detail } from "./ticketTypes";
 
-const hours = (value?: number) => value == null ? '-' : fmt(value);
+const hours = (value?: number) => (value == null ? "-" : fmt(value));
 
-export function TicketOverview({ data, field, startField, devDueField, inlineValue }: {
+export function TicketOverview({
+  data,
+  activity,
+  renderField,
+  fields,
+}: {
   data: Detail;
-  field: (id: string) => Field | undefined;
-  startField: Field | undefined;
-  devDueField: Field | undefined;
-  inlineValue: (field: Field) => ReactNode;
+  activity: ReactNode;
+  fields: Field[];
+  renderField: (field: Field) => ReactNode;
 }) {
   return (
-
-            <>
-              <dl className="ticket-info">
-                {[
-                  [tr('ticket:project'), data.project],
-                  [tr('ticket:type'), data.kind],
-                  [tr('ticket:assignee'), data.assignee],
-                  [tr('ticket:reporter'), data.reporter],
-                  [tr('ticket:parent'), data.parent],
-                  [tr('ticket:original'), hours(data.estimate)],
-                  [tr('ticket:spent'), hours(data.spent)],
-                  [tr('ticket:remaining'), hours(data.remaining)],
-                  [
-                    tr('ticket:created'),
-                    data.created &&
-                      new Date(data.created).toLocaleDateString(document.documentElement.lang),
-                  ],
-                  [tr('ticket:components'), data.components?.join(', ')],
-                  [tr('ticket:labels'), data.labels?.join(', ')],
-                  [tr('ticket:versions'), data.versions?.join(', ')],
-                  [
-                    tr('ticket:updated'),
-                    data.updated && new Date(data.updated).toLocaleString(document.documentElement.lang),
-                  ],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value || '-'}</dd>
-                  </div>
-                ))}
-              </dl>
-              {(field('priority') || field('duedate') || startField || devDueField) && (
-                <dl className="ticket-info">
-                  {[field('priority'), field('duedate'), startField, devDueField]
-                    .filter((f): f is Field => !!f)
-                    .map((f) => (
-                      <div key={f.id}>
-                        <dt>
-                          {f.id === 'priority'
-                            ? tr('ticket:priority')
-                            : f.id === 'duedate'
-                            ? tr('ticket:due')
-                            : f.id === startField?.id
-                              ? tr('ticket:startDate')
-                              : tr('ticket:devDueDate')}
-                        </dt>
-                        {inlineValue(f)}
-                      </div>
-                    ))}
-                </dl>
-              )}
-              <strong>{tr('ticket:description')}</strong>
-              {data.description ? <JiraContent value={data.description} /> : <p>{tr('ticket:empty')}</p>}
-            </>
-          
+    <div className="ticket-overview">
+      <div className="ticket-overview-main">
+        <section className="ticket-overview-description">
+          <h2>{tr("ticket:description")}</h2>
+          {fields.some((field) => field.id === "description") ? (
+            renderField(fields.find((field) => field.id === "description")!)
+          ) : data.description ? (
+            <JiraContent value={data.description} />
+          ) : (
+            <p>{tr("ticket:empty")}</p>
+          )}
+        </section>
+        {activity}
+      </div>
+      <aside className="ticket-overview-sidebar">
+        <dl className="ticket-info ticket-overview-metadata">
+          {[
+            ["project", tr("ticket:project"), data.project],
+            ["issuetype", tr("ticket:type"), data.kind],
+            ["assignee", tr("ticket:assignee"), data.assignee],
+            ["reporter", tr("ticket:reporter"), data.reporter],
+            ["parent", tr("ticket:parent"), data.parent],
+            [
+              "timeoriginalestimate",
+              tr("ticket:original"),
+              hours(data.estimate),
+            ],
+            ["timespent", tr("ticket:spent"), hours(data.spent)],
+            ["timeestimate", tr("ticket:remaining"), hours(data.remaining)],
+            [
+              "created",
+              tr("ticket:created"),
+              data.created &&
+                new Date(data.created).toLocaleDateString(
+                  document.documentElement.lang,
+                ),
+            ],
+            [
+              "components",
+              tr("ticket:components"),
+              data.components?.join(", "),
+            ],
+            ["labels", tr("ticket:labels"), data.labels?.join(", ")],
+            ["fixVersions", tr("ticket:versions"), data.versions?.join(", ")],
+            [
+              "updated",
+              tr("ticket:updated"),
+              data.updated &&
+                new Date(data.updated).toLocaleString(
+                  document.documentElement.lang,
+                ),
+            ],
+          ].map(([id, label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                {fields.find((field) => field.id === id)
+                  ? renderField(fields.find((field) => field.id === id)!)
+                  : value || "-"}
+              </dd>
+            </div>
+          ))}
+          {fields
+            .filter(
+              (field) =>
+                ![
+                  "summary",
+                  "description",
+                  "project",
+                  "issuetype",
+                  "assignee",
+                  "reporter",
+                  "parent",
+                  "timeoriginalestimate",
+                  "timespent",
+                  "timeestimate",
+                  "components",
+                  "labels",
+                  "fixVersions",
+                  "created",
+                  "updated",
+                ].includes(field.id),
+            )
+            .map((field) => (
+              <div key={field.id}>
+                <dt>{field.name}</dt>
+                <dd>{renderField(field)}</dd>
+              </div>
+            ))}
+        </dl>
+      </aside>
+    </div>
   );
 }

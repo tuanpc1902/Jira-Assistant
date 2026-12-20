@@ -103,5 +103,10 @@
   "includeDone": "Include completed issues",
   "filterName": "Filter name",
   "saveFilter": "Save filter",
-  "runBuilder": "Search with this filter"
+  "runBuilder": "Search with this filter",
+  "userSearchHint": "Enter at least 2 characters to find a Jira user.",
+  "clearValue": "Clear value",
+  "structuredValue": "Structured JSON data. Preserve the structure and change the values you need.",
+  "invalidJson": "Enter valid JSON.",
+  "stringListHint": "Separate values with commas."
 }

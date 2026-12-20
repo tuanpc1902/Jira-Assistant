@@ -14,7 +14,7 @@
   "screen0Step3": "Chọn các nháp cần gửi lên Jira. Giờ nháp chưa tính vào giờ đã ghi; sửa hoặc xóa worklog đã gửi sẽ cập nhật Jira.",
   "screen0Note": "Kiểm tra ngày, ticket và thời lượng trước khi gửi. Worklog đã gửi là dữ liệu thực tế trên Jira.",
   "screen1Step1": "Bấm vào ô tìm kiếm để xem tối đa 6 ticket đã tải. Gõ mã hoặc tiêu đề để lọc gợi ý, rồi chọn ticket hoặc bấm Tìm kiếm. Dùng tiền tố jql: để chạy JQL.",
-  "screen1Step2": "Dùng bộ lọc để thu hẹp kết quả theo project, trạng thái hoặc Dev Team, rồi tải lại khi thay đổi phạm vi Jira.",
+  "screen1Step2": "Trong chi tiết ticket, bấm Summary ở đầu để sửa tiêu đề. Bấm trạng thái hiện tại để chọn bước chuyển. Các trường được hỗ trợ chỉnh trực tiếp tại giá trị đang hiển thị. Dropdown lưu khi chọn, Enter hoặc rời ô lưu văn bản/ngày, Escape hủy. Workflow có dữ liệu bắt buộc sẽ mở phần bổ sung để xác nhận.",
   "screen1Step3": "Mở ticket để xem chi tiết, cập nhật trường, bình luận hoặc trạng thái nếu Jira cho phép.",
   "screen1Note": "Kết quả chỉ gồm ticket trong phạm vi truy vấn và quyền Jira của tài khoản hiện tại.",
   "screen2Step1": "Chọn tuần để xem giờ đã ghi và nháp theo ticket và từng ngày.",

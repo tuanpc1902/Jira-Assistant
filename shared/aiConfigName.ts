@@ -1,21 +1,11 @@
-import { aiKeyError, aiModelError, requestAiProvider, type AiProvider } from './aiProviderProbe.ts';
+import { type AiProvider } from './aiProviderProbe.ts';
+import { generateAiText } from './aiTextGeneration.ts';
 import { redactAiHostnames } from './aiContentPrivacy.ts';
 
 export const aiConfigContentLimit = 4000;
 export type AiConfigKind = 'flag' | 'config';
 
-type TextBlock = { type?: string; text?: string; thought?: boolean };
-type ProviderOutput = {
-  status?: string;
-  stop_reason?: string;
-  candidates?: { finishReason?: string; content?: { parts?: TextBlock[] } }[];
-  content?: TextBlock[];
-  output?: { type?: string; content?: TextBlock[] }[];
-};
-
 export async function suggestAiConfigName(id: AiProvider, key: string, model: string, kind: AiConfigKind, content: string) {
-  const error = aiKeyError(key) || aiModelError(id, model);
-  if (error) return { error };
   if ((kind !== 'flag' && kind !== 'config') || !content.trim() || content.length > aiConfigContentLimit) {
     return { error: 'aiProvider:invalidContent' };
   }
@@ -31,43 +21,9 @@ export async function suggestAiConfigName(id: AiProvider, key: string, model: st
     'Do not rename an explicitly supplied existing key. If the supplied text already specifies the target key or lacks a clear capability or setting, return NONE.',
   ].join('\n');
   const input = JSON.stringify({ kind, content: redactAiHostnames(content).slice(0, aiConfigContentLimit) });
-  const limit = 1536;
-  const modelId = model.replace(/^models\//, '');
-  let path: string;
-  let body: object;
-  switch (id) {
-    case 'gemini':
-      path = '/v1beta/models/' + encodeURIComponent(modelId) + ':generateContent';
-      body = {
-        systemInstruction: { parts: [{ text: instruction }] },
-        contents: [{ role: 'user', parts: [{ text: input }] }],
-        generationConfig: { maxOutputTokens: limit },
-      };
-      break;
-    case 'claude':
-      path = '/v1/messages';
-      body = { model: modelId, system: instruction, messages: [{ role: 'user', content: input }], max_tokens: limit };
-      break;
-    case 'codex':
-      path = '/v1/responses';
-      body = { model: modelId, instructions: instruction, input, max_output_tokens: limit, store: false };
-      break;
-  }
-  const response = await requestAiProvider(id, key, path, body);
-  if (typeof response === 'string') return { error: response };
-  try {
-    const data = await response.json() as ProviderOutput;
-    let name = '';
-    if (id === 'gemini' && data.candidates?.[0]?.finishReason === 'STOP') {
-      name = data.candidates[0].content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? '').join('') ?? '';
-    } else if (id === 'claude' && data.stop_reason === 'end_turn') {
-      name = data.content?.filter((part) => part.type === 'text').map((part) => part.text ?? '').join('') ?? '';
-    } else if (id === 'codex' && data.status === 'completed') {
-      name = data.output?.filter((item) => item.type === 'message').flatMap((item) => item.content ?? [])
-        .filter((part) => part.type === 'output_text').map((part) => part.text ?? '').join('') ?? '';
-    }
-    const candidate = name.trim();
-    if (candidate.length <= 64 && /^(?!none$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(candidate)) return { name: candidate };
-  } catch { /* Malformed provider output is never applied as an override. */ }
+  const result = await generateAiText(id, key, model, instruction, input, 1536);
+  if ('error' in result) return result;
+  const candidate = result.text;
+  if (candidate.length <= 64 && /^(?!none$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(candidate)) return { name: candidate };
   return { error: 'aiProvider:noName' };
 }
