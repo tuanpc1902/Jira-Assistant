@@ -1,3 +1,4 @@
+import { loadTriageComments } from './bugTriageComments';
 import { AiBugTriageDialog } from './AiBugTriageDialog';
 import { useRef, useState } from 'react';
 import { isBugTicket } from './ticketSuggestions';
@@ -11,10 +12,11 @@ export function fsComment(cause: CauseKey, link: string) {
   return `${tr('triage:field')}: ${name}\n${tr('triage:fsSection')}: ${link}`;
 }
 
-export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = false }: {
+export function BugTriagePanel({ ticket, canApply, onApply, loadComments, startReviewed = false }: {
   ticket: BugTicket;
   canApply?: (cause: CauseKey) => boolean;
-  onApply?: (cause: CauseKey) => void;
+  onApply?: (cause: CauseKey, fsReference?: string) => void;
+  loadComments?: () => Promise<string>;
   startReviewed?: boolean;
 }) {
   const [extra, setExtra] = useState('');
@@ -24,6 +26,7 @@ export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = fals
   const [reference, setReference] = useState('');
   const [notice, setNotice] = useState('');
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiApplied, setAiApplied] = useState<CauseKey>();
   const result = review ? analyzeBug(ticket, extra, answers) : undefined;
   const cause = result?.kind === 'suggested' ? bugCauses.find(item => item.key === result.key) : undefined;
   const currentQuestion = question || (result?.kind === 'uncertain' ? result.key : undefined);
@@ -50,16 +53,21 @@ export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = fals
         setAnswers({});
         setQuestion('');
         setNotice('');
+        setAiApplied(undefined);
       }} />
     </label>
     <button type="button" onClick={() => setAiOpen(true)} disabled={!ticket.title.trim() && !extra.trim()}>
       {tr('triage:aiTitle')}
     </button>
     {aiOpen && <AiBugTriageDialog ticket={ticket} extra={extra} close={() => setAiOpen(false)}
-      canApply={canApply} apply={onApply ? (key) => { onApply(key); setNotice(tr('triage:applied')); } : undefined} />}
+      canApply={canApply} loadComments={loadComments} apply={onApply ? (key, reference) => {
+        onApply(key, reference); setAiApplied(key); setNotice(tr('triage:applied'));
+      } : undefined} />}
+    {aiApplied && <p role="status">{tr('triage:aiApplied')}: {tr(`triage:name_${aiApplied}`)}. {notice}</p>}
     {!review && <button type="button" onClick={() => setReview(true)}>{tr('triage:analyze')}</button>}
     {result && <div className="bug-triage-result" aria-live="polite">
       <div>
+        <small>{tr('triage:localSuggestion')}</small>
         <strong>{cause ? tr(`triage:name_${cause.key}`) : tr('triage:uncertain')}</strong>
         {cause && <small>{tr('triage:owner')}: {cause.owner}</small>}
       </div>
@@ -92,6 +100,7 @@ export function BugTriagePanel({ ticket, canApply, onApply, startReviewed = fals
       <div className="assistant-controls">
         {onApply && <button type="button" disabled={!canApply?.(cause.key)} onClick={() => {
           onApply(cause.key);
+          setAiApplied(undefined);
           setNotice(tr('triage:applied'));
         }}>{tr('triage:apply')}</button>}
         {!onApply && <button type="button" disabled={standaloneNeedsLink && !link} onClick={() => void copy()}>{tr(standaloneNeedsLink ? 'triage:copyComment' : 'triage:copyResult')}</button>}
@@ -162,6 +171,7 @@ export function BugTriageWorkspace({ user, issues, active }: { user: User | null
     </form>
     {error && <p role="alert">{error}</p>}
     {ticket && <div className="bug-triage-result"><strong>{ticket.key} · {ticket.title}</strong>{!!ticket.versions?.length && <small>{tr('triage:versions')}: {ticket.versions.join(', ')}</small>}</div>}
-    {!loading && <BugTriagePanel key={ticket?.key ?? ''} ticket={ticket ?? { key: '', title: '' }} startReviewed={!!ticket} />}
+    {!loading && <BugTriagePanel key={ticket?.key ?? ''} ticket={ticket ?? { key: '', title: '' }} startReviewed={!!ticket}
+      loadComments={user && ticket?.key ? () => loadTriageComments(ticket.key, user.scope) : undefined} />}
   </div>;
 }

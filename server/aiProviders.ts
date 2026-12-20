@@ -84,10 +84,10 @@ export async function generateAiCommentReview(provider: unknown, model: unknown,
   return result;
 }
 
-export async function generateAiBugTriage(provider: unknown, model: unknown, content: unknown) {
+export async function generateAiBugTriage(provider: unknown, model: unknown, content: unknown, fsExcerpt: unknown) {
   const configured = approvedConfiguration(provider, model);
-  if (typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
-  const result = await analyzeBugWithAi(configured.id, configured.key, configured.model, content);
+  if (typeof content !== 'string' || typeof fsExcerpt !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
+  const result = await analyzeBugWithAi(configured.id, configured.key, configured.model, content, fsExcerpt);
   if ('error' in result && result.error) throw new Problem(502, result.error);
   return result;
 }

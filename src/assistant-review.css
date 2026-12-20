@@ -396,3 +396,11 @@ html[data-ui-small='true'] dialog .assistant-inputs { grid-template-columns: min
   border-block-end: 1px solid var(--border);
 }
 .bug-triage-result > details > summary { cursor: pointer; font-weight: 600; }
+
+.bug-triage .bug-triage-check {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  margin: 0;
+}
+.bug-triage .bug-triage-check input { width: auto; flex: none; }

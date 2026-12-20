@@ -66,5 +66,21 @@
   "aiAssessments": "Review each rule",
   "aiStatus_supported": "Supported",
   "aiStatus_not_supported": "Not supported",
-  "aiStatus_uncertain": "Needs verification"
+  "aiStatus_uncertain": "Needs verification",
+  "aiTarget": "Target ticket",
+  "aiManual": "Manual input",
+  "aiLoadComments": "Load 20 latest Jira comments",
+  "aiLoadingComments": "Loading comments…",
+  "aiCommentsLoaded": "Comments loaded",
+  "aiNoComments": "No eligible comments to load.",
+  "aiCommentsError": "Could not load Jira comments.",
+  "aiCommentsTruncated": "Comments exceeded the input limit. Review the truncated content before sending.",
+  "aiFsExcerpt": "FS section excerpt (required for options 7 and 8)",
+  "aiFsRequired": "Verify the excerpt against the FS, enter the section link, and confirm. The app has not read the FS.",
+  "aiConfirmEvidence": "I verified the evidence and result for the target ticket.",
+  "aiSuggestion": "AI suggestion",
+  "localSuggestion": "Local rule suggestion",
+  "aiApplied": "Selected from AI suggestion",
+  "aiVerify_negated_evidence": "The evidence appears negated or unconfirmed. Verify it again.",
+  "aiVerify_missing_fs": "A matching FS excerpt is missing. Add the FS excerpt and analyze again."
 }

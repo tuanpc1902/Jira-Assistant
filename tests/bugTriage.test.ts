@@ -72,3 +72,7 @@ test('reuses an existing comment only when it references the same safe FS link',
     { type: 'text', text: 'FS section: fee', marks: [{ type: 'link', attrs: { href: link } }] },
   ] }, link), true);
 });
+
+test('does not suggest a technical cause from negated evidence', () => {
+  assert.equal(analyzeBug(ticket, 'The crash was not caused by a race condition.').kind, 'uncertain');
+});

@@ -66,5 +66,21 @@
   "aiAssessments": "Xem đánh giá từng quy tắc",
   "aiStatus_supported": "Có bằng chứng",
   "aiStatus_not_supported": "Chưa có căn cứ phù hợp",
-  "aiStatus_uncertain": "Cần xác minh"
+  "aiStatus_uncertain": "Cần xác minh",
+  "aiTarget": "Ticket đích",
+  "aiManual": "Nội dung nhập tay",
+  "aiLoadComments": "Tải 20 bình luận Jira mới nhất",
+  "aiLoadingComments": "Đang tải bình luận…",
+  "aiCommentsLoaded": "Đã tải bình luận",
+  "aiNoComments": "Không có bình luận phù hợp để tải.",
+  "aiCommentsError": "Không tải được bình luận Jira.",
+  "aiCommentsTruncated": "Bình luận vượt giới hạn nội dung. Hãy kiểm tra phần đã cắt trước khi gửi.",
+  "aiFsExcerpt": "Trích đoạn mục FS (cần cho option 7 và 8)",
+  "aiFsRequired": "Kiểm tra trích đoạn đúng với FS, nhập link mục FS rồi xác nhận. Ứng dụng chưa đọc tài liệu FS.",
+  "aiConfirmEvidence": "Tôi đã kiểm tra bằng chứng và kết quả cho đúng ticket đích.",
+  "aiSuggestion": "Gợi ý từ AI",
+  "localSuggestion": "Gợi ý từ quy tắc cục bộ",
+  "aiApplied": "Đã chọn theo AI",
+  "aiVerify_negated_evidence": "Bằng chứng có dấu hiệu phủ định hoặc chưa xác nhận. Cần kiểm tra lại.",
+  "aiVerify_missing_fs": "Thiếu trích đoạn FS phù hợp. Bổ sung FS và phân tích lại."
 }

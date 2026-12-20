@@ -1,3 +1,4 @@
+import { hasUncertainContext } from '../shared/bugEvidence.ts';
 import { bugRules as rules } from '../shared/bugClassificationRules.ts';
 
 const tentative = /\?|\b(?:maybe|possibly|suspect(?:ed)?|unconfirmed|not (?:yet |a )?confirmed|not a duplicate|no evidence|ruled out|co the|nghi ngo|chua xac nhan|khong phai)\b/;
@@ -38,7 +39,7 @@ export function analyzeBug(ticket: BugTicket, extra: string, answers: Partial<Re
     const regression = rules.find(rule => rule.key === 'regression');
     const conflictingTimeline = key === 'legacy' && !!found && answers.regression !== 'no' &&
       evidence.some(({ line }) => regression?.signal.test(normalized(line)));
-    if (answers[key] === 'unknown' || conflictingTimeline || matches.some(({ line }) => tentative.test(normalized(line)))) {
+    if (answers[key] === 'unknown' || conflictingTimeline || matches.some(({ line }) => tentative.test(normalized(line)) || hasUncertainContext(line, line))) {
       return { kind: 'uncertain' as const, key, evidence: found?.line.trim(), source: found?.source };
     }
     if (found) return { kind: 'suggested' as const, key, evidence: found.line.trim(), source: found.source };

@@ -4,6 +4,7 @@ import { Play } from "lucide-react";
 import type { CommentPage, Options, Field } from "../shared/tickets";
 import { type Issue, type User, api, errorText } from "./model";
 import { LoadingStatus, Modal } from "./uiPrimitives";
+import { loadTriageComments } from "./bugTriageComments";
 import { BugTriagePanel, fsComment } from "./BugTriagePanel";
 import {
   bugRootCauseField,
@@ -402,7 +403,9 @@ export function TicketDetails({
                                   ticket={data}
                                   startReviewed
                                   canApply={(cause) => !!optionForCause(cause)}
-                                  onApply={(cause) => {
+                                  loadComments={() => loadTriageComments(data.key, user.scope)}
+                                  onApply={(cause, reference) => {
+                                    if (reference) setFsReference(reference);
                                     const option = optionForCause(cause);
                                     if (option)
                                       fill((previous) => ({
