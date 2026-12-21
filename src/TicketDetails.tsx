@@ -487,6 +487,7 @@ export function TicketDetails({
                   )}
                   <fieldset disabled={busy} className="ticket-action-group">
                     <TicketComments
+                      key={ticket.key}
                       canUpdate={canUpdate}
                       actionFormId={actionFormId + "-comment"}
                       body={body}

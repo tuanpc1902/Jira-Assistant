@@ -468,3 +468,25 @@ dialog:has(.assistant-ai-name-dialog) > .modal-actions > button { min-width: 0; 
   margin: 0;
 }
 .bug-triage .bug-triage-check input { width: auto; flex: none; }
+
+/* Comment review: use existing theme tokens and adapt controls to dialog width. */
+.assistant-ai-review-dialog { container: comment-review / inline-size; }
+.assistant-ai-review-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.assistant-ai-review-options label, .assistant-ai-review-dialog .ai-provider-confirm > label { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.assistant-ai-review-toggles { display: flex; gap: 12px 18px; flex-wrap: wrap; }
+.assistant-ai-review-toggles label { display: flex; align-items: center; gap: 8px; margin: 0; }
+.assistant-ai-review-toggles input { flex: 0 0 auto; width: auto; min-width: 0; }
+.assistant-ai-review-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.assistant-ai-review-dialog textarea { min-height: 6rem; resize: vertical; }
+.assistant-ai-review-dialog .assistant-ai-comment-result > label textarea { min-height: 9rem; }
+.assistant-ai-review-dialog .ai-provider-confirm textarea { min-height: 12rem; font-family: monospace; }
+.assistant-ai-review-findings ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 10px 0 0; }
+.assistant-ai-review-findings li { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; min-width: 0; overflow-wrap: anywhere; }
+.assistant-ai-review-change { display: grid; gap: 4px; white-space: pre-wrap; }
+.assistant-ai-review-change span { padding: 6px 8px; background: var(--surface-muted); border-radius: 4px; }
+.assistant-ai-review-change span + span { border-inline-start: 3px solid var(--success); }
+.assistant-ai-review-dialog details > summary { cursor: pointer; }
+.assistant-ai-review-dialog details > summary + * { margin-block-start: 10px; }
+@container comment-review (max-width: 520px) {
+  .assistant-ai-review-options { grid-template-columns: minmax(0, 1fr); }
+}

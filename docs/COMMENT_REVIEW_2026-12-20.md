@@ -36,3 +36,21 @@ Phạm vi: `assistantChecks.ts`, `CommentReview` trong `AssistantReview.tsx`, `T
 File ứng dụng: `src/assistantChecks.ts`, `src/CommentReview.tsx`, `src/AssistantCopyText.tsx`, `src/AssistantReview.tsx`, `src/TicketComments.tsx`, `src/assistant-review.css`, `src/locales/{vi,en}/assistant.json`. Test mới: `tests/commentReview.test.ts`. Tài liệu: README, PROJECT_STATUS và file review này.
 
 Kiểm tra hoàn thành: `./node_modules/.bin/tsc --noEmit`, `node --test tests/commentReview.test.ts tests/assistantChecks.test.ts` (2 file đạt; 7 case mới về alias, ranh giới từ, mention phủ định, CRLF/Markdown và tính ổn định sau format), khóa locale VI/EN và `git diff --check` đạt. Đã review source/diff, gồm file mới. Không có Playwright/Chromium; chưa kiểm tra tương tác Apply/focus, layout hoặc screenshot bằng browser. Chưa thử Jira thật; không build extension.
+
+## Nâng cấp Review Comment — 2026-12-21
+
+Tính năng vẫn nằm trong app Jira-Assistant (web và Chrome extension), dùng chung AI Provider và mặc định của tác vụ `comment-review`, không thêm provider, quyền Chrome/Jira hay cơ chế tự đăng. Hộp thoại Review Comment tách khỏi Tạo tên Flag/Config; checklist cục bộ giữ nguyên.
+
+### Hành vi
+
+- Review mặc định dùng tiếng Anh đích và giải thích theo locale hiện tại. Có Grammar only, Rewrite, Translate, Shorten, Change tone, Explain only và Draft reply; tone và các lựa chọn mở rộng nằm trong Advanced writing settings. Context gồm Slack, confirmation, Jira, worklog, code review, QA, status update, support, incident, commit, email và general.
+- Lệnh đầu dòng tùy chọn: `/review /fix /rewrite /en /vi /2lang /short /formal /natural /jira /commit /worklog /reply /explain`. Chỉ bỏ các lệnh đã nhận diện ở đầu văn bản; mode/context cuối cùng cùng loại được chọn, tone/ngôn ngữ song song. Xem lại cấu hình đã phân tích trong preview. Grammar only/Explain only không yêu cầu biến thể phong cách.
+- Review Engine trong `shared/aiCommentReview.ts` chuẩn bị request, kiểm tra giới hạn 4.000 ký tự (không cắt âm thầm), phát hiện một số mẫu bí mật phổ biến, che hostname theo hàm bảo mật hiện hữu và xác thực JSON. Kết quả có recommended, tối đa hai phiên bản khác, findings theo category/severity, output language, translation theo lựa chọn, warnings và clarification questions. Bản dịch gắn với recommended, không phải mọi variant.
+- Xem trước toàn bộ request đã che và chọn xác nhận từng lần. Tinh chỉnh gửi lại bản nháp đã duyệt, phiên bản đang chọn và chỉ dẫn người dùng; không tải dữ liệu Jira bổ sung. Không lưu lịch sử review dài hạn. Giữ kết quả trước khi refinement thất bại.
+- Kết quả cũ không áp dụng được nếu draft đổi. Apply chỉ sửa bản nháp; Undo trả lại bản nháp trước Apply khi chưa có chỉnh sửa tiếp. Không tự ghi Jira/Slack. Kết quả ambiguous hoặc Explain only không cho Apply.
+- Phần giải thích/cách viết và các kiểm tra bảo toàn trạng thái/ý nghĩa là chỉ dẫn cho AI; kiểm tra runtime xác thực schema, finding trích từ nguồn, ID variant, ngôn ngữ và một số literal kỹ thuật sau khi che. Không thể bảo đảm phát hiện mọi thay đổi ngữ nghĩa hay bí mật. Hostname vẫn được che theo chính sách đã có: có thể che cả chuỗi giống hostname, ví dụ một số tên file, nên kiểm tra và thay lại [HOST] trước khi đăng. Phần test không đánh giá chất lượng trả lời của model thật.
+
+### Kiểm tra
+
+- Node 24, 51 test nghiệp vụ review, provider, local checklist và regression liên quan đạt bằng `node --test tests/aiCommentReview.test.ts tests/commentReview.test.ts tests/assistantChecks.test.ts tests/aiProviders.test.ts tests/aiConfigName.test.ts tests/aiTaskDefaults.test.ts tests/aiTextWorkspace.test.ts tests/aiProviderErrors.test.ts tests/aiBugTriage.test.ts`.
+- Kiểm tra khóa locale VI/EN và scoped `git diff --check`. Không chạy `tsc --noEmit` do workspace chỉ materialize source liên quan từ GitHub và thiếu node_modules/compiler; không cài thêm dependency. Chưa xác minh browser/extension đóng gói, AI provider thật hoặc Jira thật. Không build extension.
