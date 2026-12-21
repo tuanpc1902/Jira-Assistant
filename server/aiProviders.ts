@@ -3,7 +3,7 @@ import { analyzeBugWithAi } from '../shared/aiBugTriage.ts';
 import { Problem } from './client.ts';
 import { aiKeyError, aiModelError, listAiModels, probeAiModel } from '../shared/aiProviderProbe.ts';
 import { suggestAiConfigName } from '../shared/aiConfigName.ts';
-import { isAiCommentContext, reviewAiComment } from '../shared/aiCommentReview.ts';
+import { prepareCommentReview, reviewAiComment } from '../shared/aiCommentReview.ts';
 import { aiChoiceModelError } from '../shared/aiTaskDefaults.ts';
 
 const providers = {
@@ -82,10 +82,11 @@ export async function generateAiConfigName(provider: unknown, model: unknown, ki
   return result;
 }
 
-export async function generateAiCommentReview(provider: unknown, model: unknown, context: unknown, content: unknown, configuredModel?: unknown) {
+export async function generateAiCommentReview(provider: unknown, model: unknown, context: unknown, content: unknown, configuredModel?: unknown, options?: unknown) {
   const configured = approvedConfiguration(provider, model, configuredModel);
-  if (!isAiCommentContext(context) || typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
-  const result = await reviewAiComment(configured.id, configured.key, configured.model, context, content);
+  const request = prepareCommentReview(context, content, options);
+  if ('error' in request) throw new Problem(400, request.error);
+  const result = await reviewAiComment(configured.id, configured.key, configured.model, request.context, request.content, request.options);
   if ('error' in result && result.error) throw new Problem(502, result.error);
   return result;
 }

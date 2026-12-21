@@ -145,9 +145,21 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed, on
                   {options.unavailable.includes("comments") && <p className="warn">{tr("ticket:unavailable")}</p>}
                   <fieldset disabled={busy} className="ticket-action-group">
                     <TicketComments
+<<<<<<< HEAD
                       canUpdate
                       actionFormId={commentFormId}
                       draft={session.comments}
+=======
+                      key={ticket.key}
+                      canUpdate={canUpdate}
+                      actionFormId={actionFormId + "-comment"}
+                      body={body}
+                      comment={comment}
+                      visibilityType={visibilityType}
+                      setVisibilityType={setVisibilityType}
+                      visibilityValue={visibilityValue}
+                      setVisibilityValue={setVisibilityValue}
+>>>>>>> f38b04563c02eb06786b551908115b47cdc1b6a8
                       options={options}
                     />
                   </fieldset>
