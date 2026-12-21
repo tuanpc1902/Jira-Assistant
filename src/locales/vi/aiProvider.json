@@ -189,5 +189,14 @@
   "commentCategory_meaning-change": "Thay đổi ý nghĩa",
   "commentApplied": "Đã áp dụng kết quả AI vào bản nháp. Chưa đăng bình luận.",
   "commentUndo": "Hoàn tác rà soát AI",
-  "commentSettings": "Thiết lập viết nâng cao"
+  "commentSettings": "Thiết lập viết nâng cao",
+  "commentReviewInvalidFormat": "AI Provider trả về JSON hoặc cấu trúc không hợp lệ. Chưa áp dụng thay đổi.",
+  "commentReviewInvalidPrimary": "Phản hồi không xác định được một bản khuyến nghị hợp lệ hoặc thiếu thông tin cần làm rõ. Chưa áp dụng thay đổi.",
+  "commentReviewInvalidSource": "Bản khuyến nghị thay đổi identifier kỹ thuật, nội dung cần giữ nguyên hoặc bản gốc. Chưa áp dụng thay đổi.",
+  "commentReviewInvalidLanguage": "Bản khuyến nghị không đúng ngôn ngữ yêu cầu. Chưa áp dụng thay đổi.",
+  "commentNotice_alternativesDiscarded": "Đã bỏ một số phiên bản phụ do trùng lặp hoặc không vượt qua xác thực.",
+  "commentNotice_findingsDiscarded": "Đã bỏ một số nhận xét không đủ căn cứ.",
+  "commentNotice_translationUnavailable": "Bản dịch bị thiếu hoặc không vượt qua xác thực. Bản review chính vẫn khả dụng.",
+  "commentNotice_originalPreserved": "AI đánh giá bản gốc đúng nhưng đã thay đổi cách viết. Đã giữ nguyên bản gốc.",
+  "commentNotice_metadataIncomplete": "Một số thông tin review tùy chọn chưa đầy đủ và đã được bỏ qua."
 }

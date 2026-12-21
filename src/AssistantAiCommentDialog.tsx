@@ -3,7 +3,7 @@ import { CopyableCode, CopyableTextarea } from './CopyableText';
 import { aiConfigContentLimit } from '../shared/aiConfigName';
 import {
   commentContexts, commentModes, commentTones, defaultCommentReviewOptions, prepareCommentReview,
-  resolveCommentCommands, reviewAiComment, parseCommentReviewResult, type AiCommentContext,
+  resolveCommentCommands, reviewAiComment, validateCommentReviewResult, type AiCommentContext,
   type CommentReviewOptions, type CommentReviewRequest, type CommentReviewResult,
 } from '../shared/aiCommentReview';
 import { aiProviderOrigins } from '../shared/aiProviderProbe';
@@ -88,10 +88,12 @@ export function AssistantAiCommentDialog({ draft, initialContext, close, apply }
       if (!active.current || !generated) return;
       if ('error' in generated && generated.error) { setError(generated.error); return; }
       // Validate the web response too, before making any variant applicable.
-      const validated = 'review' in generated && generated.review ? parseCommentReviewResult(JSON.stringify(generated.review), request) : null;
-      if (!validated) { setError('aiProvider:invalidResponse'); return; }
-      setCompleted({ approved: snapshot, review: validated });
-      setSelected(validated.recommendedVariantId);
+      const validated = 'review' in generated && generated.review
+        ? validateCommentReviewResult(JSON.stringify(generated.review), request)
+        : { error: 'aiProvider:commentReviewInvalidFormat' };
+      if ('error' in validated) { setError(validated.error); return; }
+      setCompleted({ approved: snapshot, review: validated.review });
+      setSelected(validated.review.recommendedVariantId);
       setInstruction('');
     } catch (reason) {
       if (active.current) setError(reason instanceof Error && reason.message.startsWith('aiProvider:') ? reason.message : 'aiProvider:unreachable');
@@ -179,6 +181,7 @@ export function AssistantAiCommentDialog({ draft, initialContext, close, apply }
         </label>}
         <label>{t('commentVariant_' + variant.type)}<CopyableTextarea rows={7} value={variant.text} /></label>
         {(completed.approved.request.content.includes('[HOST]') || variant.text.includes('[HOST]')) && <p className="muted">{t('restoreHostnames')}</p>}
+        {result.notices?.map(notice => <p key={notice} className="warn" role="status">{t('commentNotice_' + notice)}</p>)}
         {result.warnings.map((warning, index) => <p key={index} className="warn" role="alert">{warning}</p>)}
         {result.clarificationQuestions.map((question, index) => <p key={index} className="warn">{question}</p>)}
         <div className="ai-provider-actions">

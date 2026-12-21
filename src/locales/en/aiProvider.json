@@ -189,5 +189,14 @@
   "commentCategory_meaning-change": "Meaning change",
   "commentApplied": "AI review applied to the draft. Nothing has been posted.",
   "commentUndo": "Undo AI review",
-  "commentSettings": "Advanced writing settings"
+  "commentSettings": "Advanced writing settings",
+  "commentReviewInvalidFormat": "The AI provider returned invalid JSON or an unsupported response structure. No changes were applied.",
+  "commentReviewInvalidPrimary": "The response does not identify a single valid recommended version or lacks required clarification. No changes were applied.",
+  "commentReviewInvalidSource": "The recommended version changed a protected technical identifier, literal or original-only text. No changes were applied.",
+  "commentReviewInvalidLanguage": "The recommended version does not match the requested language. No changes were applied.",
+  "commentNotice_alternativesDiscarded": "Some alternative versions were omitted because they were duplicates or failed validation.",
+  "commentNotice_findingsDiscarded": "Some unsupported review findings were omitted.",
+  "commentNotice_translationUnavailable": "The requested translation was missing or failed validation. The reviewed English/Vietnamese version is still available.",
+  "commentNotice_originalPreserved": "The AI marked the source as correct but changed it. The original wording has been retained.",
+  "commentNotice_metadataIncomplete": "Some optional review details were incomplete and have been omitted."
 }

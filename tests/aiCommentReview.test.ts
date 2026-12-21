@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   defaultCommentReviewOptions, prepareCommentReview, reviewAiComment, resolveCommentCommands,
-  parseCommentReviewResult, type CommentReviewRequest, type CommentReviewResult,
+  parseCommentReviewResult, validateCommentReviewResult, type CommentReviewRequest, type CommentReviewResult,
 } from '../shared/aiCommentReview.ts';
 
 function request(content: string, options = defaultCommentReviewOptions): CommentReviewRequest {
@@ -58,7 +58,9 @@ test('grammar errors and optional alternatives are represented independently', (
     translation: { variantId: 'recommended', language: 'vi', text: 'Sự cố xảy ra không liên tục.' },
   });
   assert.deepEqual(parseCommentReviewResult(JSON.stringify(value), request(draft)), value);
-  assert.equal(parseCommentReviewResult(JSON.stringify(value), request(draft, { ...defaultCommentReviewOptions, includeAlternatives: false })), null);
+  const single = parseCommentReviewResult(JSON.stringify(value), request(draft, { ...defaultCommentReviewOptions, includeAlternatives: false }));
+  assert.equal(single?.variants.length, 1);
+  assert.ok(single?.notices?.includes('alternativesDiscarded'));
 });
 
 test('command resolution consumes recognized leading commands only and uses explicit settings', () => {
@@ -89,7 +91,10 @@ test('already correct text and explain-only drafts cannot be silently changed', 
   const source = 'The issue is under investigation.';
   const correct = response(source, { status: 'correct' });
   assert.ok(parseCommentReviewResult(JSON.stringify(correct), request(source)));
-  assert.equal(parseCommentReviewResult(JSON.stringify(response('The issue is resolved.', { status: 'correct' })), request(source)), null);
+  const preserved = parseCommentReviewResult(JSON.stringify(response('The issue is resolved.', { status: 'correct' })), request(source));
+  assert.equal(preserved?.variants[0].text, source);
+  assert.equal(preserved?.translation, undefined);
+  assert.ok(preserved?.notices?.includes('originalPreserved'));
   const explain = request(source, { ...defaultCommentReviewOptions, mode: 'explain' });
   assert.equal(parseCommentReviewResult(JSON.stringify(response('The issue is resolved.')), explain), null);
 });
@@ -99,19 +104,25 @@ test('translated output language, original findings and selected recommendation 
   const value = response('The issue persists.', { detectedLanguage: 'vi', outputLanguage: 'en', translation: { variantId: 'recommended', language: 'vi', text: source } });
   assert.ok(parseCommentReviewResult(JSON.stringify(value), request(source)));
   assert.equal(parseCommentReviewResult(JSON.stringify({ ...value, outputLanguage: 'vi' }), request(source)), null);
-  assert.equal(parseCommentReviewResult(JSON.stringify({ ...value, recommendedVariantId: 'missing' }), request(source)), null);
-  assert.equal(parseCommentReviewResult(JSON.stringify({ ...value, findings: [{ category: 'grammar', severity: 'error', original: 'invented', explanation: 'Invalid' }] }), request(source)), null);
+  const missingRef = parseCommentReviewResult(JSON.stringify({ ...value, recommendedVariantId: 'missing' }), request(source));
+  assert.equal(missingRef?.recommendedVariantId, 'recommended');
+  const missingFinding = parseCommentReviewResult(JSON.stringify({ ...value, findings: [{ category: 'grammar', severity: 'error', original: 'invented', explanation: 'Invalid' }] }), request(source));
+  assert.deepEqual(missingFinding?.findings, []);
+  assert.ok(missingFinding?.notices?.includes('findingsDiscarded'));
   assert.equal(parseCommentReviewResult(JSON.stringify({ ...value, status: 'ambiguous' }), request(source)), null);
 });
 
-test('malformed JSON, duplicate variants, and missing requested translation are rejected', () => {
+test('malformed JSON is rejected while duplicate alternatives and missing translation are omitted', () => {
   const req = request('There is an issue.');
   assert.equal(parseCommentReviewResult('The issue persists.', req), null);
-  assert.equal(parseCommentReviewResult(JSON.stringify(response('There is an issue.', { translation: undefined })), req), null);
-  assert.equal(parseCommentReviewResult(JSON.stringify(response('There is an issue.', { variants: [
+  const missing = parseCommentReviewResult(JSON.stringify(response('There is an issue.', { translation: undefined })), req);
+  assert.ok(missing?.notices?.includes('translationUnavailable'));
+  const duplicate = parseCommentReviewResult(JSON.stringify(response('There is an issue.', { variants: [
     { id: 'recommended', type: 'recommended', text: 'There is an issue.' },
     { id: 'recommended', type: 'alternative', text: 'An issue exists.' },
-  ] })), req), null);
+  ] })), req);
+  assert.equal(duplicate?.variants.length, 1);
+  assert.ok(duplicate?.notices?.includes('alternativesDiscarded'));
 });
 
 test('masked host placeholders, ticket IDs, environment labels, code and error strings cannot disappear', () => {
@@ -166,4 +177,79 @@ test('web adapter passes reviewed options and rejects an invalid refinement befo
   assert.equal(body.store, false);
   await assert.rejects(generateAiCommentReview('codex', 'gpt-default', 'jira', 'Check this.', 'gpt-default', { ...options, mode: 'refine' }), { message: 'aiProvider:invalidContent' });
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+
+const nicknameDraft = 'Allow users in the login state STEP_CONFIGURE_NICKNAME to configure a nickname.';
+const nicknameTranslation = 'Cho phép người dùng ở trạng thái đăng nhập STEP_CONFIGURE_NICKNAME thiết lập biệt danh.';
+function nicknameRequest(content = nicknameDraft) {
+  const req = prepareCommentReview('slack', content, defaultCommentReviewOptions);
+  assert.ok(!('error' in req));
+  return req;
+}
+
+test('reported Slack draft accepts a correct response even if the provider wraps JSON and formats the identifier', async t => {
+  const formatted = nicknameDraft.replace('STEP_CONFIGURE_NICKNAME', '`STEP_CONFIGURE_NICKNAME`');
+  const value = response(formatted, {
+    status: 'correct',
+    variants: [
+      { id: 'recommended', type: 'recommended', text: formatted },
+      { id: 'alternative', type: 'alternative', text: nicknameDraft },
+    ],
+    translation: { variantId: 'recommended', language: 'vi', text: nicknameTranslation },
+  });
+  const modelText = '```json\n' + JSON.stringify(value) + '\n```';
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: modelText }] }));
+  const result = await reviewAiComment('claude', 'test-key', 'claude-example', 'slack', nicknameDraft, defaultCommentReviewOptions);
+  assert.ok('review' in result && result.review);
+  assert.equal(result.text, nicknameDraft);
+  assert.equal(result.review.variants.length, 1);
+  assert.equal(result.review.translation?.text, nicknameTranslation);
+  assert.ok(result.review.notices?.includes('originalPreserved'));
+  assert.ok(result.review.notices?.includes('alternativesDiscarded'));
+  assert.deepEqual(parseCommentReviewResult(JSON.stringify(result.review), nicknameRequest()), result.review);
+});
+
+test('a valid Slack recommendation remains available if optional model output is malformed', () => {
+  const source = nicknameRequest();
+  const improved = 'Allow users to configure a nickname when their login state is STEP_CONFIGURE_NICKNAME.';
+  const value = response(improved, {
+    translation: { variantId: 'recommended', language: 'vi', text: 'Cho phép người dùng thiết lập biệt danh.' },
+    variants: [
+      { id: 'recommended', type: 'recommended', text: improved },
+      { id: 'same', type: 'alternative', text: improved },
+      { id: 'bad', type: 'alternative', text: 'Allow users to configure a nickname.' },
+    ],
+    findings: [{ category: 'grammar', severity: 'suggestion', original: 'missing text', explanation: 'Unsupported finding' }],
+  });
+  const review = parseCommentReviewResult(JSON.stringify(value), source);
+  assert.equal(review?.variants[0].text, improved);
+  assert.deepEqual(review?.findings, []);
+  assert.equal(review?.translation, undefined);
+  assert.deepEqual(review?.notices, ['alternativesDiscarded', 'findingsDiscarded', 'translationUnavailable']);
+});
+
+test('the recommendation must preserve the full state identifier, allowing Markdown underscore escapes', () => {
+  const escaped = nicknameDraft.replaceAll('_', '\\_');
+  const request = nicknameRequest(escaped);
+  const valid = response(nicknameDraft, { translation: { variantId: 'recommended', language: 'vi', text: nicknameTranslation } });
+  assert.ok(parseCommentReviewResult(JSON.stringify(valid), request));
+  for (const invalid of [
+    nicknameDraft.replace('STEP_CONFIGURE_NICKNAME', 'STEP_CONFIGURE_NAME'),
+    nicknameDraft.replace('STEP_CONFIGURE_NICKNAME', 'STEP_CONFIGURE_NICKNAME_OLD'),
+    nicknameDraft.replace('STEP_CONFIGURE_NICKNAME', 'configure nickname'),
+  ]) assert.deepEqual(validateCommentReviewResult(JSON.stringify(response(invalid)), request), { error: 'aiProvider:commentReviewInvalidSource' });
+});
+
+test('hard failures identify format, primary, source and language separately', () => {
+  const req = nicknameRequest();
+  assert.deepEqual(validateCommentReviewResult('not JSON', req), { error: 'aiProvider:commentReviewInvalidFormat' });
+  const value = response(nicknameDraft);
+  assert.deepEqual(validateCommentReviewResult(JSON.stringify({ ...value, variants: [] }), req), { error: 'aiProvider:commentReviewInvalidFormat' });
+  assert.deepEqual(validateCommentReviewResult(JSON.stringify({ ...value, recommendedVariantId: 'alternative', variants: [
+    ...value.variants, { id: 'alternative', type: 'alternative', text: nicknameDraft + ' ' },
+  ] }), req), { error: 'aiProvider:commentReviewInvalidPrimary' });
+  assert.deepEqual(validateCommentReviewResult(JSON.stringify({ ...value, outputLanguage: 'vi' }), req), { error: 'aiProvider:commentReviewInvalidLanguage' });
+  assert.deepEqual(validateCommentReviewResult('Here is JSON: ' + JSON.stringify(value), req), { error: 'aiProvider:commentReviewInvalidFormat' });
 });
