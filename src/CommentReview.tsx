@@ -1,10 +1,10 @@
 import { CopyableTextarea } from './CopyableText';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { FileCheck2, Sparkles } from 'lucide-react';
 import { tr } from './i18n';
 import { reviewComment } from './assistantChecks';
 import { CopyText } from './AssistantCopyText';
-import { AssistantAiCommentDialog } from './AssistantAiNameDialog';
+import { AssistantAiCommentDialog } from './AssistantAiCommentDialog';
 import './assistant-review.css';
 
 export function CommentReview({ draft, onApply, editorRef, jira = false }: {
@@ -17,7 +17,10 @@ export function CommentReview({ draft, onApply, editorRef, jira = false }: {
   const reviewButton = useRef<HTMLButtonElement>(null);
   const [reviewed, setReviewed] = useState<string | null>(null);
   const [appliedDraft, setAppliedDraft] = useState<string | null>(null);
-  const [aiOpen, setAiOpen] = useState(false);
+  const [aiDraft, setAiDraft] = useState<string | null>(null);
+  const [aiApplied, setAiApplied] = useState<{ before: string; after: string } | null>(null);
+  useEffect(() => { if (aiDraft !== null && aiDraft !== draft) setAiDraft(null); }, [aiDraft, draft]);
+  useEffect(() => { if (aiApplied && aiApplied.after !== draft) setAiApplied(null); }, [aiApplied, draft]);
   const result = reviewed === draft ? reviewComment(draft) : null;
   const applied = appliedDraft === draft && result !== null;
 
@@ -35,7 +38,7 @@ export function CommentReview({ draft, onApply, editorRef, jira = false }: {
     <div className="assistant-comment-review">
       <div className="ai-provider-actions">
         <button type="button" className="button button-primary" aria-haspopup="dialog" disabled={!draft.trim() || !onApply}
-          onClick={() => setAiOpen(true)}>
+          onClick={() => setAiDraft(draft)}>
           <Sparkles aria-hidden="true" />{tr('aiProvider:reviewEnglish')}
         </button>
         <button ref={reviewButton} type="button" disabled={!draft.trim()} onClick={() => {
@@ -45,15 +48,21 @@ export function CommentReview({ draft, onApply, editorRef, jira = false }: {
           <FileCheck2 aria-hidden="true" />{tr('assistant:checkDraft')}
         </button>
       </div>
-      {aiOpen && onApply && <AssistantAiCommentDialog draft={draft} initialContext={jira ? 'jira' : 'slack'}
-        close={() => setAiOpen(false)} apply={(text) => {
+      {aiDraft === draft && onApply && <AssistantAiCommentDialog draft={draft} initialContext={jira ? 'jira' : 'slack'}
+        close={() => setAiDraft(null)} apply={(text) => {
+          setAiApplied({ before: draft, after: text });
           onApply(text);
-          setAiOpen(false);
+          setAiDraft(null);
           requestAnimationFrame(() => (editorRef?.current || reviewButton.current)?.focus());
         }} />}
       <div className="assistant-comment-status" role="status" aria-live="polite" aria-atomic="true">
-        {applied ? tr('assistant:formatApplied') : ''}
+        {aiApplied?.after === draft ? tr('aiProvider:commentApplied') : applied ? tr('assistant:formatApplied') : ''}
       </div>
+      {aiApplied && aiApplied.after === draft && onApply && <button type="button" onClick={() => {
+        onApply(aiApplied.before);
+        setAiApplied(null);
+        requestAnimationFrame(() => (editorRef?.current || reviewButton.current)?.focus());
+      }}>{tr('aiProvider:commentUndo')}</button>}
       {result && <div className="assistant-result">
         <p role="status">{tr('assistant:checklistHint')}</p>
         <ul className="assistant-checklist">
