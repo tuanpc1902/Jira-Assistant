@@ -47,3 +47,17 @@
 - **Timesheet - thao tác theo ngày:** giữ một nút có nhãn ngày đầy đủ ở tiêu đề mỗi cột để mở Worklog của ngày đó bằng chuột hoặc bàn phím; không lặp nút `-` ở từng ô khi đích chỉ phụ thuộc ngày. Khi sửa bảng, kiểm tra với dữ liệu giả lập: tuần tải lỗi rồi thử lại thành công nhưng trống, ô chỉ có nháp, ô có cả hai loại giờ, và cuộn ngang ở vùng hẹp.
 - **Vite/Rolldown - cảnh báo chunk > 500 kB:** từ log build xác định mode, tên chunk, kích thước minify và chuỗi import kéo module vào chunk; không mặc định chunk cảnh báo là entry. Giữ ranh giới `React.lazy`/`Suspense` cho màn hình nặng không cần lúc khởi động, và kiểm tra static import trực tiếp hoặc qua re-export có vô tình đưa chúng về entry không. Chỉ cân nhắc `build.rolldownOptions.output.codeSplitting` khi đã đo và có lý do; không nâng `chunkSizeWarningLimit` để coi vấn đề đã được xử lý. Khi được yêu cầu build, đối chiếu kích thước và kiểm tra luồng mở màn hình tải lười ở mode đã đổi; typecheck không xác nhận kết quả đóng gói.
 - **Vite/Rolldown - `MODULE_LEVEL_DIRECTIVE`:** log ghi nhận `"use client"` trong `lucide-react/dist/esm/Icon.mjs` và `context.mjs`; đây là cảnh báo từ dependency, tách biệt với cảnh báo kích thước chunk. Phân biệt cảnh báo biên dịch với lỗi build hoặc lỗi runtime dựa trên exit code và kiểm tra thực tế; không sửa trực tiếp `node_modules` hay tắt cảnh báo để coi là đã sửa.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `tuanpc1902/Jira-Assistant` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

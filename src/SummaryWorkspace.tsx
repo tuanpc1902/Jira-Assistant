@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, errorText, type Issue, type User } from './model';
-import type { CommentPage } from '../shared/tickets';
-import { parseSummarySources, summarySources, type SummarySource } from '../shared/aiSummary';
+import { errorText, type User } from './model';
+import { parseSummarySources, type SummarySource } from '../shared/aiSummary';
+import { loadAssistantTicketSources } from './assistantTicketSources';
 import { aiWorkspaceInputLimit } from '../shared/aiTextWorkspace';
 import { AssistantAiDialog } from './AiTextWorkspace';
 import { SummaryResult } from './SummaryResult';
@@ -24,18 +24,15 @@ export function SummaryWorkspace({ user }: { user: User | null }) {
   const draft = JSON.stringify(selected);
   const oversized = draft.length > aiWorkspaceInputLimit;
   async function load() {
+    if (!user) return;
     const id = ++request.current;
     setPending(true); setError(''); setOpen(false);
     const ticket = key.trim().toUpperCase();
     try {
-      const [issue, page] = await Promise.all([
-        api<Issue & { description?: unknown }>('detail', { key: ticket, scope: user?.scope }),
-        api<CommentPage>('comments', { key: ticket, scope: user?.scope, startAt: 0 }),
-      ]);
+      const { sources: loaded, totalComments } = await loadAssistantTicketSources(ticket, user.scope);
       if (id !== request.current) return;
-      const loaded = summarySources(issue, page.comments);
       setSources(loaded); setIncluded(loaded.map(source => source.id)); setResult(null);
-      setScope(`${loaded.length} / ${page.total + 1}`);
+      setScope(`${loaded.length} / ${totalComments + 1}`);
     } catch (reason) { if (id === request.current) setError(errorText(reason)); }
     finally { if (id === request.current) setPending(false); }
   }

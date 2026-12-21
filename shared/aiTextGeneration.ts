@@ -11,6 +11,11 @@ type ProviderOutput = {
   output?: { type?: string; content?: TextBlock[] }[];
 };
 
+const totalBudgetMs = 100_000;
+const retryWindowMs = 20_000;
+export let retryDelayMs = 2000;
+export function setAiRetryDelay(ms: number) { retryDelayMs = ms; }
+
 export async function generateAiText(id: AiProvider, key: string, model: string, instruction: string, input: string, limit: number): Promise<{ text: string } | { error: string }> {
   const error = aiKeyError(key) || aiModelError(id, model);
   if (error) return { error };
@@ -23,7 +28,8 @@ export async function generateAiText(id: AiProvider, key: string, model: string,
       body = {
         systemInstruction: { parts: [{ text: instruction }] },
         contents: [{ role: 'user', parts: [{ text: input }] }],
-        generationConfig: { maxOutputTokens: limit },
+        // Gemini 2.5+ counts thinking tokens against the output budget; leave room so reasoning cannot truncate the answer.
+        generationConfig: { maxOutputTokens: /^gemini-(?:[3-9]|2\.[5-9])/.test(modelId) ? Math.min(limit * 3, 32768) : limit },
       };
       break;
     case 'claude':
@@ -35,7 +41,14 @@ export async function generateAiText(id: AiProvider, key: string, model: string,
       body = { model: modelId, instructions: instruction, input, max_output_tokens: limit, store: false };
       break;
   }
-  const response = await requestAiProvider(id, key, path, body);
+  const started = Date.now();
+  let response = await requestAiProvider(id, key, path, body);
+  // One retry for a quick transient failure, inside a single overall budget so a slow provider
+  // cannot hold the request for minutes. Generation has no side effects on the provider.
+  if ((response === 'aiProvider:rateLimited' || response === 'aiProvider:serviceError') && Date.now() - started < retryWindowMs) {
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+    response = await requestAiProvider(id, key, path, body, Math.max(5000, totalBudgetMs - (Date.now() - started)));
+  }
   if (typeof response === 'string') return { error: response };
   let data: ProviderOutput;
   try { data = await response.json() as ProviderOutput; }

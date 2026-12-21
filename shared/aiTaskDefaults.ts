@@ -1,6 +1,6 @@
 import { aiModelError, type AiProvider } from './aiProviderProbe.ts';
 
-export const aiTaskIds = ['config-name', 'comment-review', 'bug-triage', 'summary', 'tests', 'jql', 'handoff', 'release'] as const;
+export const aiTaskIds = ['config-name', 'comment-review', 'bug-triage', 'summary', 'tests', 'jql', 'handoff', 'release', 'ticket-analysis', 'ticket-plan', 'ticket-reply', 'day-prep', 'deadline-review', 'day-update', 'application-log'] as const;
 export type AiTaskId = typeof aiTaskIds[number];
 export type AiTaskChoice = { id: AiProvider; model: string };
 export type AiProviderChoice = AiTaskChoice & { configuredModel?: string };
@@ -21,7 +21,8 @@ export function parseAiTaskDefaults(value: unknown): { defaults: AiTaskDefaults;
   const defaults: AiTaskDefaults = {};
   let invalid = false;
   for (const [task, raw] of Object.entries(root.tasks)) {
-    if (!aiTaskIds.includes(task as AiTaskId) || !raw || typeof raw !== 'object' || Array.isArray(raw)) { invalid = true; continue; }
+    if (!aiTaskIds.includes(task as AiTaskId)) continue; // Written by a newer version; ignore rather than invalidate every default.
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { invalid = true; continue; }
     const choice = raw as Record<string, unknown>;
     if ((choice.id !== 'gemini' && choice.id !== 'claude' && choice.id !== 'codex') || typeof choice.model !== 'string' || aiModelError(choice.id, choice.model)) { invalid = true; continue; }
     defaults[task as AiTaskId] = { id: choice.id, model: choice.model };

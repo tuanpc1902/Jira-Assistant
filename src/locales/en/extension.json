@@ -1,4 +1,11 @@
 {
   "title": "Open Jira Assistant",
-  "description": "Manage issues, worklogs and your calendar in a full tab for Jira Cloud."
+  "description": "Manage issues, worklogs and your calendar in a full tab for Jira Cloud.",
+  "gitTitle": "Git",
+  "gitBranch": "Branch name",
+  "gitCheckout": "Create branch",
+  "gitCommit": "Commit message",
+  "gitCopy": "Copy",
+  "gitCopied": "Copied",
+  "gitCopyFailed": "Copy failed"
 }

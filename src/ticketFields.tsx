@@ -100,30 +100,37 @@ export function FieldInput({
     return (
       <TicketUserInput field={f} value={value} change={change} scope={scope} />
     );
-  if (f.kind === "multioption")
+  if (f.kind === "multioption") {
+    let selected: string[] = [];
+    try {
+      selected = value ? JSON.parse(value) : [];
+    } catch {
+      selected = [];
+    }
     return (
-      <label>
-        <span className="ticket-field-label">{f.name}</span>
-        <select
-          multiple
-          required={f.required}
-          value={value ? JSON.parse(value) : []}
-          onChange={(event) =>
-            change(
-              JSON.stringify(
-                [...event.target.selectedOptions].map((option) => option.value),
-              ),
-            )
-          }
-        >
-          {f.options?.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <fieldset className="ticket-choice-group">
+        <legend className="ticket-field-label">{f.name}</legend>
+        {f.options?.map((option) => (
+          <label key={option.id} className="ticket-choice">
+            <input
+              type="checkbox"
+              checked={selected.includes(option.id)}
+              onChange={(event) =>
+                change(
+                  JSON.stringify(
+                    event.target.checked
+                      ? [...selected, option.id]
+                      : selected.filter((id) => id !== option.id),
+                  ),
+                )
+              }
+            />
+            <span>{option.name}</span>
+          </label>
+        ))}
+      </fieldset>
     );
+  }
   if (f.kind === "strings")
     return <StringListInput field={f} value={value} change={change} />;
   if (f.kind === "boolean")

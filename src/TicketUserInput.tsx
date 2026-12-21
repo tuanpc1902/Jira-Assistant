@@ -3,6 +3,7 @@ import { api, errorText } from "./model";
 import { tr } from "./i18n";
 import type { Field } from "../shared/tickets";
 import { TicketSearchInput } from "./IssuePicker";
+import { X } from "lucide-react";
 
 export function TicketUserInput({
   field,
@@ -52,6 +53,22 @@ export function TicketUserInput({
     );
   return (
     <div className="ticket-user-input">
+      {value && (
+        <div className="ticket-user-current">
+          <span>{field.options?.find((option) => option.id === value)?.name || value}</span>
+          {!field.required && (
+            <button
+              type="button"
+              className="icon"
+              aria-label={tr("ticket:clearValue")}
+              title={tr("ticket:clearValue")}
+              onClick={() => change("")}
+            >
+              <X aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
       <TicketSearchInput
         value={query}
         onChange={setQuery}
@@ -62,11 +79,6 @@ export function TicketUserInput({
           .map((option) => ({ key: option.id, title: option.name }))}
         onSelect={(id) => change(id)}
       />
-      {!field.required && value && (
-        <button type="button" onClick={() => change("")}>
-          {tr("ticket:clearValue")}
-        </button>
-      )}
     </div>
   );
 }

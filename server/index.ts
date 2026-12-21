@@ -1,3 +1,4 @@
+import { loadWorklogRange } from '../shared/jira.ts';
 import { ticketAction } from '../shared/tickets.ts';
 import { capacityAction } from '../shared/capacityJira.ts';
 import { createServer } from 'node:http';
@@ -5,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { connect, Problem, search, week, type Session } from './client.ts';
+import { connect, favouriteFilters, Problem, search, searchOptions, searchUsers, week, type Session } from './client.ts';
 import { detail, mutate, report, sprintDetails } from './jira.ts';
 import { begin, finish, oauthConfig, receive } from './oauth.ts';
 import { generateAiWorkspace, aiProviderStatus, generateAiBugTriage, generateAiCommentReview, generateAiConfigName, listAiProviderModels, testAiProvider } from './aiProviders.ts';
@@ -132,11 +133,14 @@ createServer(async (req, res) => {
       res.setHeader('Set-Cookie', 'ja=; Max-Age=0; Path=/api; HttpOnly; SameSite=Strict');
       return send(null);
     }
-    if (url === '/api/issues') return send(await search(s, b.jql, b.all === true));
+    if (url === '/api/issues') return send(await search(s, b.jql, b.all === true, b.pageToken ?? undefined));
+    if (url === '/api/search-options') return send(await searchOptions(s));
+    if (url === '/api/search-users') return send(await searchUsers(s, b.query));
+    if (url === '/api/favourite-filters') return send(await favouriteFilters(s));
     if (url === '/api/sprint') return send(await sprintDetails(s, b.id));
     if (url === '/api/ticket') return send(await ticketAction(s, b));
     if (url === '/api/detail') return send(await detail(s, b.key, b.includeDevTeam === true));
-    if (url === '/api/week') return send(await week(s, b.start, b.end));
+    if (url === '/api/week') return send(await (b.withCoverage === true ? loadWorklogRange(s, b.start, b.end) : week(s, b.start, b.end)));
     if (url === '/api/report') return send(await report(s, b.start, b.end));
     if (url === '/api/capacity') return send(await capacityAction(s, b));
     if (url === '/api/worklog') return send(await mutate(s, b));

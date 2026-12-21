@@ -20,3 +20,13 @@ test('handles empty and legacy malformed values without throwing during render',
   assert.equal(ticketFieldDisplay(field, ''), '');
   assert.equal(ticketFieldDisplay(field, 'legacy plain value'), 'legacy plain value');
 });
+test('formats dates, date-times and booleans for people instead of showing raw values', () => {
+  const date = ticketFieldDisplay({ ...field, kind: 'date' }, '2026-12-20', { locale: 'en-US' });
+  assert.equal(date, '12/20/2026');
+  const time = ticketFieldDisplay({ ...field, kind: 'datetime' }, '2026-12-20T07:30', { locale: 'en-US' });
+  assert.match(time, /Dec 20, 2026/);
+  assert.doesNotMatch(time, /T07/);
+  assert.equal(ticketFieldDisplay({ ...field, kind: 'boolean' }, 'true', { yes: 'Yes', no: 'No' }), 'Yes');
+  assert.equal(ticketFieldDisplay({ ...field, kind: 'boolean' }, '', { yes: 'Yes', no: 'No' }), '');
+  assert.equal(ticketFieldDisplay({ ...field, kind: 'date' }, 'garbage'), 'garbage');
+});

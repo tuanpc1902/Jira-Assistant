@@ -910,6 +910,8 @@ aside {
   margin-bottom: 12px;
 }
 .issue-jql-toolbar label { display: grid; gap: 5px; min-width: 180px; margin: 0; }
+.issue-jql-toolbar .issue-sort { margin-inline-start: auto; }
+.issue-load-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0 4px; border-top: 1px solid var(--border); }
 .issue-jql-builder { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
 .issues .issue-jql-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .issue-jql-fields label { min-width: 0; margin: 0; }

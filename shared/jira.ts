@@ -46,9 +46,10 @@ function issue(x: any) {
     remaining: f.timeestimate,
   };
 }
-export async function search(s: JiraConnection, jql: string, all = false) {
+export async function search(s: JiraConnection, jql: string, all = false, pageToken?: string) {
   requireValue(typeof jql === 'string' && jql.length > 0 && jql.length <= 4000, 'errors:jql');
-  let nextPageToken: string | undefined;
+  requireValue(pageToken === undefined || (typeof pageToken === 'string' && pageToken.length <= 2000), 'errors:value');
+  let nextPageToken: string | undefined = pageToken || undefined;
   const items = [];
   do {
     const r = await api(s, '/search/jql', 'POST', {
@@ -60,8 +61,64 @@ export async function search(s: JiraConnection, jql: string, all = false) {
     items.push(...r.issues.map(issue));
     nextPageToken = r.nextPageToken;
   } while (all && nextPageToken);
-  return { items, more: !!nextPageToken };
+  return { items, more: !!nextPageToken, next: nextPageToken };
 }
+// Choices for the issue filter, read from Jira. Each list is loaded on its own, so one that the
+// account cannot read (400/403/404) is reported in `unavailable` instead of failing the rest. A
+// lost session or connection still fails the whole call, so the screen can say so.
+export async function searchOptions(s: JiraConnection) {
+  const names = (rows: any[]) => [...new Set(rows.map((row) => row?.name).filter((name): name is string => typeof name === 'string' && !!name))];
+  const unavailable: string[] = [];
+  const load = async <T>(name: string, read: () => Promise<T>, empty: T) => {
+    try {
+      return await read();
+    } catch (error) {
+      if (!(error instanceof Problem) || ![400, 403, 404].includes(error.status)) throw error;
+      unavailable.push(name);
+      return empty;
+    }
+  };
+  const projects = await load('projects', async () => {
+    const rows: { key: string; name: string }[] = [];
+    for (let startAt = 0, page = 0; page < 5; page++) {
+      const r = await api(s, `/project/search?maxResults=100&startAt=${startAt}&orderBy=name`);
+      const values = Array.isArray(r?.values) ? r.values : [];
+      rows.push(...values.filter((p: any) => typeof p?.key === 'string').map((p: any) => ({ key: p.key, name: String(p.name || p.key) })));
+      if (r?.isLast !== false || !values.length) break;
+      startAt += values.length;
+    }
+    return rows;
+  }, [] as { key: string; name: string }[]);
+  const statuses = await load('statuses', async () => names(await api(s, '/status')), [] as string[]);
+  const issueTypes = await load('issueTypes', async () => names(await api(s, '/issuetype')), [] as string[]);
+  const priorities = await load('priorities', async () => names(await api(s, '/priority')), [] as string[]);
+  const labels = await load('labels', async () => {
+    const r = await api(s, '/label?maxResults=1000');
+    return (Array.isArray(r?.values) ? r.values : []).filter((label: unknown): label is string => typeof label === 'string');
+  }, [] as string[]);
+  return { projects, statuses, issueTypes, priorities, labels, unavailable };
+}
+
+// The account's starred Jira filters. A filter whose JQL is not returned is run by its id.
+export async function favouriteFilters(s: JiraConnection) {
+  const rows = await api(s, '/filter/favourite?expand=jql');
+  return (Array.isArray(rows) ? rows : [])
+    .filter((row: any) => /^\d+$/.test(String(row?.id ?? '')))
+    .map((row: any) => ({
+      id: String(row.id),
+      name: String(row.name || row.id),
+      jql: typeof row.jql === 'string' && row.jql.trim() ? row.jql : `filter = ${row.id}`,
+    }));
+}
+
+export async function searchUsers(s: JiraConnection, query: unknown) {
+  requireValue(typeof query === 'string' && query.trim().length >= 2 && query.length <= 255, 'errors:value');
+  const users = await api(s, `/user/search?query=${encodeURIComponent(query.trim())}&maxResults=20`);
+  return (Array.isArray(users) ? users : [])
+    .filter((user: any) => user?.active !== false && typeof user?.accountId === 'string' && user.accountId)
+    .map((user: any) => ({ id: user.accountId as string, name: String(user.displayName || user.accountId) }));
+}
+
 export async function sprintDetails(s: JiraConnection, id: unknown) {
   requireValue(typeof id === 'string' && /^\d{1,12}$/.test(id), 'errors:value');
   requireValue(typeof s.requestAgile === 'function', 'errors:scope');
@@ -172,6 +229,10 @@ export function log(w: any, t: any) {
   };
 }
 export async function week(s: JiraConnection, start: number, end: number) {
+  return (await loadWorklogRange(s, start, end)).logs;
+}
+
+export async function loadWorklogRange(s: JiraConnection, start: number, end: number) {
   requireValue(
     Number.isSafeInteger(start) &&
       Number.isSafeInteger(end) &&
@@ -180,12 +241,13 @@ export async function week(s: JiraConnection, start: number, end: number) {
     'errors:week',
   );
   const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  const { items } = await search(
+  const { items, more } = await search(
     s,
     `worklogAuthor = currentUser() AND worklogDate >= "${date(start - 86400000)}" AND worklogDate <= "${date(end + 86400000)}"`,
     true,
   );
   const logs = [];
+  let limited = more;
   for (let i = 0; i < items.length; i += 4) {
     const batch = await Promise.all(
       items.slice(i, i + 4).map(async (t) => {
@@ -205,14 +267,18 @@ export async function week(s: JiraConnection, start: number, end: number) {
               rows.push(log(w, t));
           }
           offset += r.worklogs.length;
-          if (offset >= r.total || !r.worklogs.length) break;
+          if (Number.isSafeInteger(r.total) && offset >= r.total) break;
+          if (!Number.isSafeInteger(r.total) || !r.worklogs.length) {
+            limited = true;
+            break;
+          }
         }
         return rows;
       }),
     );
     logs.push(...batch.flat());
   }
-  return logs;
+  return { logs, limited };
 }
 
 export async function report(s: JiraConnection, start: number, end: number) {

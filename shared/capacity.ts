@@ -252,11 +252,12 @@ export function fit(
 export type ScheduleSuggestion = Pick<Allocation, 'issue' | 'member' | 'date' | 'minutes'>;
 export function suggestSchedule(
   plan: Plan,
-  issues: Array<{ key: string; remaining: number | null; due?: string; assignee?: { id: string } }>,
+  issues: Array<{ key: string; remaining: number | null; due?: string; start?: string; assignee?: { id: string } }>,
   memberIds: string[],
   from: string,
   to: string,
   allowReassignment = false,
+  constraints: { notBefore?: string; respectIssueDates?: boolean } = {},
 ) {
   const days = dates(from, to);
   const people = plan.members.filter((m) => memberIds.includes(m.id));
@@ -270,6 +271,9 @@ export function suggestSchedule(
     let left = issue.remaining!;
     for (const date of days) {
       if (!left) break;
+      if (constraints.notBefore && date < constraints.notBefore) continue;
+      if (constraints.respectIssueDates &&
+        ((issue.start && date < issue.start) || (issue.due && date > issue.due))) continue;
       const candidates = people
         .filter((person) => allowReassignment || !issue.assignee?.id || person.id === issue.assignee.id)
         .map((person) => {

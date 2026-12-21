@@ -468,3 +468,22 @@ dialog:has(.assistant-ai-name-dialog) > .modal-actions > button { min-width: 0; 
   margin: 0;
 }
 .bug-triage .bug-triage-check input { width: auto; flex: none; }
+
+.ticket-work-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.ticket-work-source { padding: 12px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.ticket-work-source > summary { cursor: pointer; color: var(--text-muted); overflow-wrap: anywhere; }
+.ticket-work-source[open] > summary { margin-bottom: 12px; }
+.ticket-workspace .ticket-work-check { display: flex; align-items: start; gap: 8px; margin-bottom: 12px; }
+.ticket-workspace .ticket-work-check input { width: auto; flex: none; margin-top: 4px; }
+.ticket-workspace h2, .ticket-workspace h3 { margin: 0; }
+@container workspace (max-width: 570px) {
+  .ticket-work-options { grid-template-columns: minmax(0, 1fr); }
+}
+
+.ai-workspace-form .daily-ai-check { display: flex; align-items: start; gap: 8px; margin-block: 8px; }
+.daily-ai-risk { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+
+.app-log-workspace > textarea { font-family: ui-monospace, monospace; }
+.app-log-workspace .app-log-excerpt { max-height: 20rem; overflow: auto; }
+.app-log-workspace h2, .app-log-workspace h3 { margin-block: 0; }
+.app-log-workspace .assistant-result pre { white-space: pre-wrap; overflow-wrap: anywhere; }

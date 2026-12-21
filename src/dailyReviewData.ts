@@ -57,6 +57,7 @@ export function readDailyCapacity(
     byKey.set(allocation.issue, current);
   }
   return {
+    allocations: plan?.allocations.filter(row => row.date === date) ?? [],
     planned: [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key)),
     invalid:
       (planRaw !== null && !plan) ||

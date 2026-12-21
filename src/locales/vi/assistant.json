@@ -148,5 +148,12 @@
   "summary_decisions": "Quyết định",
   "summary_blockers": "Vướng mắc",
   "summary_nextActions": "Việc tiếp theo",
-  "summary_unknowns": "Chưa rõ"
+  "summary_unknowns": "Chưa rõ",
+  "task_ticket-analysis": "Phân tích yêu cầu",
+  "task_ticket-plan": "Kế hoạch thực hiện",
+  "task_ticket-reply": "Phản hồi theo ngữ cảnh",
+  "task_day-prep": "Soạn ưu tiên hôm nay bằng AI",
+  "task_deadline-review": "Giải thích rủi ro bằng AI",
+  "task_day-update": "Soạn cập nhật bằng AI",
+  "task_application-log": "Đọc log ứng dụng"
 }

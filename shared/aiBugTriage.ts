@@ -1,4 +1,4 @@
-import { hasUncertainContext } from './bugEvidence.ts';
+import { findExcerpt, hasUncertainContext } from './bugEvidence.ts';
 import { bugRules } from './bugClassificationRules.ts';
 import { redactAiHostnames } from './aiContentPrivacy.ts';
 import { generateAiText } from './aiTextGeneration.ts';
@@ -45,10 +45,10 @@ export function parseAiTriage(text: string, content: string, fsExcerpt = ''): Ai
           typeof item.reason !== 'string' || !item.reason.trim() || item.reason.length > 800 ||
           typeof item.evidence !== 'string' || item.evidence.length > 800 ||
           (item.fsEvidence !== undefined && (typeof item.fsEvidence !== 'string' || item.fsEvidence.length > 800))) return undefined;
-      const evidence = item.evidence.trim();
-      const fsEvidence = typeof item.fsEvidence === 'string' ? item.fsEvidence.trim() : '';
-      if ((item.status === 'supported' && !evidence) || (evidence && !content.includes(evidence)) ||
-          (fsEvidence && !fsExcerpt.includes(fsEvidence))) return undefined;
+      // Models often re-wrap quotes; accept whitespace differences but keep the exact source text.
+      const evidence = findExcerpt(content, item.evidence.trim());
+      const fsEvidence = typeof item.fsEvidence === 'string' ? findExcerpt(fsExcerpt, item.fsEvidence.trim()) : '';
+      if (evidence === undefined || fsEvidence === undefined || (item.status === 'supported' && !evidence)) return undefined;
       const assessment: AiAssessment = { key: bugRules[index].key, status: item.status, reason: item.reason.trim(), evidence };
       if (fsEvidence) assessment.fsEvidence = fsEvidence;
       if (assessment.status === 'supported') {

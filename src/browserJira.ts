@@ -1,7 +1,7 @@
 import { tr } from './i18n';
 import { capacityAction } from '../shared/capacityJira';
 import { ticketAction } from '../shared/tickets';
-import { detail, mutate, Problem, report, search, sprintDetails, week, type JiraConnection } from '../shared/jira';
+import { loadWorklogRange, detail, mutate, Problem, report, favouriteFilters, search, searchOptions, searchUsers, sprintDetails, week, type JiraConnection } from '../shared/jira';
 import type { User } from './model';
 
 export const isExtension = location.protocol === 'chrome-extension:';
@@ -32,6 +32,26 @@ function sitePermission(site: string) {
 }
 type Account = User & { timeZone?: string; locale?: string; currentIssue?: string };
 type BrowserSession = JiraConnection & { user: Account };
+const gitScriptId = 'jira-assistant-git-panel';
+// Optional panel on Jira issue pages. Registered only for the site the user granted access to,
+// and removed on disconnect. Failure never affects the app itself.
+async function syncGitPanel(site?: string) {
+  const scripting = typeof chrome === 'undefined' ? undefined : chrome.scripting;
+  if (!isExtension || !scripting) return;
+  try {
+    await scripting.unregisterContentScripts({ ids: [gitScriptId] }).catch(() => undefined);
+    if (site)
+      await scripting.registerContentScripts([{
+        id: gitScriptId,
+        js: ['jira-git.js'],
+        matches: ['https://' + site + '/browse/*', 'https://' + site + '/jira/*', 'https://' + site + '/issues/*'],
+        runAt: 'document_idle',
+        persistAcrossSessions: true,
+      }]);
+  } catch {
+    // The Git panel on Jira pages is optional.
+  }
+}
 let active: BrowserSession | undefined;
 let sessionRequest: Promise<BrowserSession> | undefined;
 
@@ -70,7 +90,13 @@ async function jiraRequest(
   );
   const planner = (property && ['GET', 'PUT'].includes(method)) || (path === '/field' && method === 'GET') || roster;
   const sprint = agile && method === 'GET' && /^\/sprint\/\d{1,12}$/.test(path);
-  if (!read && !query && !write && !issue && !extra && !planner && !sprint) return { status: 400 };
+  // Read-only lists behind the issue filter: choices, people search and starred filters.
+  const filters = method === 'GET' && (
+    ['/status', '/issuetype', '/priority', '/label?maxResults=1000', '/filter/favourite?expand=jql'].includes(path) ||
+    /^\/project\/search\?maxResults=100&startAt=\d+&orderBy=name$/.test(path) ||
+    /^\/user\/search\?query=[^&#?]*&maxResults=20$/.test(path)
+  );
+  if (!read && !query && !write && !issue && !extra && !planner && !sprint && !filters) return { status: 400 };
   const options: RequestInit = {
     credentials: 'include',
     redirect: 'manual',
@@ -174,12 +200,14 @@ export async function browserApi(route: string, b: any) {
     active = await sessionRequest;
     localStorage.setItem(siteKey, active.user.site);
     localStorage.setItem(enabledKey, 'on');
+    void syncGitPanel(active.user.site);
     if (route === 'connect') localStorage.removeItem('ja-csv-active');
     return active.user;
   }
   if (route === 'disconnect') {
     localStorage.setItem(enabledKey, 'off');
     active = undefined;
+    void syncGitPanel();
     return null;
   }
   const s = active;
@@ -192,7 +220,7 @@ export async function browserApi(route: string, b: any) {
     throw Error(tr('errors:reconnect'));
   const me = await s.request('/myself');
   if (me.accountId !== s.user.id) throw Error(tr('errors:accountChanged'));
-  if (route === 'week') return week(s, b.start, b.end);
+  if (route === 'week') return b.withCoverage === true ? loadWorklogRange(s, b.start, b.end) : week(s, b.start, b.end);
   if (route === 'report') return report(s, b.start, b.end);
   if (route === 'sprint') return sprintDetails(s, b.id);
   if (route === 'capacity') {
@@ -207,7 +235,10 @@ export async function browserApi(route: string, b: any) {
   }
   if (route === 'ticket') return ticketAction(s, b);
   if (route === 'detail') return detail(s, b.key, b.includeDevTeam === true);
-  if (route === 'issues') return search(s, b.jql, b.all === true);
+  if (route === 'issues') return search(s, b.jql, b.all === true, b.pageToken ?? undefined);
+  if (route === 'search-options') return searchOptions(s);
+  if (route === 'search-users') return searchUsers(s, b.query);
+  if (route === 'favourite-filters') return favouriteFilters(s);
   if (route === 'worklog') return mutate(s, b);
   throw Error(tr('errors:unsupported'));
 }

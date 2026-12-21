@@ -1,4 +1,11 @@
 {
   "title": "Mở Jira Assistant",
-  "description": "Quản lý ticket, worklog và lịch trong một tab riêng cho Jira Cloud."
+  "description": "Quản lý ticket, worklog và lịch trong một tab riêng cho Jira Cloud.",
+  "gitTitle": "Git",
+  "gitBranch": "Tên branch",
+  "gitCheckout": "Lệnh tạo branch",
+  "gitCommit": "Nội dung commit",
+  "gitCopy": "Sao chép",
+  "gitCopied": "Đã chép",
+  "gitCopyFailed": "Chép lỗi"
 }

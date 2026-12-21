@@ -1,5 +1,6 @@
 import { text } from './jira.ts';
 import type { Comment } from './tickets.ts';
+import { isGroundedInSources } from './aiGrounding.ts';
 export type SummarySource = { id: string; content: string; date?: string };
 export function summarySources(issue: { key: string; title: string; status: string; description?: unknown }, comments: Comment[]): SummarySource[] {
   return [{ id: 'ticket', content: `${issue.key}: ${issue.title}\nCurrent status: ${issue.status}\n${text(issue.description)}` }, ...comments.filter(c => !c.visibility).map(c => ({ id: `comment-${c.id}`, content: text(c.body), date: c.created }))];
@@ -11,7 +12,7 @@ export function validateSummary(output: string, input: string): boolean {
     const sources = parseSummarySources(input);
     if (!sources) return false;
     const data = JSON.parse(output) as Record<string, unknown>;
-    return ['currentState','timeline','decisions','blockers','nextActions'].every(section => Array.isArray(data[section]) && data[section].length <= 100 && data[section].every((e: {text?: unknown; sources?: unknown; date?: unknown}) => e !== null && typeof e === 'object' && typeof e.text === 'string' && e.text.trim().length > 0 && e.text.length <= 8000 && Array.isArray(e.sources) && e.sources.length > 0 && e.sources.length <= sources.length && e.sources.every(id => sources.some(s => s.id === id)) && (section !== 'timeline' && e.date === undefined || typeof e.date === 'string' && sources.some(s => s.date === e.date && (e.sources as unknown[]).includes(s.id))))) && Array.isArray(data.unknowns) && data.unknowns.length <= 100 && data.unknowns.every(x => typeof x === 'string' && x.length <= 4000);
+    return ['currentState','timeline','decisions','blockers','nextActions'].every(section => Array.isArray(data[section]) && data[section].length <= 100 && data[section].every((e: {text?: unknown; sources?: unknown; date?: unknown}) => e !== null && typeof e === 'object' && typeof e.text === 'string' && e.text.trim().length > 0 && e.text.length <= 8000 && Array.isArray(e.sources) && e.sources.length > 0 && e.sources.length <= sources.length && e.sources.every(id => sources.some(s => s.id === id)) && (section === 'nextActions' || isGroundedInSources(e.text, sources.filter(s => (e.sources as unknown[]).includes(s.id)).flatMap(s => [s.content, s.date ?? '']))) && (section !== 'timeline' && e.date === undefined || typeof e.date === 'string' && sources.some(s => s.date === e.date && (e.sources as unknown[]).includes(s.id))))) && Array.isArray(data.unknowns) && data.unknowns.length <= 100 && data.unknowns.every(x => typeof x === 'string' && x.length <= 4000);
   } catch { return false; }
 }
 export const summarySections = ['currentState', 'timeline', 'decisions', 'blockers', 'nextActions'] as const;

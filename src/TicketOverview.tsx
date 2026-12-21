@@ -12,11 +12,13 @@ export function TicketOverview({
   activity,
   renderField,
   fields,
+  extra,
 }: {
   data: Detail;
   activity: ReactNode;
   fields: Field[];
   renderField: (field: Field) => ReactNode;
+  extra?: ReactNode;
 }) {
   return (
     <div className="ticket-overview">
@@ -33,7 +35,8 @@ export function TicketOverview({
         </section>
         {activity}
       </div>
-      <aside className="ticket-overview-sidebar">
+      <aside className="ticket-overview-sidebar" aria-labelledby="ticket-details-heading">
+        <h2 id="ticket-details-heading">{tr("ticket:details")}</h2>
         <dl className="ticket-info ticket-overview-metadata">
           {[
             ["project", tr("ticket:project"), data.project],
@@ -109,6 +112,7 @@ export function TicketOverview({
               </div>
             ))}
         </dl>
+        {extra}
       </aside>
     </div>
   );

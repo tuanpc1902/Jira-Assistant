@@ -59,3 +59,22 @@ test('user suggestions are read-only and field metadata is checked', async () =>
   await assert.rejects(ticketAction(connection, { key: 'PAY-1', action: 'users', field: 'labels', query: 'Bob' }));
   assert.equal(writes.length, 0);
 });
+
+test('keeps the current single and multi choice readable when Jira omits it from allowed values', async () => {
+  const connection: JiraConnection = { user: { id: 'me' }, sent: new Map(), request: async (path) => {
+    if (path.endsWith('/editmeta')) return { fields: {
+      priority: { name: 'Priority', operations: ['set'], schema: { type: 'priority' }, allowedValues: [{ id: '1', name: 'High' }] },
+      customfield_9: { name: 'Teams', operations: ['set'], schema: { type: 'array' }, allowedValues: [{ id: 't1', value: 'A' }] },
+      customfield_8: { name: 'Odd', operations: ['set'], schema: { type: 'string' } },
+    } };
+    if (path.includes('?fields=')) return { fields: { priority: { id: '3', name: 'Low' }, customfield_9: [{ id: 't2', value: 'B' }], customfield_8: { nested: true } } };
+    if (path.includes('/transitions')) return { transitions: [] };
+    if (path.includes('/comment')) return { comments: [], total: 0 };
+    assert.fail(path);
+  } };
+  const result = await ticketAction(connection, { key: 'PAY-1', action: 'options' });
+  const byId = Object.fromEntries(result.fields.map((field) => [field.id, field]));
+  assert.deepEqual(byId.priority.options, [{ id: '1', name: 'High' }, { id: '3', name: 'Low' }]);
+  assert.deepEqual(byId.customfield_9.options, [{ id: 't1', name: 'A' }, { id: 't2', name: 'B' }]);
+  assert.equal(result.values.customfield_8, '');
+});

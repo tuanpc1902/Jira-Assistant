@@ -1,37 +1,28 @@
-import { useRef, type Dispatch, type SetStateAction } from "react";
+import { useRef } from "react";
 import { tr } from "./i18n";
 import type { Options } from "../shared/tickets";
 import { CommentReview } from "./CommentReview";
 import { JiraContent } from "./ticketFields";
 import { LoadingStatus } from "./uiPrimitives";
+import type { useTicketSession } from "./useTicketSession";
+
+type Session = ReturnType<typeof useTicketSession>;
 
 export function TicketComments({
   canUpdate,
   actionFormId,
-  body,
-  comment,
-  visibilityType,
-  setVisibilityType,
-  visibilityValue,
-  setVisibilityValue,
+  draft,
   options,
-  loadingComments,
-  onSubmit,
-  onLoadMore,
 }: {
   canUpdate: boolean;
   actionFormId: string;
-  body: string;
-  comment: Dispatch<SetStateAction<string>>;
-  visibilityType: "" | "group" | "role";
-  setVisibilityType: Dispatch<SetStateAction<"" | "group" | "role">>;
-  visibilityValue: string;
-  setVisibilityValue: Dispatch<SetStateAction<string>>;
+  draft: Session["comments"];
   options: Options;
-  loadingComments: boolean;
-  onSubmit: () => void;
-  onLoadMore: () => void;
 }) {
+  const { body, setBody: comment, visibilityType, setVisibilityType, visibilityValue, setVisibilityValue } = draft;
+  const loadingComments = draft.loading;
+  const onSubmit = draft.submit;
+  const onLoadMore = draft.loadMore;
   const commentEditor = useRef<HTMLTextAreaElement>(null);
   return (
     <>

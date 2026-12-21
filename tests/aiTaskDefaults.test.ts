@@ -10,7 +10,7 @@ test('reads versioned non-secret defaults and rejects corrupt or unsupported dat
   const stored = { version: 1, tasks: Object.fromEntries(aiTaskIds.map(task => [task, { id: 'codex', model: 'gpt-task', apiKey: 'must-not-persist' }])) };
   const result = parseAiTaskDefaults(stored);
   assert.equal(result.invalid, false);
-  assert.equal(Object.keys(result.defaults).length, 8);
+  assert.equal(Object.keys(result.defaults).length, aiTaskIds.length);
   assert.equal(JSON.stringify(result).includes('must-not-persist'), false);
   assert.equal(parseAiTaskDefaults({ version: 1, tasks: { summary: { id: 'url', model: 'gpt-task' } } }).invalid, true);
   assert.equal(parseAiTaskDefaults({ version: 1, tasks: { tests: { id: 'claude', model: 'gpt-task' } } }).invalid, true);

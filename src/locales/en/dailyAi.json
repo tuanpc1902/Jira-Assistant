@@ -1,0 +1,22 @@
+{
+  "prepareTitle": "Prepare a workday",
+  "deadlineTitle": "Review deadline risks",
+  "updateTitle": "Daily update",
+  "noPriorities": "No open work is scheduled for this day.",
+  "selectBackups": "Select backup work",
+  "backupHelp": "Select work you have confirmed is ready. Check remaining and dependencies before scheduling.",
+  "noBackups": "No eligible backup work found in the catalog.",
+  "deadlineHelp": "Simulates earliest deadlines first within the selected week using the local snapshot. Check the catalog load time and remaining estimates. Simulated time has not been added to the plan.",
+  "noRisks": "No risks found within this week and the available data.",
+  "shared": "Personal effort needs confirmation",
+  "unknown": "Insufficient data for a weekly assessment",
+  "remaining": "Jira remaining",
+  "beforeDue": "Scheduled within eligible dates",
+  "simulated": "Simulated extra hours",
+  "shortfall": "Shortfall before deadline",
+  "updateHelp": "Choose logged time, your personal plan, or confirmed notes above. Totals reflect Jira worklogs visible to your account. Local drafts are shown for comparison.",
+  "limitedLogs": "Jira returned partial data. The hours shown cover the loaded entries only.",
+  "includeLogs": "Include logged time",
+  "includePlan": "Include personal plan",
+  "includeNotes": "I reviewed my notes. Use the outcomes, next steps, and blockers in the draft."
+}

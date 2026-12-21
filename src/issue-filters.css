@@ -1,0 +1,42 @@
+.filter-multi { position: relative; display: grid; gap: 5px; min-width: 0; }
+.filter-multi-label, .filter-users > label { font-size: 13px; font-weight: 600; color: var(--text); }
+.filter-multi-button { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 40px; margin: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 420; line-height: 1.35; text-align: left; }
+.filter-multi-button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-multi-button svg { flex: none; width: 16px; height: 16px; color: var(--text-muted); }
+.filter-multi-button[aria-expanded="true"], .filter-multi-button:focus-visible { border-color: var(--accent); outline: 0; box-shadow: 0 0 0 3px var(--accent-soft); }
+.filter-multi-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: grid; gap: 8px; width: max(100%, 260px); max-width: min(360px, 90vw); padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 12px 28px rgb(15 23 42 / 18%); }
+.filter-multi-panel p { margin: 0; font-size: 13px; }
+.filter-multi-panel ul { display: grid; max-height: 240px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.filter-multi-panel li label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 4px; border-radius: 6px; font-size: 13px; font-weight: 400; cursor: pointer; }
+.filter-multi-panel li label:hover { background: var(--surface-muted); }
+.filter-multi-panel li input { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; }
+.filter-multi-panel li span { min-width: 0; overflow-wrap: anywhere; }
+.filter-multi-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-multi-actions:empty { display: none; }
+.filter-multi-actions button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.filter-users { display: grid; gap: 5px; min-width: 0; }
+.filter-chips, .filter-user-results { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.filter-chips li { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--accent-soft); font-size: 13px; overflow-wrap: anywhere; }
+.filter-chips button { display: inline-grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); }
+.filter-chips button:hover { background: var(--surface); color: var(--text); }
+.filter-chips svg { width: 14px; height: 14px; }
+.filter-user-results button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.filter-multi-button:disabled { opacity: .6; cursor: not-allowed; }
+.saved-filters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; }
+.saved-filters > label { min-width: 200px; }
+.saved-filters > button { display: inline-flex; align-items: center; gap: 6px; }
+.saved-filters .icon-button { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+.saved-filters .icon-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.saved-filter-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.saved-filter-edit input { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.saved-filter-edit > span { overflow-wrap: anywhere; }
+.issue-jql-fields .issue-jql-check span { display: inline; }
+.issues .issue-jql-fields { align-items: start; }
+.filter-users input { box-sizing: border-box; width: 100%; }
+.filter-multi-button span.muted { font-size: inherit; }
+.saved-filters-error { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.saved-filters .saved-filters-retry { min-height: 28px; padding: 2px 10px; font-size: 13px; }
+.saved-filter-edit .warn { flex-basis: 100%; margin: 0; padding: 4px 10px; font-size: 13px; }
+.issues .saved-filter-edit input { box-sizing: border-box; width: 220px; max-width: 100%; margin: 0; }
+.saved-filter-edit { flex: 0 1 auto; max-width: 100%; }
+.saved-filter-edit > button { margin: 0; }

@@ -2,7 +2,7 @@
 
 ## Luồng chung
 
-AI Assistant có năm mục cho bốn nhóm tính năng: Tóm tắt và diễn biến, Test case, JQL, Bàn giao và Release note. Mỗi mục có form riêng; kết quả giữ riêng đầu vào, không tự điền ngược vào nguồn. Dữ liệu nguồn và kết quả mới chỉ nằm trong state của phiên giao diện, không thêm quyền Jira. Mặc định provider/model theo tác vụ được lưu riêng trên thiết bị qua [AI Providers](AI_PROVIDERS.md); không lưu nguồn/kết quả vào cấu hình đó.
+Các luồng ban đầu có năm mục cho bốn nhóm tính năng: Tóm tắt và diễn biến, Test case, JQL, Bàn giao và Release note. Mỗi mục có form riêng; kết quả giữ riêng đầu vào, không tự điền ngược vào nguồn. Dữ liệu nguồn và kết quả mới chỉ nằm trong state của phiên giao diện, không thêm quyền Jira. Mặc định provider/model theo tác vụ được lưu riêng trên thiết bị qua [AI Providers](AI_PROVIDERS.md); không lưu nguồn/kết quả vào cấu hình đó.
 
 1. Chọn hoặc nhập nguồn và các điều kiện của tác vụ.
 2. Bấm xem trước để chọn provider/model và đọc chính xác payload sau khi che hostname. Nội dung này không chỉnh trong modal; đóng modal để sửa form nguồn.
@@ -64,3 +64,55 @@ Giữ nguyên các thay đổi Flag/Config và `.idea` có sẵn trong working t
 - Diff check phạm vi source/docs, bao gồm file mới: đạt. Không sửa whitespace có sẵn trong `.idea`.
 - Chưa kiểm tra UI desktop/hẹp, VI/EN/light/dark/zoom, bàn phím/clipboard thực tế. Thiếu `.local/tools/node_modules/playwright-core/index.mjs` và Chromium ở các đường dẫn browser tiêu chuẩn đã kiểm tra; không tự cài.
 - Chưa gọi provider/Jira thật, chưa build hoặc reload extension. Source đã tích hợp; cần kiểm tra UI và dịch vụ thật trước khi coi tính năng đã xác minh đầy đủ.
+
+
+## Bộ công cụ xử lý ticket — 2026-12-21
+
+Đã thêm ba tác vụ độc lập có nút mở trong AI Assistant:
+
+| Task ID | Kết quả có cấu trúc |
+| --- | --- |
+| `ticket-analysis` | `requirements`, `questions`, `risks`: yêu cầu/AC, điểm thiếu/mâu thuẫn, câu hỏi và rủi ro |
+| `ticket-plan` | `steps`, `dependencies`, `verification`: thứ tự thực hiện, điều kiện/phụ thuộc và checklist kiểm tra đề xuất |
+| `ticket-reply` | `reply`, `questions`, `cautions`: nội dung phản hồi, câu hỏi và lưu ý trước gửi |
+
+### Nguồn và thao tác
+
+Dùng `AssistantTicketPicker` có tìm theo mã/tiêu đề, chỉ kích hoạt tìm khi công cụ đang được chọn. Người dùng bấm tải để đọc `detail` và trang đầu qua route `ticket` với action `comments` (20 bình luận mới nhất), dùng chung `summarySources` để loại bình luận có visibility hạn chế. Không tự đọc link FS/Confluence, attachment, code hoặc changelog. Nguồn rỗng cần được điền hoặc bỏ chọn; khi tải lại, nguồn cũ được xóa để lỗi đọc không dẫn tới dùng nhầm snapshot cũ. Phản hồi đọc đến muộn sau đổi nguồn/ticket bị bỏ qua.
+
+Nguồn có ID ổn định, có thể chọn/bỏ chọn và chỉnh sửa; thêm tối đa 100 nguồn tổng cộng. Mục đích (tối đa 4.000 ký tự), người đọc team/QA/requester và ngôn ngữ VI/EN nằm trong payload được duyệt. Mục đích là chỉ dẫn tác vụ, không được coi là bằng chứng đã thực hiện công việc. Có thể nhập toàn bộ nguồn thủ công, không bắt buộc kết nối Jira.
+
+Mọi thay đổi đầu vào bỏ kết quả cũ và đóng preview. Dialog chung giữ cơ chế xác nhận từng lần, quyền provider và kiểm tra model nền. Tổng payload không quá 16.000 ký tự; không tự rút gọn. UI không có thao tác ghi Jira. Đóng dialog bỏ qua kết quả đến muộn, chưa hủy request phía provider.
+
+### Contract phản hồi
+
+JSON có `sections`, đúng ba ID và thứ tự của tác vụ. Mỗi mục có `items` tối đa 50 phần tử; mỗi phần tử có `text` (1–8.000 ký tự), `kind` (`fact`, `proposal`, `question`) và `sources` là danh sách ID có trong nguồn, không trùng. Fact bắt buộc có nguồn. Proposal/question có thể không dẫn nguồn; nếu có nguồn, các chi tiết kiểm tra được phải nằm trong nguồn đã dẫn. Không có nguồn dẫn thì kiểm tra chi tiết trên toàn bộ nguồn được chọn. Parser giữ các trường đã biết khi trả draft.
+
+Dùng kiểm tra grounding hiện có để từ chối một số mã ticket/URL/phiên bản/ngày ISO không có căn cứ; không phải kiểm chứng ngữ nghĩa hoặc phát hiện mọi lời khẳng định sai. Prompt phân biệt yêu cầu với kết quả đã làm, không tự suy ra test passed/đã deploy, không bịa file/API/bảng DB/ước lượng khi không có code/ngữ cảnh. Người dùng vẫn phải kiểm tra các giả định và tính đúng của phản hồi.
+
+Kết quả hiển thị nhãn loại phát biểu, nguồn và nội dung sửa được. Sau sửa có thông báo chưa kiểm tra lại với nguồn. Sao chép Markdown giữ nhãn/ID; JSON giữ cấu trúc bản chỉnh sửa. Công cụ phản hồi có thêm sao chép riêng nội dung, không kèm nhãn/ID hoặc phần lưu ý; người dùng tự dán và kiểm tra trước khi đăng. Không tự điền vào editor ticket, tạo subtask hay áp dụng kế hoạch.
+
+### Tích hợp và xác minh
+
+- Mới: `shared/aiTicketWork.ts`, `src/TicketWorkWorkspace.tsx`, `src/TicketWorkResult.tsx`, `src/locales/{vi,en}/ticketWork.json`, `tests/aiTicketWork.test.ts`, `tests/ticketWorkRuntime.test.mjs`.
+- Nối vào `shared/aiTextWorkspace.ts` và `shared/aiTaskDefaults.ts`, dùng nguyên route web `ai-provider/text-workspace` và shared generator extension; không thêm quyền, route hoặc key lưu trữ. Cấu hình defaults schema v1 đọc được các tác vụ cũ và ba ID mới.
+- `AssistantReview` thêm ba nút và các workspace giữ state riêng theo task/site/account. `AiTextWorkspace` cũ chỉ thay type để phân biệt bộ công cụ mới; không thay hành vi các workspace cũ hoặc cách ẩn/hiện nút cũ đang có trong working tree.
+- TypeScript; test nghiệp vụ/transport/defaults/grounding và render HTML SSR VI/EN đạt. SSR không xác nhận layout, focus, clipboard hoặc tương tác trình duyệt.
+- Đã thử Vite localhost và Chromium cài sẵn: Vite chạy, Chromium không khởi động do thiếu `libnspr4.so`; cũng chưa có Playwright tại đường harness. Không tự cài thêm. Chưa xem UI thực tế, gọi provider/Jira thật hoặc build/reload extension.
+
+## AI cho công việc hằng ngày
+
+- **Chuẩn bị ngày làm việc** dùng allocation cá nhân, lịch làm, danh sách ticket và ngày được chọn. Tối đa ba ưu tiên trong kết quả AI phải dẫn nguồn việc đã xếp. Việc dự phòng chỉ có trong nội dung gửi khi người dùng chọn. Giờ trống là tổng phút chưa phân bổ trong ngày.
+- **Rà nguy cơ trễ hạn** dùng kế hoạch và catalog cục bộ. Từ hôm nay hoặc đầu tuần được chọn, mô phỏng xếp phần effort còn lại theo thứ tự due date rồi mã ticket. Mỗi phút trống chỉ được dùng một lần. Chỉ xét ngày từ start đến due trong tuần đang xem. Phân bổ sau hạn không bù effort trước hạn. Thiếu remaining/due, hạn ngoài phạm vi, ticket chia effort hoặc lịch đã xếp vượt sức chứa có thể khiến phép đánh giá chưa xác định. Mô phỏng giữ toàn bộ allocation hiện có. Kết quả phụ thuộc độ mới của catalog và remaining do Jira cung cấp.
+- **Cập nhật cuối ngày** gọi route tuần với khoảng một ngày và tùy chọn `withCoverage`. Response có `logs` và `limited` để phát hiện khi phân trang worklog dừng sớm. Các caller cũ tiếp tục nhận mảng. Độ đầy đủ vẫn phụ thuộc phạm vi tìm kiếm và quyền đọc Jira. Chưa tải hoặc lỗi hiển thị dấu gạch. Tải thành công rỗng hiển thị 0 giờ. Giờ log được gộp theo ticket. Giờ nháp hiện riêng và nằm ngoài payload. Xác nhận lại ghi chú sau khi sửa nội dung.
+- Hộp thoại xác nhận, route sinh AI và cấu hình theo tác vụ dùng chung web/extension. Kết quả có tham chiếu nguồn, chỉnh tại chỗ và sao chép Markdown/JSON. Parser kiểm tra schema, ID nguồn và một số chi tiết cụ thể. Việc xác minh diễn giải và cam kết là bước duyệt của người dùng.
+
+Workspace chấp nhận JSON thuần hoặc một khối code JSON Markdown. Với ba tác vụ theo ngày, mục bị bỏ qua hiển thị rỗng và thứ tự được chuẩn hóa theo giao diện. Mục lạ, mục trùng, cấu trúc lỗi và chi tiết không khớp nguồn vẫn bị từ chối.
+
+## Đọc log ứng dụng
+
+Mở **Trợ lý AI → Đọc log ứng dụng**, dán đoạn log và bối cảnh tùy chọn. Việc dán thay dữ liệu nhận diện được trực tiếp trong ô nhập. Ứng dụng xử lý lại cả hai trường khi chuẩn bị payload, khi mở hộp thoại xác nhận và trong generator dùng chung web/extension. Payload chỉ chứa log, bối cảnh và ngôn ngữ sau che. Log và kết quả nằm trong phiên của công cụ. Rời công cụ hoặc dùng nút xóa sẽ bỏ nội dung tại chỗ.
+
+Bộ che nhận diện mật khẩu/token/API key có nhãn, một số dạng token thường gặp, header Authorization/Cookie, khối khóa riêng PEM, hostname, IP, email và một số trường cá nhân rõ tên. Giá trị nhạy cảm đặt ở dòng sau được che khi có thụt đầu dòng hoặc bắt đầu bằng dấu nháy, ngoặc khối hay ngoặc mảng. Bộ che giữ chẩn đoán sau đối tượng/mảng credential khi xác định được dấu đóng. Với credential chưa đóng hoặc nhúng khó tách, phạm vi che có thể rộng hơn. Số dòng được giữ để đối chiếu. Bộ che dựa trên mẫu và không nhận diện mọi bí mật hoặc dữ liệu nội bộ. Hãy rà bản xem trước trước khi xác nhận.
+
+Task `application-log` dùng provider/model và route workspace hiện có. Giới hạn tổng payload sau che là 16.000 ký tự. Đầu ra phân tách dấu hiệu, giả thuyết, bước kiểm tra và thông tin còn thiếu. Dấu hiệu và giả thuyết phải trích số dòng còn nội dung quan sát được, còn giao diện lấy trích đoạn trực tiếp từ log đã che. Số dòng hợp lệ giúp đối chiếu, nhưng không xác nhận giả thuyết đúng.

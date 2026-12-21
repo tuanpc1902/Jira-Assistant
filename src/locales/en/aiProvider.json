@@ -121,5 +121,12 @@
   "task_jql": "JQL draft",
   "task_handoff": "Handoff",
   "task_release": "Release notes",
-  "testModelOnly": "Temporary test model"
+  "testModelOnly": "Temporary test model",
+  "task_ticket-analysis": "Requirements analysis",
+  "task_ticket-plan": "Implementation plan",
+  "task_ticket-reply": "Contextual reply",
+  "task_day-prep": "Draft daily priorities with AI",
+  "task_deadline-review": "Explain deadline risks with AI",
+  "task_day-update": "Draft daily update with AI",
+  "task_application-log": "Application log analysis"
 }

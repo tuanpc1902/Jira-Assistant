@@ -1,18 +1,32 @@
+export type JqlUser = { id: string; name: string };
 export type IssueJqlFields = {
-  project: string;
+  projects: string[];
   assignee: "current" | "unassigned" | "any" | "custom";
-  assigneeText: string;
+  assignees: JqlUser[];
   devTeam: DevTeamFilter;
-  status: string;
-  issueType: string;
+  statuses: string[];
+  issueTypes: string[];
+  priorities: string[];
+  labels: string[];
   summary: string;
   includeDone: boolean;
+  sprint: "any" | "open";
+  updated: "" | "-1d" | "-7d" | "-30d";
+  due: "" | "overdue" | "week" | "none";
 };
 
 export type IssueJqlPreset = { id: string; name: string; jql: string };
 
 const quoted = (value: string) =>
   `"${value.trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+// Value for a `~` text search. Jira's text search treats + - & | ! ( ) { } [ ] ^ ~ * ? \ : as
+// operators, so they are escaped (a backslash, itself escaped inside the JQL string).
+const textValue = (value: string) =>
+  `"${value
+    .trim()
+    .replace(/[+\-&|!(){}[\]^~*?:\\]/g, (char) => `\\\\${char === "\\" ? "\\\\" : char}`)
+    .replace(/"/g, '\\"')}"`;
 
 export type DevTeamFilter = {
   value: string;
@@ -70,23 +84,45 @@ export function addDevTeamToJql(jql: string, filter: DevTeamFilter) {
   return `${conditions ? `(${conditions}) AND ` : ""}${clause}${sort}`;
 }
 
+export const emptyIssueJqlFields: IssueJqlFields = {
+  projects: [], assignee: "current", assignees: [], devTeam: { value: "", fieldId: "", operator: "=" },
+  statuses: [], issueTypes: [], priorities: [], labels: [], summary: "", includeDone: false,
+  sprint: "any", updated: "", due: "",
+};
+
+// One value is `field = "v"`; several are `field in ("a", "b")`, like Jira's multi-select filters.
+function listClause(field: string, values: string[]) {
+  const picked = [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+  if (!picked.length) return "";
+  return picked.length === 1 ? `${field} = ${quoted(picked[0])}` : `${field} in (${picked.map(quoted).join(", ")})`;
+}
+
+const dueClauses = {
+  overdue: "duedate < startOfDay()",
+  week: "duedate >= startOfDay() AND duedate <= 7d",
+  none: "duedate IS EMPTY",
+} as const;
+
 export function buildIssueJql(fields: IssueJqlFields) {
   const clauses: string[] = [];
-  if (fields.project.trim())
-    clauses.push(`project = ${quoted(fields.project)}`);
+  clauses.push(listClause("project", fields.projects));
   if (fields.assignee === "current") clauses.push("assignee = currentUser()");
   else if (fields.assignee === "unassigned") clauses.push("assignee IS EMPTY");
-  else if (fields.assignee === "custom" && fields.assigneeText.trim())
-    clauses.push(`assignee = ${quoted(fields.assigneeText)}`);
-  const team = devTeamClause(fields.devTeam);
-  if (team) clauses.push(team);
-  if (fields.status.trim()) clauses.push(`status = ${quoted(fields.status)}`);
-  if (fields.issueType.trim())
-    clauses.push(`issuetype = ${quoted(fields.issueType)}`);
-  if (fields.summary.trim())
-    clauses.push(`summary ~ ${quoted(fields.summary)}`);
-  if (!fields.includeDone) clauses.push("statusCategory != Done");
-  return `${clauses.length ? `${clauses.join(" AND ")} ` : ""}ORDER BY updated DESC`;
+  else if (fields.assignee === "custom")
+    clauses.push(fields.assignees.length ? `assignee in (${fields.assignees.map((user) => quoted(user.id)).join(", ")})` : "");
+  clauses.push(devTeamClause(fields.devTeam));
+  clauses.push(listClause("status", fields.statuses));
+  clauses.push(listClause("issuetype", fields.issueTypes));
+  clauses.push(listClause("priority", fields.priorities));
+  clauses.push(listClause("labels", fields.labels));
+  if (fields.sprint === "open") clauses.push("sprint in openSprints()");
+  if (fields.summary.trim()) clauses.push(`summary ~ ${textValue(fields.summary)}`);
+  if (fields.updated) clauses.push(`updated >= ${fields.updated}`);
+  if (fields.due) clauses.push(dueClauses[fields.due]);
+  // A chosen status already says which tickets to show; adding "not done" could only empty it.
+  if (!fields.includeDone && !fields.statuses.some((status) => status.trim())) clauses.push("statusCategory != Done");
+  const used = clauses.filter(Boolean);
+  return `${used.length ? `${used.join(" AND ")} ` : ""}ORDER BY updated DESC`;
 }
 
 export function readIssueJqlPresets(raw: string | null): IssueJqlPreset[] {
@@ -107,4 +143,64 @@ export function readIssueJqlPresets(raw: string | null): IssueJqlPreset[] {
   } catch {
     return [];
   }
+}
+
+// Reads the builder saved on this device. Each field that is missing or not the expected shape
+// falls back to its default, so an old or damaged value never breaks the screen.
+export function readIssueJqlFields(raw: string | null): IssueJqlFields {
+  let value: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(raw || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) value = parsed;
+  } catch {
+    return emptyIssueJqlFields;
+  }
+  const texts = (list: unknown) =>
+    Array.isArray(list) ? list.filter((item): item is string => typeof item === "string" && !!item.trim() && item.length <= 255).slice(0, 50) : [];
+  const pick = <T extends string>(choice: unknown, allowed: readonly T[], fallback: T) =>
+    allowed.includes(choice as T) ? (choice as T) : fallback;
+  const empty = emptyIssueJqlFields;
+  return {
+    projects: texts(value.projects),
+    assignee: pick(value.assignee, ["current", "unassigned", "any", "custom"], empty.assignee),
+    assignees: Array.isArray(value.assignees)
+      ? value.assignees
+          .filter((user): user is JqlUser => !!user && typeof user.id === "string" && !!user.id && typeof user.name === "string")
+          .slice(0, 20)
+          .map((user) => ({ id: user.id, name: user.name }))
+      : [],
+    devTeam: validDevTeamFilter(value.devTeam) ? { ...value.devTeam } : empty.devTeam,
+    statuses: texts(value.statuses),
+    issueTypes: texts(value.issueTypes),
+    priorities: texts(value.priorities),
+    labels: texts(value.labels),
+    summary: typeof value.summary === "string" ? value.summary.slice(0, 255) : "",
+    includeDone: value.includeDone === true,
+    sprint: pick(value.sprint, ["any", "open"], empty.sprint),
+    updated: pick(value.updated, ["", "-1d", "-7d", "-30d"], empty.updated),
+    due: pick(value.due, ["", "overdue", "week", "none"], empty.due),
+  };
+}
+
+// What the search box sends to Jira: raw JQL after "jql:", one or more ticket keys, or Jira-style
+// text search over summary, description and comments.
+export function quickSearchJql(text: string) {
+  const query = text.trim();
+  if (query.startsWith("jql:")) return { jql: query.slice(4).trim(), keys: [] as string[] };
+  const words = query.split(/[\s,]+/).filter(Boolean);
+  if (words.length && words.every((key) => /^[a-z][a-z0-9_]*-\d+$/i.test(key))) {
+    const keys = [...new Set(words.map((key) => key.toUpperCase()))];
+    return { jql: `key in (${keys.join(", ")})`, keys };
+  }
+  return { jql: `text ~ ${textValue(query)} ORDER BY updated DESC`, keys: [] as string[] };
+}
+
+// Replaces the JQL's ORDER BY with the chosen sort; an empty sort keeps the JQL as written.
+export function setJqlOrder(jql: string, order: string) {
+  if (!order) return jql;
+  const found = [
+    ...jql.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\border\s+by\b/gi),
+  ].find((match) => /^order/i.test(match[0]));
+  const conditions = jql.slice(0, found?.index ?? jql.length).trim();
+  return `${conditions ? `${conditions} ` : ""}ORDER BY ${order}`;
 }

@@ -70,5 +70,15 @@
   "templateName": "Template name",
   "saveTemplate": "Save template",
   "deleteTemplate": "Delete template",
-  "templateStorageError": "Could not save the note template in this browser."
+  "templateStorageError": "Could not save the note template in this browser.",
+  "wrapTitle": "End of day",
+  "wrapLogged": "Logged",
+  "wrapDrafts": "Drafts",
+  "wrapMissing": "Still unlogged",
+  "wrapHelp": "Planned in Capacity but not yet logged or drafted. Log time opens the editor pre-filled; nothing is saved until you confirm.",
+  "wrapUnknown": "Logged hours have not loaded, so nothing can be suggested yet.",
+  "wrapNoCapacity": "No capacity for your account in the Capacity plan, so the unlogged time cannot be calculated.",
+  "wrapComplete": "Everything planned for this day is logged or drafted.",
+  "wrapNoPlan": "Nothing is planned for you on this day in the Capacity plan.",
+  "wrapTimer": "A timer is still running on"
 }

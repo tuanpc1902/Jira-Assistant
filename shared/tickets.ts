@@ -108,6 +108,16 @@ async function moves(s: JiraConnection, path: string): Promise<Move[]> {
     };
   });
 }
+/** Jira values are strings, numbers or objects; never let an object render as "[object Object]". */
+function scalarValue(v: any): string {
+  if (v == null) return "";
+  if (typeof v !== "object") return String(v);
+  return v.accountId != null ? String(v.accountId) : v.id != null ? String(v.id) : "";
+}
+function addOption(field: Field, id: string, name?: string) {
+  if (field.options?.some((option) => option.id === id)) return;
+  field.options = [...(field.options || []), { id, name: name || id }];
+}
 async function editFields(s: JiraConnection, path: string) {
   const meta = await s.request(path + "/editmeta");
   const { fields } = editable(meta.fields);
@@ -129,17 +139,13 @@ async function editFields(s: JiraConnection, path: string) {
             ? (v || []).map((item: any) => String(item.id))
             : v;
         values[f.id] = encoded == null ? "" : JSON.stringify(encoded);
-      } else values[f.id] = String(v?.accountId ?? v?.id ?? v ?? "");
-      if (
-        f.kind === "user" &&
-        v?.accountId &&
-        !f.options?.some((option) => option.id === v.accountId)
-      ) {
-        f.options = [
-          ...(f.options || []),
-          { id: v.accountId, name: v.displayName || v.accountId },
-        ];
-      }
+      } else values[f.id] = scalarValue(v);
+      // Keep the current choice selectable and readable even when Jira's allowed list omits it.
+      if (f.kind === "user" && v?.accountId) addOption(f, v.accountId, v.displayName);
+      if (f.kind === "option" && v?.id) addOption(f, String(v.id), v.value || v.name);
+      if (f.kind === "multioption" && Array.isArray(current[f.id]))
+        for (const item of current[f.id])
+          if (item?.id) addOption(f, String(item.id), item.value || item.name);
     }
   }
   return { fields, values };

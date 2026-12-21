@@ -3,13 +3,14 @@ import { tr } from "./i18n";
 import {
   dates,
   shift,
-  validPlan,
   type Member,
   type Plan,
 } from "../shared/capacity";
-import { addWeeklyAllocation } from "../shared/weeklyPlanning";
+import { day } from "./model";
+import { saveWeeklyPlan } from "./weeklyPlanningData";
+import { addWeeklyAllocation, weeklyPlanDays } from "../shared/weeklyPlanning";
 
-export type SelectedWeeklyIssue = { key: string; assigneeId?: string };
+export type SelectedWeeklyIssue = { key: string; assigneeId?: string; due?: string; start?: string };
 
 export function WeeklyQuickPlan({
   issue,
@@ -17,6 +18,8 @@ export function WeeklyQuickPlan({
   week,
   plan,
   storageKey,
+  expectedRaw,
+  expectedCatalogRaw,
   onSaved,
   onCancel,
 }: {
@@ -25,6 +28,8 @@ export function WeeklyQuickPlan({
   week: string;
   plan: Plan;
   storageKey: string;
+  expectedRaw: string | null;
+  expectedCatalogRaw: string | null;
   onSaved: (plan: Plan) => void;
   onCancel: () => void;
 }) {
@@ -34,20 +39,18 @@ export function WeeklyQuickPlan({
       members[0]?.id ||
       "",
   );
-  const [date, setDate] = useState(week);
+  const [chosenDate, setDate] = useState("");
   const [hours, setHours] = useState(1);
   const [error, setError] = useState("");
+  const today = day(Date.now());
+  const member = members.find((person) => person.id === memberId);
+  // Only offer days that can take work: not in the past, inside the ticket's dates, and a working day.
+  const options = member ? weeklyPlanDays(member, week, today, issue) : [];
+  const date = options.includes(chosenDate) ? chosenDate : options[0] || "";
   function save(event: FormEvent) {
     event.preventDefault();
     try {
-      let stored: unknown = null;
-      try {
-        stored = JSON.parse(localStorage.getItem(storageKey) || "null");
-      } catch {
-        /* Treat damaged storage as stale. */
-      }
-      if (!validPlan(stored) || stored.revision !== plan.revision)
-        throw Error("weekly:stale");
+      if (!date) throw Error("weekly:noValidDays");
       const next = addWeeklyAllocation(
         plan,
         issue.key,
@@ -55,9 +58,9 @@ export function WeeklyQuickPlan({
         date,
         Math.round(hours * 60),
         week,
+        { notBefore: today, start: issue.start, due: issue.due },
       );
-      if (!validPlan(next)) throw Error("weekly:cannotFit");
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      saveWeeklyPlan(localStorage, storageKey, expectedRaw, next, expectedCatalogRaw);
       onSaved(next);
     } catch (reason) {
       setError(
@@ -74,6 +77,7 @@ export function WeeklyQuickPlan({
       <h3>
         {tr("weekly:planIssue")} · {issue.key}
       </h3>
+      <p className="muted">{tr("weekly:due")}: {issue.due || tr("weekly:noDue")}</p>
       <label>
         {tr("weekly:person")}
         <select
@@ -90,14 +94,15 @@ export function WeeklyQuickPlan({
       </label>
       <label>
         {tr("weekly:date")}
-        <select value={date} onChange={(event) => setDate(event.target.value)}>
-          {dates(week, shift(week, 6)).map((day) => (
-            <option key={day} value={day}>
-              {day}
+        <select value={date} disabled={!options.length} onChange={(event) => setDate(event.target.value)}>
+          {options.map((value) => (
+            <option key={value} value={value}>
+              {value}
             </option>
           ))}
         </select>
       </label>
+      {!options.length && <p role="status" className="warn">{tr("weekly:noValidDays")}</p>}
       <label>
         {tr("weekly:hours")}
         <input
@@ -119,7 +124,7 @@ export function WeeklyQuickPlan({
         <button type="button" onClick={onCancel}>
           {tr("weekly:cancel")}
         </button>
-        <button type="submit" className="button-primary">
+        <button type="submit" className="button-primary" disabled={!date}>
           {tr("weekly:savePlan")}
         </button>
       </div>

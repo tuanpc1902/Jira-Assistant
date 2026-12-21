@@ -1,0 +1,15 @@
+{
+  "help": "Paste the excerpt around the error. The browser masks recognized sensitive patterns. Review the preview and remove any remaining internal data before sending.",
+  "input": "Log excerpt",
+  "context": "Optional context, such as the action and expected result",
+  "maskedExcerpt": "View masked log and line numbers",
+  "clear": "Clear log and context",
+  "result": "Log analysis result",
+  "observations": "Observed signals",
+  "hypotheses": "Hypotheses to verify",
+  "checks": "Next checks",
+  "unknowns": "Missing information",
+  "evidence": "Referenced log lines",
+  "empty": "No entries for this section.",
+  "pasteTooLong": "This paste is too long. Select a shorter excerpt around the error and paste again."
+}

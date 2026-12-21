@@ -1,6 +1,9 @@
+import { ApplicationLogWorkspace } from './ApplicationLogWorkspace';
+import { TicketWorkWorkspace } from './TicketWorkWorkspace';
+import { isTicketAiTask, ticketAiTasks } from '../shared/aiTicketWork';
 import { SummaryWorkspace } from './SummaryWorkspace';
 import { AiTextWorkspace } from './AiTextWorkspace';
-import { textTasks, type AiTextTask } from '../shared/aiTextWorkspace';
+import { assistantTextTasks } from '../shared/aiTextWorkspace';
 import { CopyableCode, CopyablePre } from './CopyableText';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FileCheck2, Sparkles } from 'lucide-react';
@@ -333,19 +336,21 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
 export function AssistantReview({ user, issues }: { user: User | null; issues: Issue[] }) {
   const draftId = useId();
   const commentEditor = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<'config' | 'comment' | 'triage' | AiTextTask>('config');
+  const [mode, setMode] = useState<'config' | 'comment' | 'triage' | 'application-log' | typeof assistantTextTasks[number]>('config');
   const [draft, setDraft] = useState('');
   return (
     <section className="workspace-card assistant-review">
       <h1>{tr('assistant:title')}</h1>
       <p className="muted">{tr('assistant:localOnly')}</p>
       <div className="assistant-controls">
-        {/* {textTasks.map((task) => <button key={task} type="button" aria-pressed={mode === task} onClick={() => setMode(task)}>{tr(`assistant:task_${task}`)}</button>)} */}
         <button type="button" aria-pressed={mode === 'config'} onClick={() => setMode('config')}>{tr('assistant:configTitle')}</button>
         <button type="button" aria-pressed={mode === 'comment'} onClick={() => setMode('comment')}>{tr('assistant:commentTitle')}</button>
         <button type="button" aria-pressed={mode === 'triage'} onClick={() => setMode('triage')}>{tr('triage:title')}</button>
+        <button type="button" aria-pressed={mode === 'application-log'} onClick={() => setMode('application-log')}>{tr('assistant:task_application-log')}</button>
+        {ticketAiTasks.map(task => <button key={task} type="button" aria-pressed={mode === task} onClick={() => setMode(task)}>{tr(`assistant:task_${task}`)}</button>)}
       </div>
-      {textTasks.map((task) => <div key={`${task}:${user?.site || 'offline'}:${user?.id || 'local'}`} hidden={mode !== task}>{task === 'summary' ? <SummaryWorkspace user={user} /> : <AiTextWorkspace task={task} />}</div>)}
+      {assistantTextTasks.map((task) => <div key={`${task}:${user?.site || 'offline'}:${user?.id || 'local'}`} hidden={mode !== task}>{task === 'summary' ? <SummaryWorkspace user={user} /> : isTicketAiTask(task) ? <TicketWorkWorkspace task={task} user={user} issues={issues} active={mode === task} /> : <AiTextWorkspace task={task} />}</div>)}
+      {mode === 'application-log' && <ApplicationLogWorkspace key={user?.scope ?? 'offline'} />}
       <div hidden={mode !== 'config'}><ConfigGenerator key={`${user?.site || 'offline'}:${user?.id || 'local'}`} user={user} issues={issues} /></div>
       <div hidden={mode !== 'comment'}>
         <div className="assistant-control">

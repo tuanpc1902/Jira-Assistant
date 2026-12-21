@@ -1,9 +1,14 @@
+import { useState } from 'react';
+import { IssueBoard } from './IssueBoard';
+import { recentAssignedIssuesJql } from './issueBoard';
 import { ExternalLink, Play, Plus } from 'lucide-react';
 import { tr } from './i18n';
 import { fmt, type Issue, type User } from './model';
 import { Kind } from './uiPrimitives';
 import { TicketSearchInput, ticketSuggestions } from './IssuePicker';
 import { DevTeamFields } from './DevTeamFields';
+import { FilterMultiSelect, FilterUserPicker } from './IssueFilterControls';
+import { SavedFilters } from './SavedFilters';
 import { validDevTeamFilter, type IssueJqlFields } from './jqlBuilder';
 import type { useIssueSearch } from './useIssueSearch';
 
@@ -19,8 +24,19 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
   link: (key: string) => string;
 }) {
   const { query, type, queryError, hint, results, found, searching, setSearching, searchVersion, jqlBuilderOpen,
-    setJqlBuilderOpen, jqlFields, setJqlFields, jqlPresets, jqlPresetName, setJqlPresetName, selectedJqlPreset, setSelectedJqlPreset, builtJql, jqlMode, search, runJql, saveJqlPreset } = searchState;
+    setJqlBuilderOpen, jqlFields, setJqlFields, jqlPresets, jqlPresetName, setJqlPresetName, builtJql, jqlMode, search, runJql, saveJqlPreset,
+    order, changeOrder, page, setPage, loadMore, loadingMore, resetJqlFields, options } = searchState;
+  const optionsLoading = !!options && !options.data && !options.error;
+  const unavailable = (name: string) => !!options?.data?.unavailable.includes(name);
+  const [board, setBoard] = useState(false);
   const currentIssues = results ?? issues;
+  const showBoard = board && !!user;
+
+  function openRecentBoard() {
+    found(null);
+    setBoard(true);
+    runJql(recentAssignedIssuesJql, '');
+  }
   return (
 
           <section className="workspace-card issues">
@@ -59,6 +75,7 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
                       searchVersion.current++;
                       setSearching(false);
                       found(null);
+                      setPage(null);
                       type('');
                       hint('');
                     }}
@@ -72,39 +89,66 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
               <button type="button" aria-expanded={jqlBuilderOpen} onClick={() => setJqlBuilderOpen((open) => !open)} disabled={!user}>
                 {tr('ticket:jqlBuilder')}
               </button>
-              <label>
-                <select value={selectedJqlPreset} onChange={(e) => setSelectedJqlPreset(e.target.value)}>
-                  <option value="">{tr('ticket:chooseSavedFilter')}</option>
-                  {jqlPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+              <SavedFilters searchState={searchState} disabled={!user} />
+              <label className="issue-sort">
+                {tr('ticket:sortBy')}
+                <select value={order} disabled={!user || searching} onChange={(e) => changeOrder(e.target.value)}>
+                  <option value="">{tr('ticket:sortKeep')}</option>
+                  <option value="updated DESC">{tr('ticket:sortUpdated')}</option>
+                  <option value="created DESC">{tr('ticket:sortCreated')}</option>
+                  <option value="priority DESC">{tr('ticket:sortPriority')}</option>
+                  <option value="duedate ASC">{tr('ticket:sortDue')}</option>
+                  <option value="key ASC">{tr('ticket:sortKey')}</option>
                 </select>
               </label>
-              <button type="button" disabled={!user || !selectedJqlPreset} onClick={() => {
-                const preset = jqlPresets.find((row) => row.id === selectedJqlPreset);
-                if (preset) runJql(preset.jql);
-              }}>{tr('ticket:runSavedFilter')}</button>
             </div>
             {jqlBuilderOpen && user && (
               <form className="issue-jql-builder" onSubmit={(e) => { e.preventDefault(); runJql(builtJql); }}>
+                {options?.error && <p className="warn" role="alert">{tr('ticket:filterOptionsError')} {options.error}</p>}
                 <div className="issue-jql-fields">
-                  <label>{tr('ticket:projectKey')}<input maxLength={100} value={jqlFields.project} onChange={(e) => setJqlFields({ ...jqlFields, project: e.target.value })} /><small className="muted">{tr('ticket:jqlProjectExample')}</small></label>
-                  <label>{tr('ticket:assignee')}<select value={jqlFields.assignee} onChange={(e) => setJqlFields({ ...jqlFields, assignee: e.target.value as IssueJqlFields['assignee'] })}><option value="current">{tr('ticket:assigneeMe')}</option><option value="unassigned">{tr('ticket:unassigned')}</option><option value="custom">{tr('ticket:assigneeCustom')}</option><option value="any">{tr('ticket:anyAssignee')}</option></select></label>
-                  {jqlFields.assignee === 'custom' && <label>{tr('ticket:assigneeValue')}<input maxLength={255} value={jqlFields.assigneeText} onChange={(e) => setJqlFields({ ...jqlFields, assigneeText: e.target.value })} /></label>}
-                  <label>{tr('ticket:status')}<input maxLength={100} value={jqlFields.status} onChange={(e) => setJqlFields({ ...jqlFields, status: e.target.value })} /><small className="muted">{tr('ticket:jqlStatusExample')}</small></label>
-                  <label>{tr('ticket:issueType')}<input maxLength={100} value={jqlFields.issueType} onChange={(e) => setJqlFields({ ...jqlFields, issueType: e.target.value })} /><small className="muted">{tr('ticket:jqlTypeExample')}</small></label>
+                  <FilterMultiSelect label={tr('ticket:project')} selected={jqlFields.projects} loading={optionsLoading} unavailable={unavailable('projects')}
+                    options={(options?.data?.projects ?? []).map((project) => ({ value: project.key, label: `${project.name} (${project.key})` }))}
+                    onChange={(projects) => setJqlFields({ ...jqlFields, projects })} />
+                  <label>{tr('ticket:assignee')}<select value={jqlFields.assignee} onChange={(e) => setJqlFields({ ...jqlFields, assignee: e.target.value as IssueJqlFields['assignee'] })}><option value="current">{tr('ticket:assigneeMe')}</option><option value="unassigned">{tr('ticket:unassigned')}</option><option value="custom">{tr('ticket:assigneePeople')}</option><option value="any">{tr('ticket:anyAssignee')}</option></select></label>
+                  {jqlFields.assignee === 'custom' && <FilterUserPicker label={tr('ticket:assigneePeopleLabel')} scope={user.scope} selected={jqlFields.assignees} onChange={(assignees) => setJqlFields({ ...jqlFields, assignees })} />}
+                  <FilterMultiSelect label={tr('ticket:status')} selected={jqlFields.statuses} loading={optionsLoading} unavailable={unavailable('statuses')}
+                    options={names(options?.data?.statuses)} onChange={(statuses) => setJqlFields({ ...jqlFields, statuses })} />
+                  <FilterMultiSelect label={tr('ticket:issueType')} selected={jqlFields.issueTypes} loading={optionsLoading} unavailable={unavailable('issueTypes')}
+                    options={names(options?.data?.issueTypes)} onChange={(issueTypes) => setJqlFields({ ...jqlFields, issueTypes })} />
+                  <FilterMultiSelect label={tr('ticket:priority')} selected={jqlFields.priorities} loading={optionsLoading} unavailable={unavailable('priorities')}
+                    options={names(options?.data?.priorities)} onChange={(priorities) => setJqlFields({ ...jqlFields, priorities })} />
+                  <FilterMultiSelect label={tr('ticket:labels')} selected={jqlFields.labels} loading={optionsLoading} unavailable={unavailable('labels')}
+                    options={names(options?.data?.labels)} onChange={(labels) => setJqlFields({ ...jqlFields, labels })} />
+                  <label>{tr('ticket:filterSprint')}<select value={jqlFields.sprint} onChange={(e) => setJqlFields({ ...jqlFields, sprint: e.target.value as IssueJqlFields['sprint'] })}><option value="any">{tr('ticket:filterAll')}</option><option value="open">{tr('ticket:sprintOpen')}</option></select></label>
+                  <label>{tr('ticket:filterUpdated')}<select value={jqlFields.updated} onChange={(e) => setJqlFields({ ...jqlFields, updated: e.target.value as IssueJqlFields['updated'] })}><option value="">{tr('ticket:filterAnyTime')}</option><option value="-1d">{tr('ticket:updated1d')}</option><option value="-7d">{tr('ticket:updated7d')}</option><option value="-30d">{tr('ticket:updated30d')}</option></select></label>
+                  <label>{tr('ticket:filterDue')}<select value={jqlFields.due} onChange={(e) => setJqlFields({ ...jqlFields, due: e.target.value as IssueJqlFields['due'] })}><option value="">{tr('ticket:filterAnyTime')}</option><option value="overdue">{tr('ticket:dueOverdue')}</option><option value="week">{tr('ticket:dueWeek')}</option><option value="none">{tr('ticket:dueNone')}</option></select></label>
                   <label>{tr('ticket:summaryContains')}<input maxLength={255} value={jqlFields.summary} onChange={(e) => setJqlFields({ ...jqlFields, summary: e.target.value })} /></label>
                   <DevTeamFields filter={jqlFields.devTeam} change={devTeam => setJqlFields({ ...jqlFields, devTeam })} />
-                  <label className="issue-jql-check"><input type="checkbox" checked={jqlFields.includeDone} onChange={(e) => setJqlFields({ ...jqlFields, includeDone: e.target.checked })} />{tr('ticket:includeDone')}</label>
+                  <label className="issue-jql-check">
+                    <input type="checkbox" checked={jqlFields.includeDone || !!jqlFields.statuses.length} disabled={!!jqlFields.statuses.length}
+                      onChange={(e) => setJqlFields({ ...jqlFields, includeDone: e.target.checked })} />
+                    <span>{tr('ticket:includeDone')}{!!jqlFields.statuses.length && <small className="muted"> {tr('ticket:includeDoneByStatus')}</small>}</span>
+                  </label>
                 </div>
                 <pre className="issue-jql-preview">{builtJql}</pre>
                 <div className="issue-jql-save">
-                  <input maxLength={100} value={jqlPresetName} onChange={(e) => setJqlPresetName(e.target.value)} placeholder={tr('ticket:filterName')} />
+                  <input maxLength={100} value={jqlPresetName} onChange={(e) => setJqlPresetName(e.target.value)} placeholder={tr('ticket:filterName')} aria-label={tr('ticket:filterName')} />
                   <button type="button" disabled={!jqlPresetName.trim() || (!!jqlFields.devTeam.value.trim() && !validDevTeamFilter(jqlFields.devTeam))} onClick={saveJqlPreset}>{tr('ticket:saveFilter')}</button>
+                  <button type="button" onClick={resetJqlFields}>{tr('ticket:filterReset')}</button>
                   <button className="button button-primary">{tr('ticket:runBuilder')}</button>
                 </div>
               </form>
             )}
+            {user && <div className="issue-board-controls" role="group" aria-label={tr('ticket:issueView')}>
+              <button type="button" aria-pressed={!showBoard} onClick={() => setBoard(false)}>{tr('ticket:listView')}</button>
+              <button type="button" aria-pressed={showBoard} onClick={() => setBoard(true)}>{tr('ticket:boardView')}</button>
+              <button type="button" disabled={searching} onClick={openRecentBoard}>{tr('ticket:openRecentBoard')}</button>
+            </div>}
             {queryError && <p className="muted" role="status">{queryError}</p>}
-            {currentIssues.map((i) => (
+            {showBoard && (searching || (loading && !results)) && <p role="status">{tr('ticket:searching')}</p>}
+            {showBoard && !searching && (!!results || (!loading && !queryError)) &&
+              <IssueBoard issues={currentIssues} openIssue={openIssue} link={link} />}
+            {!showBoard && currentIssues.map((i) => (
               <div key={i.key} className="issue">
                 <Kind kind={i.kind} />
                 <div className="desc">
@@ -177,8 +221,18 @@ export function IssueSearchPage({ user, offline, issues, loading, searchState, o
                 </button>
               </div>
             ))}
-            {!searching && !loading && !queryError && !currentIssues.length && <p className="empty">{tr('ticket:noMatch')}</p>}
+            {!showBoard && !searching && !loading && !queryError && !currentIssues.length && <p className="empty">{tr('ticket:noMatch')}</p>}
+            {results && !searching && !!page?.next && (
+              <div className="issue-load-more">
+                <span className="muted" role="status">{tr('ticket:shownCount')}: {results.length}</span>
+                <button type="button" disabled={loadingMore} onClick={() => void loadMore()}>
+                  {tr(loadingMore ? 'ticket:loadingMore' : 'ticket:loadMore')}
+                </button>
+              </div>
+            )}
           </section>
         
   );
 }
+
+const names = (values: string[] | undefined) => (values ?? []).map((value) => ({ value, label: value }));

@@ -35,10 +35,18 @@ test('web adapter uses the shared task transport, selected audience and reviewed
   });
   let response: unknown = summary;
   const fetch = t.mock.method(globalThis, 'fetch', async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(response) }] }] }));
+  const dailyInput = JSON.stringify({ objective: 'Review work', audience: 'team', language: 'vi',
+    sources: [{ id: 'planned-APP-1', content: 'APP-1 scheduled' }] });
+  const dailyOutput = (ids: string[]) => ({
+    sections: ids.map(id => ({ id, items: [{ text: 'APP-1', kind: 'fact', sources: ['planned-APP-1'] }].filter(() => id !== 'backups') })),
+  });
   const fixtures = [
     ['summary', summaryInput, summary], ['tests', testsInput, cases],
     ['jql', JSON.stringify({ request: 'My assigned issues' }), jql],
     ['handoff', handoffInput, handoff], ['release', handoffInput.replace('handoff', 'release'), handoff],
+    ['day-prep', dailyInput, dailyOutput(['priorities', 'backups', 'questions'])],
+    ['deadline-review', dailyInput, dailyOutput(['risks', 'steps', 'questions'])],
+    ['day-update', dailyInput, dailyOutput(['activity', 'next', 'blockers'])],
   ] as const;
   for (const [task, content, output] of fixtures) {
     response = output;
@@ -71,4 +79,20 @@ test('provider failure and incomplete generation never become usable drafts', as
   assert.deepEqual(await generateAiTextWorkspace('codex', 'mock-key', 'gpt-sample', 'summary', summaryInput), { error: 'aiProvider:rateLimited' });
   status = 200;
   assert.deepEqual(await generateAiTextWorkspace('codex', 'mock-key', 'gpt-sample', 'summary', summaryInput), { error: 'aiProvider:incompleteResponse' });
+});
+
+test('workspace generation unwraps fenced JSON and returns a canonical daily draft', async t => {
+  const content = JSON.stringify({ objective: 'Prepare work', audience: 'team', language: 'en',
+    sources: [{ id: 'planned-APP-1', content: 'APP-1 scheduled', date: '2026-12-21' }] });
+  const priority = { id: 'priorities', items: [{ text: 'Start APP-1 on 2026-12-21', kind: 'proposal', sources: ['planned-APP-1'] }] };
+  let output = '\x60\x60\x60json\n' + JSON.stringify({ sections: [{ id: 'questions', items: [] }, priority] }) + '\n\x60\x60\x60';
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ status: 'completed',
+    output: [{ type: 'message', content: [{ type: 'output_text', text: output }] }],
+  }));
+  const result = await generateAiTextWorkspace('codex', 'mock-key', 'gpt-sample', 'day-prep', content);
+  assert.ok('text' in result);
+  assert.deepEqual(JSON.parse(result.text).sections, [priority, { id: 'backups', items: [] }, { id: 'questions', items: [] }]);
+  output = output.replace('2026-12-21', '2027-01-03');
+  assert.deepEqual(await generateAiTextWorkspace('codex', 'mock-key', 'gpt-sample', 'day-prep', content),
+    { error: 'aiProvider:invalidResponse' });
 });

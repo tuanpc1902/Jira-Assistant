@@ -183,3 +183,30 @@ Kiểm tra: `node tests/capacity.test.ts` và `node tests/jqlBuilder.test.ts` đ
 Màn Weekly Planning là điểm chuẩn bị họp theo tuần, đọc cùng plan và catalog Capacity cục bộ. Có bộ lọc tuần/nhóm, KPI capacity/giờ đã phân bổ/giờ còn lại/người quá tải/ticket cần quyết định/ticket chờ đồng bộ. Danh sách quyết định kiểm tra ticket chưa Done trong nhóm: remaining không có, remaining chưa được phân bổ đủ, allocation sau due date, quá hạn hoặc chưa giao. Từ danh sách có thể xếp nhanh ticket cho thành viên/ngày/giờ trong tuần; thao tác kiểm tra sức chứa ngày, lưu allocation cục bộ và đánh dấu ticket chờ đồng bộ. Nút mở Theo ticket/Schedule dùng để chỉnh kế hoạch chi tiết trong Capacity. Màn này không tạo worklog hoặc tự ghi Jira. Tuần và nhóm được lưu cục bộ, dùng chung khi chuyển sang Capacity. Ghi chú họp lưu cục bộ theo site/tài khoản/tuần. Catalog có thể cũ hoặc bị giới hạn; nếu bị giới hạn sẽ có cảnh báo. Danh sách hiển thị tối đa 100 mục đầu, số tổng vẫn được tính từ catalog đã lưu.
 
 Kiểm tra: `node --test tests/weeklyPlanning.test.ts tests/capacity.test.ts tests/jqlBuilder.test.ts`, `./node_modules/.bin/tsc --noEmit` và `git diff --check` đạt; hai ca Weekly Planning kiểm tra tổng hợp và xếp nhanh trong giới hạn giờ/ngày. Chưa kiểm tra giao diện hoặc Jira thật. Không chạy build extension theo quy ước repo.
+
+
+### Weekly Planning: kế hoạch cá nhân theo ngày — 2026-12-21
+
+- Có phạm vi Của tôi/Theo nhóm, lối tắt Tuần này/Tuần tới và bảng 7 ngày theo capacity thực tế của roster. Giờ chưa phân bổ/vượt tải tính từng người rồi cộng; quá tải của người khác không che giờ trống.
+- Đọc worklog cá nhân theo tuần bằng API `week` hiện có khi người dùng yêu cầu. Giờ Jira, nháp và allocation tách riêng; chưa tải/lỗi hiện `–`. Chỉ số thiếu giờ đã ghi lấy capacity làm mốc so sánh, chưa phải chính sách mục tiêu log riêng.
+- Gợi ý Weekly tái sử dụng `suggestSchedule` với ràng buộc ngày tùy chọn; không đổi hành vi mặc định của gợi ý Capacity. Chỉ xếp ticket được chọn, được giao cho tài khoản hiện tại, có remaining dương, không phải cha của ticket trong catalog. Người dùng xác nhận remaining và readiness qua việc chọn ticket.
+- Giữ allocation hiện có; trừ phân bổ từ `max(hôm nay, đầu tuần)` trở đi của tất cả thành viên. Chặn thêm ngày đã qua, trước start hoặc sau due; phần chưa xếp được hiển thị trong preview. Đây là heuristic ưu tiên hạn gần, không phải chứng minh lịch tối ưu hoặc cam kết hoàn thành.
+- Xếp tay trong Weekly cũng chặn ngoài start/due; kế hoạch phục hồi quá hạn vẫn có thể tạo ở Schedule. Lưu Weekly so sánh toàn bộ snapshot plan và catalog ngay trước khi ghi, giữ schema/key cũ và đánh dấu dirty như trước. Không thay đổi remaining/worklog/quyền Jira.
+- Chưa có khóa allocation mới, lịch họp theo giờ, snapshot lịch sử, liên kết thực hiện allocation với worklog hoặc tự chuyển việc. Giữ kế hoạch cũ khi gợi ý là cách bảo toàn cam kết hiện tại trong bản này.
+
+Kiểm tra: TypeScript và 5 file test Weekly/data/Capacity/selectors/Calendar đạt; chưa kiểm tra browser do thiếu Playwright/Chromium và chưa xác minh Jira thật. Không build.
+
+### Weekly Planning: hàng đợi "Chuẩn bị tuần" — 2026-12-21
+
+- Chế độ Của tôi có hàng đợi ticket đang mở được giao cho tài khoản hiện tại (không tính ticket cha và Done) từ bản chụp catalog, đặt ngay sau KPI. Luật cố định, không dùng AI: quá hạn, đến hạn trong tuần, còn giờ chưa lên kế hoạch, chưa có estimate; đồng hạng theo hạn rồi mã ticket. `weeklyPrepQueue` và `weeklyQueueStatus` trong `shared/weeklyPlanning.ts`.
+- Mốc tính là `planningStart`: hôm nay nếu xem tuần hiện tại, thứ Hai nếu tuần khác. Phân bổ của mọi thành viên từ mốc này được trừ vào phần thiếu; remaining của Jira giữ nguyên, giờ đã ghi không bị trừ.
+- Trạng thái thiếu kế hoạch, kế hoạch hỏng, chưa khớp roster, catalog thiếu hoặc hỏng có thông báo riêng. Thời điểm, nguồn catalog và cảnh báo giới hạn hiện trên danh sách.
+- Tick ticket (từng dòng hoặc "Chọn tất cả còn thiếu giờ") rồi xem trước dùng lại `weeklySuggestions`/`applyWeeklySuggestions`; ticket không xếp được được liệt kê kèm lý do. Đổi lựa chọn ẩn bản xem trước cũ. Test bất biến: mọi tổ hợp ticket được chọn, sau khi áp dụng, không vượt giờ khả dụng.
+- Đổi trạng thái ticket trong hộp chi tiết ghi trạng thái và nhóm trạng thái mới vào bản chụp catalog (`patchCatalogIssue` trong `src/capacityCatalog.ts`) và phát sự kiện để Weekly đọc lại; không đổi schema key `ja-capacity-v1:<site>:<user>:catalog`. Các trường khác của catalog chờ lần tải Capacity kế tiếp.
+- Không ghi Jira, không tạo worklog. Phần AI giải thích đã được quyết định không làm (issue #7, #8, #9).
+
+Kiểm tra: `tsc --noEmit` và `node --test tests/*.test.ts` đạt; đã xem trên Chromium với API giả lập (VI/EN, sáng/tối, 430–1280px, zoom 75/150%, bàn phím, đổi trạng thái qua hộp chi tiết). Chưa xác minh Jira thật.
+
+### Chuẩn bị ngày làm việc và rà hạn
+
+Phạm vi **Của tôi** có bản tổng hợp theo ngày cùng mô phỏng phần effort thiếu trước hạn. Mô phỏng giữ phân bổ đã có, xét lịch/ngày nghỉ và dùng quỹ giờ trống theo thứ tự hạn sớm trong tuần. Mỗi giờ trống chỉ được tính cho một ticket. Chỉ tính định lượng khi effort cá nhân và khoảng lịch có đủ căn cứ. Chọn việc dự phòng hoặc ticket rủi ro để đưa vào bản nháp AI. Chi tiết nguồn và giới hạn nằm trong [AI Workspaces](AI_WORKSPACES.md).

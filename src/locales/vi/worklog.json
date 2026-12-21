@@ -70,5 +70,15 @@
   "templateName": "Tên mẫu",
   "saveTemplate": "Lưu mẫu",
   "deleteTemplate": "Xóa mẫu",
-  "templateStorageError": "Không lưu được mẫu ghi chú trong trình duyệt."
+  "templateStorageError": "Không lưu được mẫu ghi chú trong trình duyệt.",
+  "wrapTitle": "Kết thúc ngày",
+  "wrapLogged": "Đã ghi",
+  "wrapDrafts": "Bản nháp",
+  "wrapMissing": "Còn chưa ghi",
+  "wrapHelp": "Đã xếp trong Capacity nhưng chưa ghi hoặc chưa có bản nháp. Nút Ghi giờ mở trình soạn thảo đã điền sẵn; chỉ lưu khi bạn xác nhận.",
+  "wrapUnknown": "Giờ đã ghi chưa được tải nên chưa thể gợi ý.",
+  "wrapNoCapacity": "Tài khoản của bạn không có capacity trong kế hoạch Capacity nên chưa tính được giờ chưa ghi.",
+  "wrapComplete": "Mọi việc đã xếp cho ngày này đều đã ghi hoặc đã có bản nháp.",
+  "wrapNoPlan": "Kế hoạch Capacity không xếp việc nào cho bạn trong ngày này.",
+  "wrapTimer": "Đồng hồ vẫn đang chạy cho"
 }

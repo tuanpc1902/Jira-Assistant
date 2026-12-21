@@ -1,0 +1,16 @@
+/* style.css resets .workspace-card padding and loads after this file, so the card class is repeated here. */
+.workspace-card.worklog-wrapup { display: grid; gap: 12px; min-width: 0; padding: 18px 21px; }
+.worklog-wrapup h3, .worklog-wrapup p { margin: 0; }
+.worklog-wrapup > p { font-size: 13px; line-height: 1.5; }
+.worklog-wrapup-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.worklog-wrapup-stats div { display: grid; align-content: space-between; gap: 2px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+.worklog-wrapup-stats dt { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.worklog-wrapup-stats dd { margin: 0; font-size: 1.1rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.worklog-wrapup-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.worklog-wrapup-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.worklog-wrapup-list li:last-child { padding-bottom: 0; }
+.worklog-wrapup-ticket { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.worklog-wrapup-ticket small { color: var(--accent-strong); font-size: 11px; font-weight: 650; }
+.worklog-wrapup-ticket span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.worklog-wrapup-list button { flex: none; min-height: 32px; padding: 4px 12px; font-size: 13px; white-space: nowrap; }
+.worklog-wrapup-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

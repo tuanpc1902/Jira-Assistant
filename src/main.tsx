@@ -1,6 +1,7 @@
 import { tr } from './i18n';
 import { TimesheetPage } from './TimesheetPage';
 import { WorklogSidebar } from './WorklogSidebar';
+import { WorklogWrapUp } from './WorklogWrapUp';
 import { WorklogWeek } from './WorklogWeek';
 import { WorklogReviewDialog } from './WorklogReviewDialog';
 import { WorklogDeleteDialog } from './WorklogDeleteDialog';
@@ -70,6 +71,7 @@ import { readWorkStore, submitWorklogDraft } from './worklogStorage';
 import { Problem } from '../shared/jira.ts';
 import { Plug, Settings } from 'lucide-react';
 import { useUIPreferences, WorkspaceSettings } from './WorkspaceSettings';
+import { catalogChangedEvent, patchCatalogIssue } from './capacityCatalog';
 import './dashboard.css';
 
 const Calendar = lazy(() => import('./Calendar').then(module => ({ default: module.Calendar })));
@@ -678,7 +680,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     go(0);
     changeDate(day(start));
   }
-  function create(i?: Issue, d = date, selectedStart?: number, duration = 3600, note = '') {
+  function create(i?: Pick<Issue, 'key' | 'title'>, d = date, selectedStart?: number, duration = 3600, note = '') {
     const start = d === day(Date.now()) ? Math.floor(Date.now() / 60000) * 60000 : local(d, '09:00');
     edit({
       id: crypto.randomUUID(),
@@ -971,7 +973,9 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
             <WorklogSidebar timer={timer} onTimerChange={(value) => save({ ...current.current, timer: value })}
               onChooseTimer={() => show('picker')} onStopTimer={stop} issues={issues} user={user} offline={offline}
               onShowIssues={() => go(1)} onTaskSelect={(issue) => offline ? create(issue) : details(issue.key)}
-              onStartTimer={pick} queryError={queryError} />
+              onStartTimer={pick} queryError={queryError}
+              extra={<WorklogWrapUp user={user} date={date} today={today} logs={daily} ready={!readyState} timer={timer}
+                create={(ticket, seconds) => create(ticket, date, undefined, seconds)} />} />
           </div>
         )}
 
@@ -981,8 +985,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
           openDay={(date) => { changeDate(date); go(0); }}
           openCapacityComparison={() => { setFocusCapacityComparison(true); go(5); }} /></Suspense>}
         {tab === 5 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><CapacityPlanner key={key} user={user} recentIssues={issues} openIssue={details} view={capacityView} onViewChange={setCapacityView} focusActualComparison={focusCapacityComparison} /></Suspense>}
-        {tab === 8 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><DailyReview user={user} openIssue={details} /></Suspense>}
-        {tab === 9 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><WeeklyPlanning user={user} openIssue={details} goToWork={() => { setCapacityView('work'); go(5); }} goToSchedule={() => { setCapacityView('schedule'); go(5); }} /></Suspense>}
+        {tab === 8 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><DailyReview user={user} openIssue={details} drafts={store.logs} /></Suspense>}
+        {tab === 9 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><WeeklyPlanning key={key} user={user} drafts={store.logs} openDay={(date) => { changeDate(date); go(0); }} openIssue={details} goToWork={() => { setCapacityView('work'); go(5); }} goToSchedule={() => { setCapacityView('schedule'); go(5); }} /></Suspense>}
         {tab === 6 && <WorkspaceSettings {...ui} theme={theme} changeTheme={changeTheme} changeLanguage={(value) => { changeLanguage(value); redraw(value); tell(''); }} syncMode={syncMode} changeSyncMode={changeSyncMode} showSync={!!user} />}
         {(tab === 7 || assistantVisited) && <div hidden={tab !== 7}><Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><AssistantReview user={user} issues={issues} /></Suspense></div>}
       </main>
@@ -1009,6 +1013,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
               );
             setIssues(replace);
             found((old) => old && replace(old));
+            if (patchCatalogIssue(localStorage, `ja-capacity-v1:${user.site}:${user.id}`, i.key, { status: i.status, category: i.category }))
+              window.dispatchEvent(new Event(catalogChangedEvent));
             if (user) reload((n) => n + 1);
           }}
           ticket={ticket}

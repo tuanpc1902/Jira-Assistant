@@ -1,3 +1,4 @@
+import { isGroundedInSources } from './aiGrounding.ts';
 export type HandoverSource = { id: string; text: string };
 export type HandoverItem = { text: string; kind: 'fact' | 'suggestion' | 'unknown'; sources: string[] };
 export type HandoverDraft = { sections: { title: string; items: HandoverItem[] }[] };
@@ -10,7 +11,7 @@ export function parseHandoverDraft(text: string, sources: HandoverSource[]): Han
     for (const section of value.sections) {
       if (!section || typeof section.title !== 'string' || !section.title.trim() || section.title.length > 200 || !Array.isArray(section.items) || section.items.length > 100) return;
       for (const item of section.items) {
-        if (!item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 4000 || !['fact', 'suggestion', 'unknown'].includes(item.kind) || !Array.isArray(item.sources) || item.sources.length > sources.length || item.sources.some((id: unknown) => typeof id !== 'string' || !ids.has(id)) || (item.kind === 'fact' && !item.sources.length)) return;
+        if (!item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 4000 || !['fact', 'suggestion', 'unknown'].includes(item.kind) || !Array.isArray(item.sources) || item.sources.length > sources.length || item.sources.some((id: unknown) => typeof id !== 'string' || !ids.has(id)) || (item.kind === 'fact' && !item.sources.length) || (item.kind === 'fact' && !isGroundedInSources(item.text, sources.filter(source => item.sources.includes(source.id)).map(source => source.text)))) return;
       }
     }
     return value as HandoverDraft;

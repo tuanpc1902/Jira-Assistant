@@ -1,0 +1,22 @@
+{
+  "prepareTitle": "Chuẩn bị ngày làm việc",
+  "deadlineTitle": "Rà nguy cơ trễ hạn",
+  "updateTitle": "Cập nhật cuối ngày",
+  "noPriorities": "Chưa có việc đang mở được xếp trong ngày.",
+  "selectBackups": "Chọn việc dự phòng",
+  "backupHelp": "Chỉ chọn việc đã xác nhận có thể bắt đầu. Kiểm tra remaining và phụ thuộc trước khi xếp lịch.",
+  "noBackups": "Chưa tìm thấy việc dự phòng phù hợp trong catalog.",
+  "deadlineHelp": "Mô phỏng theo hạn sớm nhất trong phạm vi tuần và dữ liệu lưu cục bộ. Kiểm tra thời điểm tải catalog và remaining trước khi dùng kết quả. Giờ mô phỏng chưa được ghi vào kế hoạch.",
+  "noRisks": "Chưa phát hiện rủi ro trong phạm vi dữ liệu và tuần đang xem.",
+  "shared": "Cần xác nhận phần việc cá nhân",
+  "unknown": "Chưa đủ căn cứ đánh giá theo tuần",
+  "remaining": "Remaining Jira",
+  "beforeDue": "Đã xếp trong khoảng hợp lệ",
+  "simulated": "Giờ có thể xếp thêm",
+  "shortfall": "Thiếu giờ trước hạn",
+  "updateHelp": "Chọn dữ liệu muốn dùng: giờ đã ghi, kế hoạch cá nhân hoặc ghi chú đã xác nhận bên trên. Tổng giờ dựa trên worklog Jira mà tài khoản đọc được. Nháp chỉ hiển thị để đối chiếu.",
+  "limitedLogs": "Jira trả dữ liệu chưa đầy đủ. Số giờ hiện có chỉ phản ánh các bản ghi đã tải.",
+  "includeLogs": "Đưa giờ đã ghi vào bản nháp",
+  "includePlan": "Đưa kế hoạch cá nhân vào bản nháp",
+  "includeNotes": "Tôi đã kiểm tra ghi chú. Dùng kết quả, việc tiếp theo và vướng mắc trong bản nháp."
+}

@@ -1,6 +1,127 @@
 # Trạng thái dự án
 
-Cập nhật lần cuối: 2026-12-21
+Cập nhật lần cuối: 2026-12-22
+
+### Board chỉ xem trong Công việc — 2026-12-22
+
+Đã thêm Danh sách/Board và lối tắt **Board việc của tôi · 30 ngày**. Lối tắt dùng đúng JQL từ người dùng, giữ cả ticket Done và áp dụng sắp xếp ngày tạo giảm dần. Board nhóm theo status category, hiển thị tên trạng thái gốc, hỗ trợ phân trang và mở chi tiết. Không có thao tác chuyển trạng thái từ board. Không đọc được Jira thật trong phiên này và chưa cập nhật Description các ticket.
+
+Kiểm tra TypeScript, hai file test Issues/JQL, khóa VI/EN và scoped diff. Đã xem ảnh Chromium với API giả lập tại 1280px EN sáng và 430px VI tối. Kiểm tra đúng JQL, phân nhóm, tải thêm, chuyển về danh sách và không gửi thao tác ghi. Chưa build/reload extension.
+
+### Bộ lọc màn Công việc gần với Jira — 2026-12-22
+
+Làm trực tiếp trong working tree, TDD theo lát dọc trên các hàm thuần; không commit, không build.
+
+- **Sửa lỗi (A):** chọn trạng thái cụ thể không còn bị ghép thêm `statusCategory != Done` (trước đây chọn `Done` luôn ra rỗng). Ký tự đặc biệt của tìm văn bản Jira được thoát (`C++`, `login-timeout`). Ô tìm dùng `text ~` (tiêu đề, mô tả, bình luận) thay cho `summary ~`. Một hoặc nhiều mã (`ABC-1, ABC-2`) tìm bằng `key in (...)`: mã không tồn tại cho kết quả rỗng thay vì lỗi JQL; nếu Jira từ chối cả danh sách vì một mã sai, từng mã (tối đa 20) được tra riêng để giữ các mã đúng.
+- **Kết quả (C):** **Tải thêm** đọc trang tiếp bằng `nextPageToken` (`search()` nhận/trả token, cả server `/api/issues` và extension route `issues`); bỏ thông báo "50 kết quả đầu". Ô **Sắp xếp** thay `ORDER BY` (bỏ qua chữ `order by` nằm trong chuỗi), **Theo truy vấn** giữ nguyên.
+- **Giống Jira hơn (B):** dự án, trạng thái, loại, ưu tiên, nhãn là danh sách chọn nhiều lấy từ Jira (`IN (...)`), vẫn gõ được giá trị không có trong danh sách. Người được giao tìm theo tên/email và lọc theo account ID (bỏ ô nhập tên tự do, vốn sai trên Jira Cloud). Thêm sprint đang mở, cập nhật trong 1/7/30 ngày, hạn xử lý (quá hạn, 7 ngày tới, chưa có hạn). Route chỉ đọc mới: `search-options` (`/project/search`, `/status`, `/issuetype`, `/priority`, `/label`), `search-users` (`/user/search`), `favourite-filters` (`/filter/favourite?expand=jql`). Một danh sách bị Jira từ chối (400/403/404) chỉ đánh dấu "không có"; phiên hết hạn/mất kết nối báo lỗi và mở lại bộ dựng sẽ tải lại. Allowlist của extension (`jiraRequest`) thêm đúng các đường dẫn GET này; OAuth scope hiện có đã đủ.
+- **Bộ lọc đã lưu (D):** bộ dựng giữ lại sau khi tải lại trang, khóa mới `ja-jql-builder-v1:<site>:<user>` (đọc lại có kiểm tra từng trường, dữ liệu hỏng về mặc định). Danh sách chọn gộp bộ lọc trên máy và bộ lọc gắn sao trên Jira (chỉ đọc, có **Thử lại** khi lỗi). Bộ lọc trên máy đổi tên (từ chối tên trùng, không ghi đè) và xóa có xác nhận. Khóa `ja-jql-presets-v1` giữ nguyên định dạng. **Xóa điều kiện** đưa bộ dựng về mặc định.
+- File: `src/jqlBuilder.ts`, `src/useIssueSearch.ts`, `src/IssueSearchPage.tsx`, mới `src/IssueFilterControls.tsx`, `src/SavedFilters.tsx`, `src/issue-filters.css`; `shared/jira.ts` (`search` + `searchOptions`, `searchUsers`, `favouriteFilters`), `server/index.ts`, `server/client.ts`, `src/browserJira.ts`, `src/style.css`, locale ticket VI/EN (thêm khóa mới, bỏ 7 khóa không còn dùng: `limit`, `assigneeCustom`, `assigneeValue`, `projectKey`, `jql*Example`), `README.md`; test `tests/jqlBuilder.test.ts` (thêm 8), mới `tests/issueSearch.test.ts` (7).
+- Sửa theo `/code-review`: tra từng mã khi danh sách mã bị từ chối; đổi tên trùng không còn xóa bộ lọc khác; lỗi đăng nhập/kết nối không bị nuốt thành "không có danh sách"; tải lại lựa chọn và bộ lọc gắn sao sau lỗi. Một phát hiện về `week()` (dừng phân trang worklog khi Jira thiếu `total`, cờ `limited` bị bỏ) thuộc thay đổi có sẵn trong working tree, không thuộc nhóm này nên chưa sửa.
+- Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` 219/219; `git diff --check` sạch (gồm file mới); khóa locale ticket VI/EN khớp. Đã xem trên Chromium với API giả lập: bộ dựng VI sáng 1280px và EN tối 600px (không tràn ngang), panel chọn nhiều, Esc trả focus về nút, chọn người, xem trước/chạy JQL, lưu/đổi tên/trùng tên/xóa, bộ lọc gắn sao, giữ trạng thái sau tải lại, Tải thêm 50→52, sắp xếp, mã không tồn tại, lỗi 401/502 rồi thử lại.
+- Chưa kiểm tra: Jira thật (quyền `/label`, `/user/search` trên site công ty, JQL `text ~` và `key in` với mã sai, thứ tự `priority`), extension thật, zoom 75–150%. Chưa build nên chưa đo chunk (thêm khoảng 20 kB nguồn ở màn Công việc).
+
+### Trợ lý AI đọc log ứng dụng
+
+Đã sửa các lỗi phát hiện khi rà soát: che giá trị nhạy cảm xuống dòng, giữ phần log sau đối tượng hoặc mảng credential đã đóng, và từ chối trích dẫn chỉ còn dấu che hoặc nhãn credential đã che. Trường hợp credential không xác định được dấu đóng tiếp tục được che đến cuối đoạn. TypeScript và sáu file test AI liên quan đạt. Test giả lập kiểm tra payload đã che và không cho lấy dòng đã che toàn bộ làm bằng chứng. Chưa xác minh thao tác dán trong trình duyệt hoặc provider thật.
+
+Đã thêm công cụ đọc log có bối cảnh tùy chọn, che theo mẫu khi dán và trước khi gửi, xem trước payload, phân tích theo dấu hiệu/giả thuyết/kiểm tra/thông tin thiếu và dẫn số dòng log đã che. Dùng lại route, màn xác nhận và cấu hình provider/model theo tác vụ. Hành vi và giới hạn nhận diện được mô tả trong [AI Workspaces](docs/AI_WORKSPACES.md).
+
+Kiểm tra: TypeScript, sáu file test liên quan, khóa VI/EN và scoped diff check. Test provider giả lập xác minh payload đã che và chặn trích dẫn ngoài log. Chưa kiểm tra trực quan do Chromium thiếu thư viện runtime. Chưa gọi Jira/provider thật hoặc build extension.
+
+### Sửa lỗi định dạng phản hồi AI
+
+Workspace đọc được một khối JSON bọc Markdown và đưa nội dung đã chuẩn hóa cho giao diện. Các tác vụ theo ngày nhận mục hợp lệ dù thứ tự thay đổi hoặc model bỏ mục rỗng. Vẫn chặn mục trùng/lạ và tham chiếu nguồn sai. Prompt dùng mẫu JSON theo tác vụ. Nguồn kế hoạch/ghi chú mang ngày đã chọn để xác thực khi phản hồi nhắc lại ngày đó.
+
+TypeScript, 5 file test AI liên quan và scoped diff check đạt. Test provider giả lập xác nhận phản hồi bọc Markdown và thiếu mục rỗng hiển thị được, còn ngày ngoài nguồn bị từ chối. Chưa xác minh provider thật hoặc build extension.
+
+### AI hỗ trợ công việc theo ngày
+
+Kế hoạch tuần cá nhân có **Chuẩn bị ngày làm việc** và **Rà nguy cơ trễ hạn**. Đọc phân bổ và catalog hiện có. Tính giờ trống theo ngày và mô phỏng phần thiếu trước hạn trên cùng quỹ giờ, xét start/due/ngày nghỉ. Bản tin AI giới hạn ba ưu tiên có nguồn và chỉ dùng việc dự phòng đã chọn. Rà soát ngày có **Cập nhật cuối ngày** với worklog phân theo ngày, giờ nháp riêng và tùy chọn dùng kế hoạch/ghi chú đã xác nhận. Route tuần nhận tùy chọn trả độ đầy đủ, giữ kiểu trả về cũ cho caller hiện tại.
+
+Tái sử dụng hộp thoại duyệt nội dung, provider/model và bản nháp có nguồn. Xem contract và phạm vi ở [AI Workspaces](docs/AI_WORKSPACES.md). Quỹ giờ là tổng theo ngày. Mô phỏng chỉ trong tuần đang xem và dựa trên snapshot local. Worklog có thể bị giới hạn bởi quyền hoặc tìm kiếm Jira.
+
+Kiểm tra TypeScript, khóa VI/EN, diff check và tám file test Daily/Weekly/AI đã đạt, gồm render HTML SSR và provider giả lập. Chromium cài sẵn thiếu thư viện runtime gồm `libnspr4.so` và `libnss3.so`. Chưa xác minh trực quan, Jira/provider thật hoặc build/reload extension.
+
+### Sửa lỗi tải ticket trong Trợ lý AI
+
+Tóm tắt và ba công cụ xử lý ticket dùng chung `assistantTicketSources.ts` để đọc chi tiết và bình luận. Bình luận đi qua route `ticket` với action `comments` trên web và extension. Route `comments` cũ gây lỗi “Thao tác không được hỗ trợ” trên extension. Bộ lọc visibility vẫn loại bình luận hạn chế khỏi nguồn AI.
+
+`./node_modules/.bin/tsc --noEmit` và `node --test tests/ticketWorkRuntime.test.mjs tests/aiTicketWork.test.ts tests/aiSummary.test.ts` đạt. Test runtime kiểm tra route web và cầu nối extension với dữ liệu giả lập. Chưa xác minh trên trình duyệt hoặc Jira thật. Người dùng tự build/reload extension.
+
+### AI xử lý ticket: phân tích, kế hoạch và phản hồi — 2026-12-21
+
+Theo nhóm ưu tiên người dùng chọn, đã thêm ba công cụ trong AI Assistant: Phân tích yêu cầu (yêu cầu/AC, câu hỏi, rủi ro), Kế hoạch thực hiện (bước làm, phụ thuộc, checklist kiểm tra) và Phản hồi theo ngữ cảnh (nội dung trả lời, câu hỏi, lưu ý). Dùng picker chung, chủ động tải ticket + trang 20 bình luận gần nhất không bị hạn chế, chọn/sửa nguồn và thêm trích đoạn thủ công, mục đích/người đọc/ngôn ngữ VI/EN. Kết quả có nhãn theo nguồn/đề xuất/cần xác nhận, chỉnh và sao chép Markdown/JSON; phản hồi có nút copy riêng. Không tự đăng bình luận, tạo subtask, đọc code/link hoặc thực thi kế hoạch.
+
+Tái sử dụng dialog xác nhận, route/generator web-extension và model defaults hiện có, thêm ba task ID trong schema v1, không thêm permission hoặc lưu nguồn/kết quả dài hạn. Parser kiểm tra cấu trúc/nguồn và một số chi tiết bịa; không chứng minh diễn giải đúng. Prompt không coi trạng thái/yêu cầu là bằng chứng hoàn thành/test đạt. Chi tiết contract/file ở [AI Workspaces](docs/AI_WORKSPACES.md).
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit`; `node --test tests/aiTicketWork.test.ts tests/aiTextWorkspace.test.ts tests/aiTaskDefaults.test.ts tests/aiSummary.test.ts tests/aiHandover.test.ts tests/aiHardening.test.ts tests/aiProviderRuntime.test.mjs tests/ticketWorkRuntime.test.mjs` đạt. Có test shared/web mock và SSR VI/EN, chưa có xác minh tương tác browser. Vite đã chạy nhưng Chromium cài sẵn không khởi động do thiếu `libnspr4.so`; Playwright không có ở đường harness. Chưa xem trực quan, gọi provider/Jira thật hoặc build. Giữ nguyên thay đổi người dùng ngoài phạm vi, bao gồm các sửa AI/Weekly/Ticket chưa commit.
+
+### Nâng cấp Kế hoạch tuần — 2026-12-21
+
+Đã triển khai phạm vi Của tôi/Theo nhóm, Tuần này/Tuần tới, bảng 7 ngày với thiếu/vượt giờ theo từng người, danh sách allocation và lối mở Worklog theo ngày. Đọc giờ Jira cá nhân theo yêu cầu qua API tuần hiện có, tách nháp và kế hoạch, giữ `–` khi chưa tải/lỗi. Thêm gợi ý chọn ticket/xem trước/áp dụng cục bộ, giữ allocation cũ, tính phần remaining chưa được phân bổ và tôn trọng hôm nay/start/due. Xếp tay cũng kiểm tra start/due. Không tự thay remaining, assignee, worklog hoặc ghi Jira.
+
+Đã bổ sung xác thực cache, nguồn/thời điểm/JQL catalog, hiển thị nhiều lý do rủi ro và kiểm tra snapshot plan/catalog trước lưu. Tái sử dụng scheduler Capacity với options tùy chọn, giữ hành vi mặc định cũ. Chưa triển khai mục tiêu log riêng, khóa/snapshot lịch sử, tự chuyển việc hoặc lịch theo giờ. Contract/giới hạn ở README và [Capacity Planner](docs/CAPACITY_PLANNER.md).
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/weeklyPlanning.test.ts tests/weeklyPlanningData.test.ts tests/capacity.test.ts tests/capacitySelectors.test.ts tests/calendarData.test.ts` đạt 5/5 file. Diff check phần source/tài liệu liên quan và file mới đạt. Chưa kiểm tra trực quan do thiếu Playwright ở đường harness và Chromium/Chrome trên PATH; chưa xác minh Jira thật. Không build/reload extension; giữ nguyên thay đổi người dùng trong `.idea` và Zone.Identifier.
+
+### Kết thúc ngày (Worklog) và Sao chép nhanh ticket — 2026-12-21
+
+Làm trực tiếp trong working tree theo gợi ý #3 và #9, TDD từng lát dọc, không tạo issue GitHub và không commit. Seam kiểm thử tự chọn là các hàm thuần (người dùng giao tự phân tích): `ticketBranchName`/`ticketCommitMessage`/`ticketMarkdownLink` trong `src/ticketSnippets.ts`; `dayWrapUp` và `myDayPlan` trong `src/worklogWrapUp.ts`.
+
+Kết thúc ngày: thẻ `WorklogWrapUp` trong thanh bên Worklog (`WorklogSidebar` nhận `extra`). Giờ đã ghi, nháp (không cộng vào đã ghi theo quy ước Timesheet), giờ chưa ghi so với capacity của thành viên; gợi ý việc đã xếp trong Capacity mà giờ đã ghi và nháp chưa phủ hết. Nút Ghi giờ dùng lại `create` của `main.tsx` (chữ ký nhận `Pick<Issue, 'key' | 'title'>`), mở trình sửa điền sẵn, không tự tạo bản ghi. Giờ chưa tải hiện `–` và không gợi ý. Không thay đổi schema localStorage, không ghi Jira, không đụng remaining. Giới hạn: không có tín hiệu "ticket đổi trạng thái/bình luận" vì ứng dụng không lưu lịch sử đó; gợi ý dựa trên kế hoạch Capacity.
+
+Review CSS thẻ Kết thúc ngày (đã xem ảnh thật ở 400–1280px, sáng/tối, zoom 150%): thẻ trước đó không có lề trong vì `style.css` đặt `.workspace-card { padding: 0 }` và nạp sau file của thẻ; selector nay là `.workspace-card.worklog-wrapup` với lề `18px 21px` như thẻ Việc của tôi. Mã ticket nhỏ màu nhấn nằm trên tiêu đề như các thẻ lân cận; tiêu đề cắt hai dòng (đầy đủ trong tooltip); nút giờ không ngắt dòng; ba con số luôn thẳng hàng kể cả khi nhãn xuống dòng. Câu "mọi việc đã xếp đã ghi hoặc có nháp" nay hiện cả khi ngày còn giờ trống so với capacity.
+
+Sao chép nhanh: `TicketCopyActions` dưới tiêu đề hộp ticket với mã, tên nhánh, thông điệp commit, link Markdown. Quy ước nhánh `feature/` hoặc `fix/` (Bug/Defect/Lỗi) là giả định mặc định, chưa cấu hình được.
+
+Sửa theo `/code-review`: cảnh báo bộ đếm chỉ hiện khi bộ đếm đang chạy (trước đó hiện cả khi tạm dừng); gợi ý xếp theo số ticket (ABC-2 trước ABC-10); link Markdown thoát ký tự `\`; kế hoạch Capacity chỉ đọc lại khi dữ liệu đổi (`useMemo`); vùng thông báo sao chép nằm ngoài nút.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` đạt 203/203 (thêm 7 test snippet, 11 test kết thúc ngày). Đã xem trên Chromium thật với API giả lập: thẻ ở VI sáng 1280px và EN tối 430px; số liệu 1h đã ghi, 7h chưa ghi, gợi ý 3h và 1h; Ghi giờ mở trình sửa điền "3h"; lỗi tải giờ hiện `–`; không có kế hoạch; clipboard thật nhận đúng bốn chuỗi; bộ đếm tạm dừng không cảnh báo, đang chạy thì cảnh báo. Chưa kiểm tra: Jira thật, bản nháp thật trong localStorage trên giao diện, zoom 75–150%. Chưa build nên chưa đo chunk entry (thêm khoảng 28 kB nguồn chưa nén ở sáu file mới); cần chú ý `scripts/chunkBudget.mjs` khi bạn build.
+
+### Weekly Planning: dựng lại bố cục hàng đợi, sửa tick và trạng thái cũ — 2026-12-21
+
+Bố cục: "Chuẩn bị tuần" nay ngay sau các ô KPI (trước bảng ngày), vì đó là việc chính của màn hình. Hai đoạn giải thích và dòng JQL gom vào mục thu gọn "Cách tính". Bảng 7 cột thay bằng danh sách phẳng theo thứ tự ưu tiên: mỗi dòng có checkbox, mã và tên ticket, trạng thái, hạn, còn lại, đã xếp, nhãn lý do và số giờ thiếu. Bộ lọc theo nhóm ("Cần chuẩn bị" mặc định, ẩn nhóm đã đủ giờ), nút "Chọn tất cả còn thiếu giờ" và "Bỏ chọn", thanh "Đã chọn: N" và nút xem trước dính ở cuối thẻ. Vùng hẹp (`@container workspace`) xếp dọc, không cuộn ngang. Ticket không xếp được (không có remaining hoặc không còn giờ chưa lên kế hoạch) vẫn tick được; bản xem trước liệt kê chúng kèm lý do. Đổi lựa chọn sẽ ẩn bản xem trước cũ.
+
+Trạng thái cũ: đổi trạng thái ở hộp chi tiết chỉ cập nhật danh sách Công việc trong bộ nhớ, còn Weekly đọc bản chụp catalog trong localStorage. `patchCatalogIssue` (`src/capacityCatalog.ts`) ghi trạng thái và nhóm trạng thái mới vào bản chụp và phát sự kiện để Weekly đọc lại; catalog hỏng hoặc ghi lỗi thì giữ nguyên. Các trường khác chờ lần tải Capacity kế tiếp.
+
+Lỗi mất lựa chọn (tìm ra nhờ `/code-review`, đã tái hiện): `WeeklyPrepare` bị mount lại mỗi lần Weekly làm mới, kể cả khi chính sự kiện cập nhật trạng thái phát ra, nên mọi ô tick và bản xem trước biến mất. Đã bỏ `version` khỏi key; lựa chọn được giữ qua làm mới và chỉ loại ticket đã rời hàng đợi. Bản xem trước gắn với lựa chọn và dữ liệu nguồn (plan, catalog, hôm nay) và tự ẩn khi một trong chúng đổi, thay vì để nút Áp dụng chỉ có thể báo lỗi. Xem trước và hàng đợi dùng chung một giá trị `today`. Ticket đã đủ giờ không còn nhãn quá hạn/đến hạn mà thuộc nhóm "đã đủ giờ". Ticket được chọn nhưng bị bộ lọc ẩn có ghi chú riêng. Thêm hover/focus/disabled cho chip và nút mới.
+
+Bỏ qua có chủ ý: quá hạn tính theo `planningStart` (không theo hôm nay) để khớp phần thiếu giờ và gợi ý lịch khi xem tuần tới; chỉ `useTicketSession` chuyển trạng thái nên không có đường nào bỏ sót việc vá catalog; import `WeeklyDailyAssistant` sai style thuộc phần của phiên khác.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` đạt 170/170. Đã xem trên Chromium thật với API giả lập có trạng thái: VI sáng 1280px và 1000px zoom 150%, zoom 75%, EN tối 430px, VI sáng 430px, không tràn ngang; tick, chọn tất cả còn thiếu, bỏ chọn, lọc, xem trước; lựa chọn giữ qua cập nhật catalog; bàn phím thật (Tab, Space, Enter mở hộp ticket, Escape đóng, viền focus 2px); đổi trạng thái Done qua hộp chi tiết thật thì API `move` được gọi một lần và ticket rời hàng đợi. Chưa kiểm tra: Jira thật, nhà cung cấp AI. Đã có từ trước: sau khi đóng hộp chi tiết, focus không quay về nút đã mở hộp.
+
+### Weekly Planning: hàng đợi "Chuẩn bị tuần" (spec #3, issue #4–#6) — 2026-12-21
+
+Đã làm trực tiếp trong working tree (không nhánh/worktree/commit, theo lựa chọn của người dùng vì nền còn nhiều thay đổi chưa commit). #4: `weeklyPrepQueue` xếp hạng ticket mở được giao, không phải ticket cha, theo quá hạn, đến hạn trong tuần, thiếu giờ, chưa estimate, kèm lý do; remaining không bị trừ giờ đã ghi. #5: `weeklyQueueStatus` tách các trạng thái thiếu kế hoạch/kế hoạch hỏng/chưa khớp roster/catalog thiếu/catalog hỏng/sẵn sàng, hàng đợi hiện thời điểm và nguồn catalog cùng cảnh báo giới hạn. #6: chọn ticket ngay trên hàng đợi (`WeeklyPrepare`) và dùng chung bản xem trước và áp dụng gợi ý hiện có; `WeeklySuggestions` không còn danh sách ứng viên riêng. Đổi nhãn `futurePlanned`, bỏ khóa `noCandidates` không còn dùng. File: `shared/weeklyPlanning.ts`, `src/WeeklyQueue.tsx`, `WeeklyPrepare.tsx`, `WeeklySuggestions.tsx`, `WeeklyPlanning.tsx`, `weekly-planning.css`, locales VI/EN, `tests/weeklyPlanning.test.ts`.
+
+Quyết định (#7, 2026-12-21): người dùng đánh giá top 5 trên catalog thật, 4–5 ticket hữu ích; không làm AI giải thích, #8 và #9 đã đóng là không thực hiện. #4–#6 chưa được đóng vì chưa commit.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` đạt 157/157, gồm test bất biến sức chứa với mọi tổ hợp chọn ticket. Chưa xem giao diện: Chromium của Playwright thiếu thư viện hệ thống (libnss3, libnspr4, libasound) và không kết nối được tới Chrome của Windows từ WSL; chưa kiểm tra VI/EN, sáng/tối, vùng hẹp, bàn phím. Chưa dùng Jira thật, không build.
+
+### Sửa các điểm từ `/code-review` — 2026-12-21
+
+(1) Che hostname: đuôi trùng TLD thật (`sh`, `rs`, `py`, `md`, `zip`) chỉ được bỏ qua khi token có đúng hai nhãn (`README.md`); `db.corp.rs` vẫn bị che. (2) Grounding bỏ qua các chuẩn trông như mã ticket (`UTF-8`, `SHA-256`, `ISO-8601`...), mã ticket bịa vẫn bị từ chối. (3) Sinh nội dung dùng một ngân sách tổng khoảng 100 s: chỉ thử lại khi lỗi tạm thời đến trong 20 s đầu, lần hai nhận phần thời gian còn lại. Vẫn chưa có nút hủy trong UI. (4) Nút **Xếp việc** bị vô hiệu và có hướng dẫn dùng Lịch phân bổ khi không còn ngày phù hợp (dùng chung `weeklyPlanDays` với form). (5) IPv6 không có chữ số và không bắt đầu bằng `::` (ví dụ `Dead::beef`) không còn bị che. Thêm: kiểm tra phủ định xét mọi dòng mà đoạn trích bao phủ. 5 test mới.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` đạt 142/142. Chưa xem UI trong browser, chưa gọi provider/Jira thật, không build. Không kiểm chứng được ngân sách thời gian bằng test tự động (chỉ kiểm tra số lần thử lại).
+
+### Sửa các điểm review Weekly Planning — 2026-12-21
+
+Đã sửa: (1) KPI Giờ trống dùng tổng khoảng trống từng người theo ngày (`summary.gap`) thay vì `capacity - allocated`; (2) thiếu giờ và gợi ý dùng chung mốc `planningStart` (hôm nay trong tuần hiện tại), nên allocation đã qua không còn che phần cần lên kế hoạch; (3) `overdue` so với mốc này thay vì đầu tuần; (4) Xếp việc chỉ liệt kê ngày từ hôm nay, trong start/due và có giờ làm, kiểm tra thêm ở `addWeeklyAllocation(..., limits)`; (5) `applyWeeklySuggestions` nhận tuần thật nên kiểm tra tuần không còn vô hiệu; (6) bộ lọc ứng viên dùng chung `weeklyCandidates`; (7) tài khoản chưa khớp roster hiện `–`; (8) summary dùng `useMemo`. Thêm khóa `weekly:noValidDays` VI/EN và 5 test mới trong `tests/weeklyPlanning.test.ts`. File: `shared/weeklyPlanning.ts`, `src/WeeklyPlanning.tsx`, `WeeklyQuickPlan.tsx`, `WeeklySuggestions.tsx`, locales, test.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` đạt 137/137. Chưa xem UI trong browser, chưa dùng Jira thật, không build. Còn mở: `week()` trong `shared/jira.ts` bỏ qua cờ `more` của tìm kiếm (tối đa 100 ticket), nên cột Đã ghi có thể thiếu nếu một tuần vượt giới hạn; chưa sửa vì dùng chung với Timesheet.
+
+### Rà soát và củng cố AI Assistant — 2026-12-21
+
+Sửa các vấn đề từ lượt review: (1) che hostname không còn làm hỏng tên tệp/lời gọi mã, thêm che email (`[EMAIL]`) và IPv6 không ngoặc; (2) timeout sinh nội dung 25 s → 90 s, thử lại một lần khi 429/5xx; (3) Gemini 2.5+ được cấp ngân sách token gấp 3 (tối đa 32.768) vì thinking tính vào giới hạn đầu ra; (4) trích dẫn bằng chứng của Bug Triage chấp nhận khác biệt khoảng trắng và trả về đúng đoạn gốc, thêm cụm từ không chắc chắn; (5) Summary và Bàn giao từ chối mã ticket/URL/phiên bản/ngày ISO không có trong nguồn được trích (nextActions và mục suggestion được miễn); (6) task ID lạ trong mặc định đã lưu bị bỏ qua thay vì làm mất hiệu lực toàn bộ. `fitSummarySources` chỉ được test dùng, ứng dụng không cắt đầu vào nên README vẫn đúng. File: `shared/aiContentPrivacy.ts`, `aiProviderProbe.ts`, `aiTextGeneration.ts`, `aiBugTriage.ts`, `bugEvidence.ts`, `aiSummary.ts`, `handoverDraft.ts`, `aiTaskDefaults.ts`, mới `shared/aiGrounding.ts`, `tests/aiHardening.test.ts`.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` đạt 132/132. Chưa kiểm tra trực quan, chưa gọi provider hoặc Jira thật, không build. Giới hạn: kiểm tra grounding chỉ bắt chi tiết bịa đặt cụ thể, không xác minh nghĩa câu; nhận diện hostname một nhãn vẫn cần xem bản xem trước.
+
+### Phân tích nâng cấp Kế hoạch tuần — 2026-12-21
+
+Đã rà source Weekly/Capacity, Calendar, luồng worklog dùng chung và tài liệu Jira Cloud, ghi nhận trong [phân tích Weekly Planning](docs/WEEKLY_PLANNING_REVIEW_2026-12-21.md). Đề xuất ưu tiên kế hoạch cá nhân theo ngày, xác nhận remaining (worklog hiện dùng `adjustEstimate=leave`), kiểm tra khả thi trước due, phân biệt actual/nháp/plan và bổ sung vòng phản hồi. Đây là kế hoạch thảo luận, chưa triển khai hoặc xác nhận lịch làm việc/ticket cá nhân.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/weeklyPlanning.test.ts tests/capacity.test.ts tests/capacitySelectors.test.ts tests/calendarData.test.ts` đạt 4/4 file. Chưa đọc Jira thật hoặc kiểm tra trực quan do thiếu Playwright tại đường harness và browser trên PATH; không build hoặc sửa source. Giữ nguyên thay đổi người dùng, gồm whitespace có sẵn trong `.idea`.
 
 Tài liệu bàn giao nhanh cho người phát triển và AI. README là hướng dẫn sử dụng; hãy cập nhật file này khi thay đổi trạng thái task, kiến trúc hoặc giới hạn đã biết.
 
@@ -17,7 +138,7 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 - `src/main.tsx` - khung ứng dụng, điều hướng, màn hình công việc và worklog.
 - `src/dashboard.css`, `src/WorkspaceSettings.tsx`, `src/uiPreferences.ts` - bố cục Dashboard, Settings, schema và lưu tùy chọn hiển thị; kế hoạch/tiêu chí nghiệm thu tại `docs/DASHBOARD_PLAN.md`.
 - `src/Calendar.tsx`, `src/TimesheetReview.tsx`, `src/Report.tsx`, `src/ReportFeatures.tsx` - lịch, duyệt nháp, báo cáo và tùy chọn báo cáo.
-- `src/jqlBuilder.ts`, `src/worklogTemplates.ts` - JQL builder/preset và mẫu ghi chú worklog lưu cục bộ.
+- `src/jqlBuilder.ts`, `src/worklogTemplates.ts` - JQL builder/preset, tìm nhanh/sắp xếp JQL và mẫu ghi chú worklog lưu cục bộ. `src/IssueFilterControls.tsx`, `src/SavedFilters.tsx` - chọn nhiều/chọn người và bộ lọc đã lưu của màn Công việc.
 - `src/TicketDetails.tsx`, `src/components.tsx` - chi tiết ticket, trường dữ liệu, workflow, bình luận và modal dùng chung.
 - `src/model.ts`, `src/offline.ts` - API phía client, trạng thái cục bộ, CSV/offline và mô hình worklog.
 - `shared/jira.ts`, `shared/tickets.ts` - thao tác Jira REST và xử lý trường/workflow/bình luận, dùng chung cho web và extension.
@@ -489,3 +610,32 @@ npm.cmd run build:extension
 Mỗi lần gửi cần duyệt payload đã che hostname và xác nhận provider/model; web và extension dùng chung generator/parser. Không tự cắt đầu vào, chạy JQL, ghi Jira hoặc xuất bản. Chi tiết contract, file thay đổi và giới hạn: [AI Workspaces](docs/AI_WORKSPACES.md).
 
 Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/aiTextWorkspace.test.ts tests/aiSummary.test.ts tests/requirementsTestCases.test.ts tests/handoverDraft.test.ts tests/aiHandover.test.ts tests/aiJqlDraft.test.ts tests/aiProviders.test.ts` đạt 7 file. Diff check trong source/docs và file mới đạt. Chưa kiểm tra trực quan do thiếu Playwright/Chromium; chưa gọi provider/Jira thật, build hoặc reload extension. Giữ nguyên thay đổi chưa commit và whitespace có sẵn ngoài phạm vi.
+
+### Ticket detail: tách logic và panel chuyển trạng thái — 2026-12-21
+
+Refactor `TicketDetails` (527 → ~170 dòng, chỉ còn bố cục): `src/useTicketSession.ts` giữ tải dữ liệu, bản nháp (chuyển trạng thái, bình luận, FS link), trạng thái bận/lỗi và một đường ghi duy nhất; `src/ticketWrite.ts` là logic thuần (giá trị gửi lên Jira, điều kiện chặn move, move gửi ngay); `src/TicketTransitionPanel.tsx` tách panel chuyển trạng thái và Bug Triage; `TicketComments` nhận một đối tượng `draft` thay vì 12 props. Không đổi API, localStorage hay hành vi Jira. UI: trạng thái lỗi tải hiện thông báo + Thử lại trong modal (`role="alert"`); panel chuyển trạng thái hiện lỗi ngay trong panel và có nút Hủy để bỏ move đang chọn (trước đó chỉ chọn lại trạng thái hiện tại).
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/ticketWrite.test.ts tests/bugTriage.test.ts tests/ticketFields.test.ts` đạt 15/15 (5 test mới cho `ticketWrite`). Đã xem UI trong Chromium headless (Playwright cài ở `.local/tools`, thư viện hệ thống giải nén ở `.local/libs`, đều bị ignore) với API mock: desktop sáng/EN, vùng hẹp tối/VI, lỗi tải, lỗi chuyển trạng thái; kiểm tra payload đăng bình luận có visibility, move không cần trường gửi ngay, nút Hủy. Chưa kiểm tra zoom/density, bàn phím/focus, text rất dài, extension, Jira thật; không build. Hook `useTicketSession` và panel chưa có test render; chỉ phần logic thuần được test.
+
+### Ticket detail: chỉnh sửa trường kiểu Jira và sửa dữ liệu hiển thị sai — 2026-12-21
+
+Rà soát và sửa các lỗi hiển thị khi sửa trường: (1) Mô tả (ADF) trước đây mở ra JSON thô; nay sửa bằng văn bản thường (dòng trống = đoạn mới, xuống dòng = hardBreak) qua `src/adfText.ts`. Mô tả có định dạng (đậm, danh sách, code…) chỉ đọc kèm ghi chú và liên kết **Sửa trong Jira**, vì làm phẳng sẽ mất định dạng. Việc sửa JSON thô cho Mô tả không còn. (2) Trường Người dùng (Assignee…) trước đây mở ô tìm rỗng, không cho thấy giá trị hiện tại; nay hiện chip tên hiện tại và nút bỏ chọn. (3) `shared/tickets.ts`: giá trị option/multi-option hiện tại luôn nằm trong danh sách lựa chọn (tên đúng thay vì id), và object không có id không còn thành `"[object Object]"`. (4) Ngày, ngày giờ, boolean hiển thị theo ngôn ngữ (không còn `2026-12-20T07:00`, `true`).
+
+Tương tác: Option/boolean là dropdown trực tiếp, đổi là lưu ngay (không cần mở ô rồi xác nhận); ngày chọn từ lịch lưu ngay, gõ tay thì lưu khi Enter/rời ô; Esc hủy; Multi-select là danh sách checkbox thay `<select multiple>`; sidebar có tiêu đề Details, giá trị căn lề thống nhất và biểu tượng bút chì khi hover. Không đổi API ghi hay localStorage.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts` toàn bộ đạt (thêm `adfText`, `ticketWrite`, ca mới cho `ticketFieldDisplay` và `ticketFields`). Đã xem trong Chromium headless với API mock: desktop sáng/EN, hẹp tối/VI, mô tả thường và có định dạng, chọn người dùng, checkbox, dropdown trực tiếp, payload ghi đúng. Mock không phản ánh giá trị sau khi lưu, nên chưa xác nhận vòng lưu-tải lại. Chưa kiểm tra bàn phím chi tiết, zoom/density, extension hay Jira thật.
+
+### Ticket detail: gợi ý tên branch và commit (Git) — 2026-12-21
+
+Thêm mục **Git** cuối cột thông tin của Ticket detail: tên branch, lệnh `git checkout -b` và nội dung commit sinh từ mã, loại và tiêu đề ticket (`src/gitNaming.ts` thuần, `src/TicketGitPanel.tsx`, prop `extra` của `TicketOverview`, khóa `ticket:git*` VI/EN). Bug dùng tiền tố `bugfix/`, loại khác `feature/`; tiêu đề bỏ dấu và cắt theo ranh giới từ; mã ticket sai định dạng thì không hiện gợi ý (tránh chèn ký tự vào lệnh shell). Dùng lại `CopyableCode`. Quy ước đặt tên là mặc định của tôi, chưa cấu hình được theo nhóm. Không chạy git, không ghi Jira, không đổi API, localStorage hay quyền extension. Chưa làm: xem commit/PR/branch từ Jira Development panel, gợi ý worklog từ git log local, soạn commit bằng AI.
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/gitNaming.test.ts` đạt 7/7. Đã xem trong Chromium headless (API mock): EN sáng ở 1366px và VI tối ở 620px, tên dài xuống dòng không tràn. Chưa thử nút sao chép với clipboard thật, bàn phím, zoom, extension hay Jira thật.
+
+### Git ngay trong Jira (content script của extension) — 2026-12-21
+
+Theo lựa chọn của người dùng (cách 1, vẫn giữ mục Git trong app): extension đăng ký động content script `jira-git.js` cho site đã cấp quyền (`syncGitPanel` trong `src/browserJira.ts`, gọi khi kết nối thành công và gỡ khi ngắt kết nối) với `matches` `/browse/*`, `/jira/*`, `/issues/*`. Script (`extension/jiraGit.js`) lấy mã ticket từ URL (`/browse/KEY` hoặc `selectedIssue=KEY`), đọc `summary` và `issuetype` bằng GET cùng origin `/rest/api/3/issue/KEY?fields=summary,issuetype`, rồi hiện nút Git nổi (shadow DOM, không phụ thuộc DOM của Jira) với tên branch, lệnh checkout, commit và nút sao chép; theo dõi điều hướng SPA bằng polling URL mỗi giây. `src/gitNaming.ts` vẫn là nguồn quy tắc duy nhất, không sao chép: `extension/gitScript.mjs` bỏ kiểu TypeScript bằng `module.stripTypeScriptTypes` (Node 24, đang ở trạng thái experimental) rồi ghép với script thành một file cổ điển; `extension/package.mjs` ghi ra `dist-extension/jira-git.js`. Manifest thêm quyền `scripting`; host access vẫn là optional và không có `content_scripts` tĩnh. Chuỗi VI/EN ở `src/locales/*/extension.json` (theo ngôn ngữ trình duyệt qua `chrome.i18n`).
+
+Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts tests/extensionGitScript.test.mjs` đạt (test mới: script ghép phân tích được như script cổ điển, không còn import/export, manifest giữ host access optional). Đã chạy script trong Chromium headless trên trang Jira giả lập (route mock `https://example.atlassian.net`): nút Git, mở/đóng bằng click và Escape, sao chép vào clipboard, chuyển issue qua `selectedIssue`, gỡ khi rời trang issue, dự phòng khi REST lỗi (không biết loại ticket nên dùng `feature/`), sáng/tối ở 1280px và 360px. Chưa chạy `npm run build:extension` (người dùng tự build) nên chưa xác minh `jira-git.js` trong dist, đăng ký bằng `chrome.scripting` trong Chrome thật, giao diện Jira Cloud thật (vị trí nút có thể đè widget khác), hay quyền host sau khi cập nhật extension.
+
+Cập nhật sau khi đọc dữ liệu thật (2026-12-21, kết nối Atlassian chỉ đọc vào site của người dùng, project JAD): các tiêu đề thật thường bắt đầu bằng thẻ `[Dashboard]`, `[Automation Testing][B2B]` và kết thúc bằng `- Ref #JAD-9`, làm tên branch bị cắt mất phần nội dung. `gitTitle` trong `src/gitNaming.ts` nay bỏ thẻ `[...]` ở đầu và `Ref #KEY` ở cuối (tiêu đề chỉ gồm thẻ thì giữ nguyên), commit không còn kết thúc bằng dấu `-`/`,`/`:` sau khi cắt. Site này có loại ticket Feature/Bug/Epic/Task/Subtask, không có Story; ticket dạng lỗi nhưng gán loại Feature (ví dụ JAD-8) vẫn ra tiền tố `feature/` vì quy tắc chỉ dựa vào loại. Test `tests/gitNaming.test.ts` thêm ca thẻ/Ref/dấu thừa (10/10 cùng test extension).
+Kiểm tra lúc đó: toàn bộ `node --test` đạt 227/227; `tsc --noEmit` còn lỗi ở `src/IssueSearchPage.tsx` (thuộc `IssueJqlFields` trong thay đổi Issue search/`jqlBuilder` đang dở của người dùng, không thuộc phần Git) nên chưa thể báo `tsc` sạch.

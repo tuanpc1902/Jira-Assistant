@@ -1,7 +1,9 @@
+import { DailyUpdateAssistant } from "./DailyUpdateAssistant";
+import { validDate } from "../shared/capacity";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { tr } from "./i18n";
-import { add, api, day, errorText, type Issue, type User } from "./model";
+import { add, api, day, errorText, type Issue, type Log, type User } from "./model";
 import { appendJqlCondition } from "./jqlBuilder";
 import { readDailyCapacity } from "./dailyReviewData";
 import "./daily-review.css";
@@ -34,8 +36,10 @@ function issueRow(issue: Issue, openIssue: (key: string) => void) {
 export function DailyReview({
   user,
   openIssue,
+  drafts = [],
 }: {
   user: User | null;
+  drafts?: Log[];
   openIssue: (key: string) => void;
 }) {
   const identity = user
@@ -104,11 +108,16 @@ export function DailyReview({
     };
   }, [user?.scope, date, appliedScope, reload]);
   const capacityKey = user ? `ja-capacity-v1:${user.site}:${user.id}` : "";
-  const { planned, invalid: capacityInvalid } = readDailyCapacity(
+  const { allocations, planned, invalid: capacityInvalid } = readDailyCapacity(
     capacityKey ? localStorage.getItem(capacityKey) : null,
     capacityKey ? localStorage.getItem(capacityKey + ":catalog") : null,
     date,
   );
+  const personalAllocations = new Map<string, number>();
+  for (const row of allocations) {
+    if (row.member === user?.id)
+      personalAllocations.set(row.issue, (personalAllocations.get(row.issue) ?? 0) + row.minutes);
+  }
   const completed = recent.filter(
     (issue) => issue.category?.toLowerCase() === "done",
   );
@@ -135,7 +144,7 @@ export function DailyReview({
           <input
             type="date"
             value={date}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => { if (validDate(event.target.value)) setDate(event.target.value); }}
           />
         </label>
         <label>
@@ -225,6 +234,10 @@ export function DailyReview({
           </label>
         ))}
       </section>
+      {user && <DailyUpdateAssistant key={`${user.scope}:${date}`} user={user} date={date}
+        drafts={drafts.filter(log => !log.synced && day(log.start) === date)}
+        planned={[...personalAllocations].map(([key, minutes]) => ({ key, minutes }))}
+        notes={note} />}
     </section>
   );
 }

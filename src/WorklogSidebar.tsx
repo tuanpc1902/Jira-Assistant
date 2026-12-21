@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { ChevronRight, Play } from 'lucide-react';
 import { tr } from './i18n';
 import type { Issue, Store, Timer, User } from './model';
 import { Kind } from './uiPrimitives';
 import { Stopwatch } from './Stopwatch';
 
-export function WorklogSidebar({ timer, onTimerChange, onChooseTimer, onStopTimer, issues, user, offline, onShowIssues, onTaskSelect, onStartTimer, queryError }: {
+export function WorklogSidebar({ timer, onTimerChange, onChooseTimer, onStopTimer, issues, user, offline, onShowIssues, onTaskSelect, onStartTimer, queryError, extra }: {
   timer: Store['timer'];
   onTimerChange: (timer?: Timer) => void;
   onChooseTimer: () => void;
@@ -16,6 +17,7 @@ export function WorklogSidebar({ timer, onTimerChange, onChooseTimer, onStopTime
   onTaskSelect: (issue: Issue) => void;
   onStartTimer: (issue: Issue) => void;
   queryError: string;
+  extra?: ReactNode;
 }) {
   return (
             <aside>
@@ -25,6 +27,7 @@ export function WorklogSidebar({ timer, onTimerChange, onChooseTimer, onStopTime
                 choose={onChooseTimer}
                 finish={onStopTimer}
               />
+              {extra}
               <section className="workspace-card tasks">
                 <div className="between">
                   <h3>{tr('ticket:my')}</h3>

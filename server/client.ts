@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Problem, requireValue, type JiraConnection } from '../shared/jira.ts';
-export { Problem, requireValue, search, week } from '../shared/jira.ts';
+export { favouriteFilters, Problem, requireValue, search, searchOptions, searchUsers, week } from '../shared/jira.ts';
 type Account = { site: string; name: string; id: string; scope: string; method: 'oauth' | 'token'; avatarUrl?: string };
 export type Session = JiraConnection & {
   base: string;

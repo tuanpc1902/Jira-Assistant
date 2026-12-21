@@ -6,7 +6,8 @@
   "description": "__MSG_description__",
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "scripting"
   ],
   "background": {
     "service_worker": "launch.js"

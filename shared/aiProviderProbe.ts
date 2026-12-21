@@ -74,7 +74,7 @@ async function requestAiModels(id: AiProvider, key: string, suffix: string) {
   return requestAiProvider(id, key, path + suffix);
 }
 
-export async function requestAiProvider(id: AiProvider, key: string, path: string, body?: object) {
+export async function requestAiProvider(id: AiProvider, key: string, path: string, body?: object, timeoutMs = body ? 90_000 : 8000) {
   const headers = new Headers();
   switch (id) {
     case 'gemini':
@@ -90,7 +90,7 @@ export async function requestAiProvider(id: AiProvider, key: string, path: strin
   }
   if (body) headers.set('Content-Type', 'application/json');
   let response: Response;
-  const signal = AbortSignal.timeout(body ? 25_000 : 8000);
+  const signal = AbortSignal.timeout(timeoutMs);
   try {
     response = await fetch(aiProviderOrigins[id] + path, {
       headers, credentials: 'omit', redirect: 'error', signal,

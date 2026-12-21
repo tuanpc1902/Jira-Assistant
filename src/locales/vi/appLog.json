@@ -1,0 +1,15 @@
+{
+  "help": "Dán đoạn log quanh thời điểm xảy ra lỗi. Trình duyệt tự che thông tin nhạy cảm theo mẫu nhận diện. Hãy rà bản xem trước để bỏ dữ liệu nội bộ còn sót trước khi gửi.",
+  "input": "Đoạn log",
+  "context": "Bối cảnh tùy chọn, ví dụ thao tác và kết quả mong đợi",
+  "maskedExcerpt": "Xem log đã che và số dòng",
+  "clear": "Xóa đoạn log và bối cảnh",
+  "result": "Kết quả phân tích log",
+  "observations": "Dấu hiệu quan sát được",
+  "hypotheses": "Giả thuyết cần xác minh",
+  "checks": "Kiểm tra tiếp theo",
+  "unknowns": "Thông tin còn thiếu",
+  "evidence": "Dòng log liên quan",
+  "empty": "Chưa có nội dung cho mục này.",
+  "pasteTooLong": "Đoạn dán quá dài. Hãy chọn phần log ngắn hơn quanh thời điểm lỗi rồi dán lại."
+}
