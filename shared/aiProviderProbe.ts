@@ -5,6 +5,12 @@ export const aiProviderOrigins = {
 } as const;
 
 export type AiProvider = keyof typeof aiProviderOrigins;
+export type AiModelList = { models: string[]; partial: boolean };
+export function isAiModelList(value: unknown): value is AiModelList {
+  if (!value || typeof value !== 'object') return false;
+  const list = value as AiModelList;
+  return typeof list.partial === 'boolean' && Array.isArray(list.models) && list.models.length <= 1000 && list.models.every(model => typeof model === 'string' && model.length > 0 && model.length <= 167);
+}
 
 const modelPatterns: Record<AiProvider, RegExp> = {
   gemini: /^(?:models\/)?gemini-[a-z0-9][a-z0-9._-]*$/,
@@ -21,6 +27,12 @@ export function aiModelError(id: AiProvider, model: string) {
 
 export function aiKeyError(key: string) {
   if (key.length > 2048 || !/^[!-~]+$/.test(key)) return 'aiProvider:invalidKey';
+}
+
+export function aiTransportError(error: unknown, signal?: AbortSignal): string {
+  if (signal?.aborted || error && typeof error === 'object' && 'name' in error && error.name === 'TimeoutError') return 'aiProvider:timeout';
+  if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') return 'aiProvider:cancelled';
+  return 'aiProvider:networkError';
 }
 
 export async function probeAiModel(id: AiProvider, key: string, model: string) {
@@ -40,8 +52,9 @@ export async function listAiModels(id: AiProvider, key: string) {
   if (typeof response === 'string') return response;
   try {
     const body = await response.json() as { models?: unknown[]; data?: unknown[]; nextPageToken?: string; has_more?: boolean };
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return 'aiProvider:invalidResponse';
     const items = id === 'gemini' ? body.models ?? [] : body.data;
-    if (!Array.isArray(items)) return 'aiProvider:unreachable';
+    if (!Array.isArray(items)) return 'aiProvider:invalidResponse';
     const ids = new Set<string>();
     for (const item of items) {
       if (typeof item !== 'object' || item === null) continue;
@@ -51,8 +64,8 @@ export async function listAiModels(id: AiProvider, key: string) {
       ids.add(raw.replace(/^models\//, ''));
     }
     return { models: [...ids].sort(), partial: Boolean(body.nextPageToken || body.has_more) };
-  } catch {
-    return 'aiProvider:unreachable';
+  } catch (error) {
+    return error instanceof SyntaxError ? 'aiProvider:invalidResponse' : aiTransportError(error);
   }
 }
 
@@ -77,18 +90,22 @@ export async function requestAiProvider(id: AiProvider, key: string, path: strin
   }
   if (body) headers.set('Content-Type', 'application/json');
   let response: Response;
+  const signal = AbortSignal.timeout(body ? 25_000 : 8000);
   try {
     response = await fetch(aiProviderOrigins[id] + path, {
-      headers, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(body ? 25_000 : 8000),
+      headers, credentials: 'omit', redirect: 'error', signal,
       ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
     });
-  } catch {
-    return 'aiProvider:unreachable';
+  } catch (error) {
+    return aiTransportError(error, signal);
   }
   if (response.ok) return response;
   await response.body?.cancel().catch(() => {});
   if (response.status === 401 || response.status === 403) return 'aiProvider:denied';
   if (response.status === 404) return 'aiProvider:modelMissing';
   if (response.status === 429) return 'aiProvider:rateLimited';
+  if (response.status === 400 || response.status === 422) return 'aiProvider:invalidRequest';
+  if (response.status === 413) return 'aiProvider:inputTooLarge';
+  if (response.status >= 500) return 'aiProvider:serviceError';
   return 'aiProvider:unreachable';
 }

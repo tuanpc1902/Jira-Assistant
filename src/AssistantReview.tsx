@@ -44,6 +44,8 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   const [aiOpen, setAiOpen] = useState(false);
   const [confirmationDraft, setConfirmationDraft] = useState<ConfigDraft | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
+  const [batchText, setBatchText] = useState('');
+  const [batchKeys, setBatchKeys] = useState<string[]>([]);
   const requestId = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -66,6 +68,8 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
     ? defaults.teamScopes.find((mapping) => preview.devTeams?.some((team) => team.trim().toLowerCase() === mapping.team.trim().toLowerCase()))?.scope
     : '';
   const scopeSource = mappedScope ? tr('assistant:scopeSourceTeam') : inferred.scope ? tr('assistant:scopeSourceTitle') : draft.scope.trim() ? tr('assistant:scopeSourceManual') : tr('assistant:scopeSourceMissing');
+  const keySource = draft.name.trim() ? tr('assistant:sourceManual') : inferred.existingKey ? tr('assistant:sourceTicketKey') : inferred.name ? tr('assistant:sourceTicketText') : tr('assistant:sourceMissing');
+  const valueSource = draft.value.trim() || draft.valueType === 'null' ? tr('assistant:sourceManual') : inferred.value ? tr('assistant:sourceTicketText') : tr('assistant:sourceMissing');
   const hasExistingKey = Boolean(inferred.existingKey || parseConfigKey(draft.name.trim()));
 
   useEffect(() => {
@@ -161,6 +165,15 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
         };
         setHistory((current) => [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, 50));
         setEditingId('');
+        if (batchKeys.length) {
+          const remaining = batchKeys.slice(1);
+          setBatchKeys(remaining);
+          if (remaining.length) {
+            const next = { ...newConfigDraft(defaults, remaining[0], proposalDraft.kind), environments: [...proposalDraft.environments] };
+            setDraft(next);
+            setConfirmationDraft(next);
+          }
+        }
       }
     } catch (reason) {
       if (request === requestId.current) setError(errorText(reason));
@@ -170,6 +183,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   }
 
   const suggestion = result && 'suggestion' in result ? result.suggestion : null;
+  const matchingHistory = suggestion ? history.find((entry) => entry.suggestion.key === suggestion.key && entry.id !== editingId) : undefined;
   function editHistory(entry: AssistantHistoryEntry) {
     requestId.current++;
     setPending(false);
@@ -226,6 +240,10 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
           onReset={() => changeDraft(newConfigDraft(defaults, draft.issueKey, draft.kind))}
         />
         <p className="assistant-scope-source">{tr('assistant:scopeSource')}: <strong>{scopeSource}</strong></p>
+        <div className="assistant-field-sources" aria-label={tr('assistant:fieldSources')}>
+          <span>{tr('assistant:featureName')}: <strong>{keySource}</strong></span>
+          {draft.kind === 'config' && <span>{tr('assistant:configValue')}: <strong>{valueSource}</strong></span>}
+        </div>
         <label className="assistant-decision-note">{tr('assistant:decisionNote')}<textarea rows={2} maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} placeholder={tr('assistant:decisionNoteHint')} /></label>
         {error && <p className="warn" role="alert">{error}</p>}
         <div className="assistant-config-actions">
@@ -236,6 +254,19 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
             <Sparkles aria-hidden="true" />{tr('aiProvider:createFromAi')}
           </button>
         </div>
+        <details className="assistant-batch">
+          <summary>{tr('assistant:batchTitle')}</summary>
+          <label>{tr('assistant:batchHelp')}<textarea rows={3} value={batchText} onChange={(event) => setBatchText(event.target.value)} placeholder="ABC-123&#10;ABC-124" /></label>
+          <button type="button" disabled={pending || batchKeys.length > 0} onClick={() => {
+            const keys = [...new Set(batchText.split(/[\s,;]+/).map((key) => key.trim().toUpperCase()).filter(Boolean))];
+            if (!keys.length || keys.some((key) => !/^[A-Z][A-Z0-9_]*-\d+$/.test(key))) { validation('invalidTicket'); return; }
+            setBatchKeys(keys);
+            const first = { ...newConfigDraft(defaults, keys[0], draft.kind), environments: [...draft.environments], procedure: draft.procedure };
+            setDraft(first);
+            setConfirmationDraft(first);
+          }}>{tr('assistant:batchStart')}{batchKeys.length > 0 ? ` (${batchKeys.length + 1})` : ''}</button>
+          {batchKeys.length > 0 && <button type="button" onClick={() => { setBatchKeys([]); setConfirmationDraft(null); }}>{tr('assistant:batchCancel')}</button>}
+        </details>
         {hasExistingKey && <p className="muted">{tr('aiProvider:existingConfigKey')}</p>}
       </form>
       {aiOpen && <AssistantAiNameDialog kind={draft.kind}
@@ -248,7 +279,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
           setConfirmationDraft({ ...draft, name });
         }} />}
       {confirmationDraft && <AssistantEnvironmentConfirm initial={confirmationDraft.environments}
-        close={() => setConfirmationDraft(null)} confirm={(environments) => {
+        close={() => { setConfirmationDraft(null); if (batchKeys.length) setBatchKeys([]); }} confirm={(environments) => {
           const proposalDraft = { ...confirmationDraft, environments };
           setConfirmationDraft(null);
           setDraft(proposalDraft);
@@ -257,12 +288,21 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
       {suggestion && <div className="assistant-result">
         <strong role="status">{tr('assistant:suggestedConfig')}</strong>
         <CopyableCode block className="assistant-key-block">{suggestion.key}</CopyableCode>
-        {history.filter((entry) => entry.suggestion.key === suggestion.key && entry.id !== editingId).length > 0 && <p className="warn" role="status">{tr('assistant:duplicateKey')}</p>}
+        {matchingHistory && <div className="assistant-sql-diff" role="region" aria-label={tr('assistant:sqlComparison')}><strong>{tr('assistant:sqlComparison')}</strong>{suggestion.files.map((file) => {
+          const previous = matchingHistory.suggestion.files.find((item) => item.path === file.path);
+          return <div key={file.path}><strong>{file.path}</strong><div className="assistant-sql-diff-columns"><section><small>{tr('assistant:previous')}</small><pre>{previous?.contents ?? tr('assistant:fileNotInHistory')}</pre></section><section><small>{tr('assistant:current')}</small><pre>{file.contents}</pre></section></div></div>;
+        })}</div>}
+        {matchingHistory && <p className="warn" role="status">{tr('assistant:duplicateKey')}</p>}
         <p className="muted">{tr('assistant:environmentPreview')}: {suggestion.environments.map((env) => tr(`assistant:env_${env}`)).join(', ')}</p>
         <div className="assistant-downloads">{suggestion.files.map((file) => <button type="button" key={file.path} onClick={() => {
           const url = URL.createObjectURL(new Blob([file.contents], { type: 'text/sql;charset=utf-8' }));
           const link = document.createElement('a'); link.href = url; link.download = file.path.split('/').pop() || 'proposal.sql'; link.click(); URL.revokeObjectURL(url);
         }}>{tr('assistant:downloadSql')}: {file.path.split('/').pop()}</button>)}</div>
+        <button type="button" onClick={() => {
+          const contents = JSON.stringify({ key: suggestion.key, environments: suggestion.environments, files: suggestion.files }, null, 2);
+          const url = URL.createObjectURL(new Blob([contents], { type: 'application/json;charset=utf-8' }));
+          const link = document.createElement('a'); link.href = url; link.download = `${draft.issueKey || 'proposal'}-proposal.json`; link.click(); URL.revokeObjectURL(url);
+        }}>{tr('assistant:downloadPackage')}</button>
         <ol className="assistant-checklist">{suggestion.environments.map((env) => (
           <li key={env}>{env} · {tr(`assistant:env_${env}`)}</li>
         ))}</ol>

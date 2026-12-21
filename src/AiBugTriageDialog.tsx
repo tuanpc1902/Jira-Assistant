@@ -5,7 +5,7 @@ import {
 } from '../shared/aiBugTriage';
 import { redactAiHostnames } from '../shared/aiContentPrivacy';
 import { aiProviderOrigins } from '../shared/aiProviderProbe';
-import { aiProviderLabels, approvedExtensionProvider, configuredChoices, type Choice } from './aiProviderClient';
+import { aiProviderLabels, approvedExtensionProvider, configuredTaskChoices, type Choice } from './aiProviderClient';
 import { CopyText } from './AssistantCopyText';
 import { isExtension } from './browserJira';
 import { bugCauses, fsLink, fsRequired, ticketText, type BugTicket, type CauseKey } from './bugTriage';
@@ -26,6 +26,7 @@ export function AiBugTriageDialog({ ticket, extra, close, apply, canApply, loadC
   const [fsExcerpt, setFsExcerpt] = useState('');
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [provider, setProvider] = useState('');
+  const [defaultUnavailable, setDefaultUnavailable] = useState(false);
   const [preview, setPreview] = useState<{ choice: Choice; content: string; fsExcerpt: string } | null>(null);
   const [result, setResult] = useState<AiTriageResult | null>(null);
   const [pending, setPending] = useState(false);
@@ -40,10 +41,10 @@ export function AiBugTriageDialog({ ticket, extra, close, apply, canApply, loadC
   useEffect(() => {
     let current = true;
     active.current = true;
-    configuredChoices().then(items => {
+    configuredTaskChoices('bug-triage').then(({ choices: items, selected, unavailable }) => {
       if (current) {
         setChoices(items);
-        setProvider(items[0]?.id ?? '');
+        setProvider(selected); setDefaultUnavailable(unavailable);
       }
     }).catch(() => { if (current) setError('aiProvider:loadError'); });
     return () => { current = false; active.current = false; };
@@ -88,7 +89,7 @@ export function AiBugTriageDialog({ ticket, extra, close, apply, canApply, loadC
         response = await analyzeBugWithAi(approved.choice.id, key, approved.choice.model, approved.content, approved.fsExcerpt);
       } else {
         response = await api('ai-provider/bug-triage', {
-          provider: approved.choice.id, model: approved.choice.model, content: approved.content, fsExcerpt: approved.fsExcerpt,
+          provider: approved.choice.id, model: approved.choice.model, configuredModel: approved.choice.configuredModel, content: approved.content, fsExcerpt: approved.fsExcerpt,
         });
       }
       if (!active.current) return;
@@ -121,10 +122,12 @@ export function AiBugTriageDialog({ ticket, extra, close, apply, canApply, loadC
       {ticket.title && <p>{ticket.title}</p>}
       {!choices && !error && <p role="status">{tr('aiProvider:loading')}</p>}
       {choices?.length === 0 && <p>{tr('aiProvider:configureFirst')}</p>}
+      {defaultUnavailable && <p className="warn" role="status">{tr('aiProvider:defaultUnavailable')}</p>}
       {!!choices?.length && <label>{tr('aiProvider:title')}
         <select value={provider} disabled={!!preview || busy} onChange={event => {
-          setProvider(event.target.value); clearResult();
+          setProvider(event.target.value); setDefaultUnavailable(false); clearResult();
         }}>
+          <option value="" disabled>{tr('aiProvider:chooseProvider')}</option>
           {choices.map(choice => <option key={choice.id} value={choice.id}>{aiProviderLabels[choice.id]}: {choice.model}</option>)}
         </select>
       </label>}

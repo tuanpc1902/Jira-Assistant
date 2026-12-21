@@ -1,6 +1,7 @@
 import { tr } from './i18n';
 
-export type AiModelList = { models: string[]; partial: boolean };
+export type { AiModelList } from '../shared/aiProviderProbe';
+import type { AiModelList } from '../shared/aiProviderProbe';
 
 export function AiProviderModelPicker({ list, model, disabled, onChange }: {
   list: AiModelList;

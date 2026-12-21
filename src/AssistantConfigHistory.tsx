@@ -13,6 +13,8 @@ export function AssistantConfigHistory({
   onDelete: (id: string) => void;
 }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const visibleEntries = entries.filter((entry) => `${entry.suggestion.key} ${entry.input.issueKey} ${entry.input.issueSummary}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
   return (
     <section className="assistant-config-history" aria-labelledby="assistant-history-title">
       <div className="assistant-history-heading">
@@ -22,9 +24,10 @@ export function AssistantConfigHistory({
         </div>
         <span className="assistant-history-count">{entries.length}/50</span>
       </div>
+      {entries.length > 0 && <label className="assistant-history-filter">{tr('assistant:filterHistory')}<input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} /></label>}
       {!entries.length ? <p className="muted">{tr('assistant:historyEmpty')}</p> : (
         <div className="assistant-history-list">
-          {entries.map((entry) => {
+          {visibleEntries.map((entry) => {
             const confirmDelete = confirmId === entry.id;
             return (
               <article className="assistant-history-item" key={entry.id}>
@@ -57,6 +60,7 @@ export function AssistantConfigHistory({
               </article>
             );
           })}
+          {!visibleEntries.length && <p className="muted">{tr('assistant:historyNoMatch')}</p>}
         </div>
       )}
     </section>

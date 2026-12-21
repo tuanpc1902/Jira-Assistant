@@ -1,9 +1,11 @@
-import { aiKeyError, aiModelError, requestAiProvider, type AiProvider } from './aiProviderProbe.ts';
+import { aiKeyError, aiModelError, aiTransportError, requestAiProvider, type AiProvider } from './aiProviderProbe.ts';
 
 type TextBlock = { type?: string; text?: string; thought?: boolean };
 type ProviderOutput = {
   status?: string;
   stop_reason?: string;
+  incomplete_details?: { reason?: string };
+  promptFeedback?: { blockReason?: string };
   candidates?: { finishReason?: string; content?: { parts?: TextBlock[] } }[];
   content?: TextBlock[];
   output?: { type?: string; content?: TextBlock[] }[];
@@ -35,8 +37,20 @@ export async function generateAiText(id: AiProvider, key: string, model: string,
   }
   const response = await requestAiProvider(id, key, path, body);
   if (typeof response === 'string') return { error: response };
+  let data: ProviderOutput;
+  try { data = await response.json() as ProviderOutput; }
+  catch (error) { return { error: error instanceof SyntaxError ? 'aiProvider:invalidResponse' : aiTransportError(error) }; }
   try {
-    const data = await response.json() as ProviderOutput;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { error: 'aiProvider:invalidResponse' };
+    const finish = data.candidates?.[0]?.finishReason;
+    if ((id === 'gemini' && finish === 'MAX_TOKENS') ||
+        (id === 'claude' && ['max_tokens', 'model_context_window_exceeded'].includes(data.stop_reason ?? '')) ||
+        (id === 'codex' && data.status === 'incomplete' && data.incomplete_details?.reason === 'max_output_tokens')) return { error: 'aiProvider:outputTruncated' };
+    if ((id === 'gemini' && (data.promptFeedback?.blockReason || ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'].includes(finish ?? ''))) ||
+        (id === 'claude' && data.stop_reason === 'refusal') ||
+        (id === 'codex' && data.output?.some(item => item.content?.some(block => block.type === 'refusal')))) return { error: 'aiProvider:responseBlocked' };
+    if ((id === 'gemini' && finish !== 'STOP') || (id === 'claude' && data.stop_reason !== 'end_turn') ||
+        (id === 'codex' && data.status !== 'completed')) return { error: 'aiProvider:incompleteResponse' };
     let text = '';
     if (id === 'gemini' && data.candidates?.[0]?.finishReason === 'STOP') {
       text = data.candidates[0].content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? '').join('') ?? '';
@@ -48,6 +62,6 @@ export async function generateAiText(id: AiProvider, key: string, model: string,
     }
     return { text: text.trim() };
   } catch {
-    return { error: 'aiProvider:unreachable' };
+    return { error: 'aiProvider:invalidResponse' };
   }
 }

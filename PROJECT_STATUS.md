@@ -4,6 +4,8 @@ Cập nhật lần cuối: 2026-12-21
 
 Tài liệu bàn giao nhanh cho người phát triển và AI. README là hướng dẫn sử dụng; hãy cập nhật file này khi thay đổi trạng thái task, kiến trúc hoặc giới hạn đã biết.
 
+**Tiếp tục trên ChatGPT web:** đọc [bàn giao AI Provider ngày 2026-12-21](docs/AI_PROVIDER_HANDOFF_2026-12-21.md). Source đợt 1 đã qua tsc/24 test; còn kiểm tra browser/layout AI Provider và dialog Tạo từ AI. Thay đổi hiện có chưa commit, gồm cả file mới; phiên web cần đúng snapshot source để tiếp tục. Lượt bàn giao chỉ thêm tài liệu và diff check, không chạy lại test.
+
 Review ảnh tham khảo: [Capacity Planner và đối chiếu tính năng](docs/IMAGE_FEATURE_REVIEW.md). Ba màn hình đầu đã được yêu cầu triển khai; hướng dẫn và trạng thái thực tế ở [Capacity Planner](docs/CAPACITY_PLANNER.md).
 
 ## Mục đích
@@ -25,6 +27,12 @@ Jira Assistant là ứng dụng local-first để theo dõi worklog và cập nh
 - `extension/` - manifest, mã khởi chạy và đóng gói extension.
 
 ## Đã hoàn thành
+
+- [x] **AI Provider đợt 1 — 2026-12-21:** mặc định provider/model cho 8 tác vụ, lưu non-secret theo thiết bị/origin; nối vào dialog Flag/Config, Review Comment, Bug Triage và các workspace. Không tự fallback khi mặc định không khả dụng; kiểm tra model nền trước gửi dùng chung web/extension. Thêm nhãn trạng thái, check metadata gắn model/thời điểm và vô hiệu hóa khi chỉnh key/model hoặc nhận storage change. Transport/generation có lỗi timeout/mạng/HTTP/token/context/blocked/schema riêng. UI dùng stylesheet/theme hiện có, details cho mặc định và container responsive. `tsc --noEmit`, 24 test (gồm web/extension storage giả lập và render HTML SSR VI/EN), locale và scoped diff check đạt. Chưa kiểm tra trực quan vì thiếu Playwright/Chromium; chưa gọi provider/Jira thật, không build. Danh sách file/contract và giới hạn tại [AI Providers](docs/AI_PROVIDERS.md).
+
+- [x] **Công cụ review AI Assistant còn lại:** thêm hàng đợi nhiều mã ticket theo lượt với xác nhận môi trường riêng, vùng so sánh SQL cũ/mới khi trùng key, lọc lịch sử theo key/ticket/tiêu đề và tải gói proposal JSON cùng file SQL riêng lẻ. TypeScript và diff check trên file task đạt. Chưa xem UI browser; gói tải là JSON portable, không phải ZIP.
+
+- [x] **Nguồn dữ liệu key/value và thay đổi môi trường:** form Flag/Config ghi nguồn của tên key và Config value; modal xác nhận so sánh danh sách môi trường với trạng thái ban đầu, nêu rõ mục thêm/bỏ và trạng thái không đổi. Locale VI/EN, `tsc --noEmit`, diff check theo file task đạt. Chưa xem UI trực quan trong browser.
 
 - [x] **Layout dialog Tạo từ AI — 2026-12-21:** tách ba trạng thái nội dung/xem trước/kết quả, không lặp editor; mở rộng dialog tối đa 640px và textarea, thêm bộ đếm ký tự, bố trí metadata thích ứng theo chiều rộng dialog. Thao tác chính dùng footer ngoài vùng cuộn; kết quả có mục xem nội dung đã gửi và nút sửa/tạo lại. Giữ API, giới hạn 4.000 ký tự, xác nhận từng lần gửi và luồng chọn môi trường/sinh SQL. `tsc --noEmit`, 3 test trong `aiConfigName.test.ts`/`aiCommentReview.test.ts`, khóa VI/EN và diff check phạm vi task đạt. Chưa xem render/screenshot vì không có Playwright/Chromium; chưa build hoặc gọi AI/Jira thật. Chi tiết tại [review](docs/ASSISTANT_ADJUSTMENTS_REVIEW_2026-12-20.md).
 

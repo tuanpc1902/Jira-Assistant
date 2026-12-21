@@ -43,7 +43,7 @@ test('provider checks use fixed endpoints and never return credentials', async (
   const count = fetch.mock.callCount();
   await assert.rejects(testAiProvider('https://example.test'), { message: 'aiProvider:invalidProvider' });
   assert.equal(fetch.mock.callCount(), count);
-  for (const [code, message] of [[401, 'denied'], [404, 'modelMissing'], [429, 'rateLimited'], [500, 'unreachable']] as const) {
+  for (const [code, message] of [[401, 'denied'], [404, 'modelMissing'], [429, 'rateLimited'], [500, 'serviceError']] as const) {
     status = code;
     await assert.rejects(testAiProvider('codex'), { message: 'aiProvider:' + message });
   }
@@ -73,4 +73,22 @@ test('model discovery maps each provider response and only makes one request per
   }
   assert.equal(await listAiModels('gemini', 'invalid key'), 'aiProvider:invalidKey');
   assert.equal(fetch.mock.callCount(), fixtures.length);
+});
+
+test('task model overrides use the approved model and reject changed baselines before network', async t => {
+  const { generateAiConfigName } = await import('../server/aiProviders.ts');
+  const oldKey = process.env.OPENAI_API_KEY, oldModel = process.env.CODEX_MODEL;
+  process.env.OPENAI_API_KEY = 'mock-key'; process.env.CODEX_MODEL = 'gpt-default';
+  t.after(() => {
+    if (oldKey === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = oldKey;
+    if (oldModel === undefined) delete process.env.CODEX_MODEL; else process.env.CODEX_MODEL = oldModel;
+  });
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'user-login-history-filter' }] }] }));
+  assert.deepEqual(await generateAiConfigName('codex', 'gpt-task', 'flag', 'Filter user login history', 'gpt-default'), { name: 'user-login-history-filter' });
+  assert.equal(JSON.parse(String(fetch.mock.calls[0].arguments[1]?.body)).model, 'gpt-task');
+  assert.equal(fetch.mock.callCount(), 1);
+  process.env.CODEX_MODEL = 'gpt-new-default';
+  await assert.rejects(generateAiConfigName('codex', 'gpt-task', 'flag', 'Filter user login history', 'gpt-default'), { message: 'aiProvider:configChanged' });
+  await assert.rejects(generateAiConfigName('codex', 'invalid-model', 'flag', 'Filter user login history', 'gpt-new-default'), { message: 'aiProvider:modelFormat_codex' });
+  assert.equal(fetch.mock.callCount(), 1);
 });

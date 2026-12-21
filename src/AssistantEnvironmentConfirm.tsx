@@ -11,6 +11,8 @@ export function AssistantEnvironmentConfirm({ initial, close, confirm }: {
   const [selected, setSelected] = useState(initial);
   const missing = (['IW', 'PSG'] as const).filter((env) => !selected.includes(env));
   const hasPortalEnvironment = selected.includes('IW') || selected.includes('PSG');
+  const added = selected.filter((env) => !initial.includes(env));
+  const removed = initial.filter((env) => !selected.includes(env));
 
   return <Modal title={tr('assistant:confirmEnvironmentTitle')} close={close} footer={<>
     <button type="button" onClick={close}>{tr('common:cancel')}</button>
@@ -31,6 +33,13 @@ export function AssistantEnvironmentConfirm({ initial, close, confirm }: {
           <span><span className="assistant-environment-code">{env}</span><small className="muted">{tr(`assistant:env_${env}`)}</small></span>
         </label>)}
       </fieldset>
+      <div className="assistant-environment-diff" aria-live="polite">
+        <strong>{tr('assistant:environmentChanges')}</strong>
+        {!added.length && !removed.length ? <p>{tr('assistant:environmentUnchanged')}</p> : <ul>
+          {added.map((env) => <li className="assistant-environment-added" key={`add-${env}`}>+ {env} · {tr('assistant:environmentAdded')}</li>)}
+          {removed.map((env) => <li className="assistant-environment-removed" key={`remove-${env}`}>− {env} · {tr('assistant:environmentRemoved')}</li>)}
+        </ul>}
+      </div>
       <div role="status" className="assistant-environment-message">
         {!hasPortalEnvironment ? <p className="warn">{tr('assistant:confirmEnvironmentRequired')}</p> :
           missing.length > 0 && <p><strong>{missing.join(', ')}</strong> {tr('assistant:confirmEnvironmentMissing')}</p>}

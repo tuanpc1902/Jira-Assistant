@@ -2,7 +2,7 @@
 
 ## Luồng chung
 
-AI Assistant có năm mục cho bốn nhóm tính năng: Tóm tắt và diễn biến, Test case, JQL, Bàn giao và Release note. Mỗi mục có form riêng; kết quả giữ riêng đầu vào, không tự điền ngược vào nguồn. Dữ liệu và kết quả mới chỉ nằm trong state của phiên giao diện, không thêm localStorage key/schema hoặc quyền Jira.
+AI Assistant có năm mục cho bốn nhóm tính năng: Tóm tắt và diễn biến, Test case, JQL, Bàn giao và Release note. Mỗi mục có form riêng; kết quả giữ riêng đầu vào, không tự điền ngược vào nguồn. Dữ liệu nguồn và kết quả mới chỉ nằm trong state của phiên giao diện, không thêm quyền Jira. Mặc định provider/model theo tác vụ được lưu riêng trên thiết bị qua [AI Providers](AI_PROVIDERS.md); không lưu nguồn/kết quả vào cấu hình đó.
 
 1. Chọn hoặc nhập nguồn và các điều kiện của tác vụ.
 2. Bấm xem trước để chọn provider/model và đọc chính xác payload sau khi che hostname. Nội dung này không chỉnh trong modal; đóng modal để sửa form nguồn.

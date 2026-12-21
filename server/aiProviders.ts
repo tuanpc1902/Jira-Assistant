@@ -4,6 +4,7 @@ import { Problem } from './client.ts';
 import { aiKeyError, aiModelError, listAiModels, probeAiModel } from '../shared/aiProviderProbe.ts';
 import { suggestAiConfigName } from '../shared/aiConfigName.ts';
 import { isAiCommentContext, reviewAiComment } from '../shared/aiCommentReview.ts';
+import { aiChoiceModelError } from '../shared/aiTaskDefaults.ts';
 
 const providers = {
   gemini: { key: 'GEMINI_API_KEY', model: 'GEMINI_MODEL' },
@@ -59,16 +60,20 @@ export async function listAiProviderModels(provider: unknown) {
   return result;
 }
 
-function approvedConfiguration(provider: unknown, model: unknown) {
+function approvedConfiguration(provider: unknown, model: unknown, configuredModel?: unknown) {
   const id = requireProvider(provider);
   const configured = configuration(id);
   if (!configured.key || !configured.model) throw new Problem(400, 'aiProvider:notConfigured');
-  if (model !== configured.model) throw new Problem(409, 'aiProvider:configChanged');
-  return { id, key: configured.key, model: configured.model };
+  const modelIssue = aiChoiceModelError(id, model, configuredModel, configured.model);
+  if (modelIssue) throw new Problem(modelIssue === 'aiProvider:configChanged' ? 409 : 400, modelIssue);
+  if (typeof model !== 'string') throw new Problem(400, 'aiProvider:modelRequired');
+  const issue = aiKeyError(configured.key);
+  if (issue) throw new Problem(400, issue);
+  return { id, key: configured.key, model };
 }
 
-export async function generateAiConfigName(provider: unknown, model: unknown, kind: unknown, content: unknown) {
-  const configured = approvedConfiguration(provider, model);
+export async function generateAiConfigName(provider: unknown, model: unknown, kind: unknown, content: unknown, configuredModel?: unknown) {
+  const configured = approvedConfiguration(provider, model, configuredModel);
   if ((kind !== 'flag' && kind !== 'config') || typeof content !== 'string') {
     throw new Problem(400, 'aiProvider:invalidContent');
   }
@@ -77,24 +82,24 @@ export async function generateAiConfigName(provider: unknown, model: unknown, ki
   return result;
 }
 
-export async function generateAiCommentReview(provider: unknown, model: unknown, context: unknown, content: unknown) {
-  const configured = approvedConfiguration(provider, model);
+export async function generateAiCommentReview(provider: unknown, model: unknown, context: unknown, content: unknown, configuredModel?: unknown) {
+  const configured = approvedConfiguration(provider, model, configuredModel);
   if (!isAiCommentContext(context) || typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
   const result = await reviewAiComment(configured.id, configured.key, configured.model, context, content);
   if ('error' in result && result.error) throw new Problem(502, result.error);
   return result;
 }
 
-export async function generateAiBugTriage(provider: unknown, model: unknown, content: unknown, fsExcerpt: unknown) {
-  const configured = approvedConfiguration(provider, model);
+export async function generateAiBugTriage(provider: unknown, model: unknown, content: unknown, fsExcerpt: unknown, configuredModel?: unknown) {
+  const configured = approvedConfiguration(provider, model, configuredModel);
   if (typeof content !== 'string' || typeof fsExcerpt !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
   const result = await analyzeBugWithAi(configured.id, configured.key, configured.model, content, fsExcerpt);
   if ('error' in result && result.error) throw new Problem(502, result.error);
   return result;
 }
 
-export async function generateAiWorkspace(provider: unknown, model: unknown, task: unknown, content: unknown) {
-  const configured = approvedConfiguration(provider, model);
+export async function generateAiWorkspace(provider: unknown, model: unknown, task: unknown, content: unknown, configuredModel?: unknown) {
+  const configured = approvedConfiguration(provider, model, configuredModel);
   if (!isAiTextTask(task) || typeof content !== 'string') throw new Problem(400, 'aiProvider:invalidContent');
   const result = await generateAiTextWorkspace(configured.id, configured.key, configured.model, task, content);
   if ('error' in result && result.error) throw new Problem(502, result.error);

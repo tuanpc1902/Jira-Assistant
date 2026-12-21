@@ -62,7 +62,7 @@ test('web adapter uses the shared task transport, selected audience and reviewed
   await assert.rejects(generateAiWorkspace('codex', 'gpt-sample', 'summary', 'bad input'), { message: 'aiProvider:invalidContent' });
   assert.equal(fetch.mock.callCount(), before);
   response = { sections: [{ title: 'Unverified', items: [{ text: 'Deployed', kind: 'fact', sources: ['FAKE'] }] }] };
-  await assert.rejects(generateAiWorkspace('codex', 'gpt-sample', 'handoff', handoffInput), { message: 'aiProvider:noReview' });
+  await assert.rejects(generateAiWorkspace('codex', 'gpt-sample', 'handoff', handoffInput), { message: 'aiProvider:invalidResponse' });
 });
 
 test('provider failure and incomplete generation never become usable drafts', async t => {
@@ -70,5 +70,5 @@ test('provider failure and incomplete generation never become usable drafts', as
   t.mock.method(globalThis, 'fetch', async () => Response.json({ status: 'incomplete', output: [] }, { status }));
   assert.deepEqual(await generateAiTextWorkspace('codex', 'mock-key', 'gpt-sample', 'summary', summaryInput), { error: 'aiProvider:rateLimited' });
   status = 200;
-  assert.deepEqual(await generateAiTextWorkspace('codex', 'mock-key', 'gpt-sample', 'summary', summaryInput), { error: 'aiProvider:noReview' });
+  assert.deepEqual(await generateAiTextWorkspace('codex', 'mock-key', 'gpt-sample', 'summary', summaryInput), { error: 'aiProvider:incompleteResponse' });
 });

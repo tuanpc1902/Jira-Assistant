@@ -4,7 +4,7 @@ import { aiConfigContentLimit, suggestAiConfigName, type AiConfigKind } from '..
 import { reviewAiComment, type AiCommentContext } from '../shared/aiCommentReview';
 import { redactAiHostnames } from '../shared/aiContentPrivacy';
 import { aiProviderOrigins } from '../shared/aiProviderProbe';
-import { aiProviderLabels as labels, approvedExtensionProvider, configuredChoices, type Choice } from './aiProviderClient';
+import { aiProviderLabels as labels, approvedExtensionProvider, configuredTaskChoices, type Choice } from './aiProviderClient';
 import { isExtension } from './browserJira';
 import { tr } from './i18n';
 import { api } from './model';
@@ -31,6 +31,7 @@ function AssistantAiDialog(props: DialogActions & (
   const hasExistingKey = props.mode === 'config' && props.hasExistingKey;
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [provider, setProvider] = useState('');
+  const [defaultUnavailable, setDefaultUnavailable] = useState(false);
   const [editedContent, setEditedContent] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [pending, setPending] = useState(false);
@@ -47,10 +48,11 @@ function AssistantAiDialog(props: DialogActions & (
   useEffect(() => {
     let current = true;
     active.current = true;
-    configuredChoices().then((items) => {
+    configuredTaskChoices(props.mode === 'config' ? 'config-name' : 'comment-review').then(({ choices: items, selected, unavailable }) => {
       if (!current) return;
       setChoices(items);
-      setProvider(items[0]?.id ?? '');
+      setProvider(selected);
+      setDefaultUnavailable(unavailable);
     }).catch(() => { if (current) setError('aiProvider:loadError'); });
     return () => { current = false; active.current = false; };
   }, []);
@@ -69,7 +71,7 @@ function AssistantAiDialog(props: DialogActions & (
           ? await suggestAiConfigName(approved.id, key, approved.model, props.kind, approved.content)
           : await reviewAiComment(approved.id, key, approved.model, approved.context, approved.content);
       } else {
-        const payload = { provider: approved.id, model: approved.model, content: approved.content };
+        const payload = { provider: approved.id, model: approved.model, configuredModel: approved.configuredModel, content: approved.content };
         generated = props.mode === 'config'
           ? await api('ai-provider/config-name', { ...payload, kind: props.kind })
           : await api('ai-provider/comment-review', { ...payload, context: approved.context });
@@ -115,9 +117,11 @@ function AssistantAiDialog(props: DialogActions & (
       {hasExistingKey && <p role="status">{tr('aiProvider:existingConfigKey')}</p>}
       {!choices && !error && <p role="status">{tr('aiProvider:loading')}</p>}
       {choices?.length === 0 && <p>{tr('aiProvider:configureFirst')}</p>}
+      {defaultUnavailable && <p className="warn" role="status">{tr('aiProvider:defaultUnavailable')}</p>}
       {showEditor && choices && choices.length > 0 && <label>{tr('aiProvider:title')}
         <select value={provider} disabled={!!review || pending}
-          onChange={(event) => { setProvider(event.target.value); setResult(null); setError(''); }}>
+          onChange={(event) => { setProvider(event.target.value); setDefaultUnavailable(false); setResult(null); setError(''); }}>
+          <option value="" disabled>{tr('aiProvider:chooseProvider')}</option>
           {choices.map(({ id, model }) => <option key={id} value={id}>{labels[id]}: {model}</option>)}
         </select>
       </label>}

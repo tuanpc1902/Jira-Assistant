@@ -108,10 +108,10 @@ createServer(async (req, res) => {
     if (url === '/api/ai-provider/status') return send(aiProviderStatus());
     if (url === '/api/ai-provider/test') return send(await testAiProvider(b?.provider, b?.model));
     if (url === '/api/ai-provider/models') return send(await listAiProviderModels(b?.provider));
-    if (url === '/api/ai-provider/config-name') return send(await generateAiConfigName(b?.provider, b?.model, b?.kind, b?.content));
-    if (url === '/api/ai-provider/text-workspace') return send(await generateAiWorkspace(b?.provider, b?.model, b?.task, b?.content));
-    if (url === '/api/ai-provider/bug-triage') return send(await generateAiBugTriage(b?.provider, b?.model, b?.content, b?.fsExcerpt));
-    if (url === '/api/ai-provider/comment-review') return send(await generateAiCommentReview(b?.provider, b?.model, b?.context, b?.content));
+    if (url === '/api/ai-provider/config-name') return send(await generateAiConfigName(b?.provider, b?.model, b?.kind, b?.content, b?.configuredModel));
+    if (url === '/api/ai-provider/text-workspace') return send(await generateAiWorkspace(b?.provider, b?.model, b?.task, b?.content, b?.configuredModel));
+    if (url === '/api/ai-provider/bug-triage') return send(await generateAiBugTriage(b?.provider, b?.model, b?.content, b?.fsExcerpt, b?.configuredModel));
+    if (url === '/api/ai-provider/comment-review') return send(await generateAiCommentReview(b?.provider, b?.model, b?.context, b?.content, b?.configuredModel));
     if (url === '/api/oauth/config') return send(await oauthConfig());
     if (url === '/api/oauth/start') {
       const flow = await begin(b.site);

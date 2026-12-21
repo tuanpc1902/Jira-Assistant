@@ -3,7 +3,7 @@ import { CopyableCode } from './CopyableText';
 import { generateAiTextWorkspace, aiWorkspaceInputLimit, type AiTextTask } from '../shared/aiTextWorkspace';
 import { redactAiHostnames } from '../shared/aiContentPrivacy';
 import { aiProviderOrigins } from '../shared/aiProviderProbe';
-import { aiProviderLabels, approvedExtensionProvider, configuredChoices, type Choice } from './aiProviderClient';
+import { aiProviderLabels, approvedExtensionProvider, configuredTaskChoices, type Choice } from './aiProviderClient';
 import { isExtension } from './browserJira';
 import { tr } from './i18n';
 import { api } from './model';
@@ -29,6 +29,7 @@ export function AssistantAiDialog({ task, draft, close, apply }: {
 }) {
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [provider, setProvider] = useState('');
+  const [defaultUnavailable, setDefaultUnavailable] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -41,9 +42,9 @@ export function AssistantAiDialog({ task, draft, close, apply }: {
   useEffect(() => {
     let current = true;
     active.current = true;
-    configuredChoices().then(items => {
+    configuredTaskChoices(task).then(({ choices: items, selected, unavailable }) => {
       if (!current) return;
-      setChoices(items); setProvider(items[0]?.id ?? '');
+      setChoices(items); setProvider(selected); setDefaultUnavailable(unavailable);
     }).catch(() => { if (current) setError('aiProvider:loadError'); });
     return () => { current = false; active.current = false; };
   }, []);
@@ -57,7 +58,7 @@ export function AssistantAiDialog({ task, draft, close, apply }: {
         const key = await approvedExtensionProvider(approved);
         if (!active.current) return;
         result = await generateAiTextWorkspace(approved.id, key, approved.model, task, approved.content);
-      } else result = await api('ai-provider/text-workspace', { provider: approved.id, model: approved.model, task, content: approved.content });
+      } else result = await api('ai-provider/text-workspace', { provider: approved.id, model: approved.model, configuredModel: approved.configuredModel, task, content: approved.content });
       if (!active.current) return;
       if (result.error || !result.text) setError(result.error || 'aiProvider:noReview');
       else apply(result.text);
@@ -74,7 +75,8 @@ export function AssistantAiDialog({ task, draft, close, apply }: {
       <p>{tr('aiWorkspace:disclosure')}</p>
       {!choices && !error && <p role="status">{tr('aiProvider:loading')}</p>}
       {choices?.length === 0 && <p>{tr('aiProvider:configureFirst')}</p>}
-      {!!choices?.length && <label>{tr('aiProvider:title')}<select value={provider} disabled={!!review || pending} onChange={event => { setProvider(event.target.value); setReview(null); setError(''); }}>{choices.map(({ id, model }) => <option key={id} value={id}>{aiProviderLabels[id]}: {model}</option>)}</select></label>}
+      {defaultUnavailable && <p className="warn" role="status">{tr('aiProvider:defaultUnavailable')}</p>}
+      {!!choices?.length && <label>{tr('aiProvider:title')}<select value={provider} disabled={!!review || pending} onChange={event => { setProvider(event.target.value); setDefaultUnavailable(false); setReview(null); setError(''); }}><option value="" disabled>{tr('aiProvider:chooseProvider')}</option>{choices.map(({ id, model }) => <option key={id} value={id}>{aiProviderLabels[id]}: {model}</option>)}</select></label>}
       <label>{tr('aiWorkspace:payload')}<textarea rows={10} value={content} readOnly /></label>
       {content !== draft && <p>{tr('aiProvider:hostnamesRedacted')}</p>}
       {oversized && <p role="alert">{tr('aiWorkspace:tooLong')}</p>}
