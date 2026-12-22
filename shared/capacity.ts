@@ -113,6 +113,19 @@ export function booked(rows: Allocation[], member: string, date?: string) {
     .filter((a) => a.member === member && (!date || a.date === date))
     .reduce((n, a) => n + a.minutes, 0);
 }
+// Gives the same totals as `booked(rows, member, date?)` after one pass over `rows`, for screens
+// that ask for every member and day instead of filtering all rows on each lookup.
+export function bookedLookup(rows: Allocation[]) {
+  const byMember = new Map<string, number>();
+  const byDay = new Map<string, number>();
+  for (const a of rows) {
+    const dayKey = `${a.member}\u0000${a.date}`;
+    byMember.set(a.member, (byMember.get(a.member) ?? 0) + a.minutes);
+    byDay.set(dayKey, (byDay.get(dayKey) ?? 0) + a.minutes);
+  }
+  return (member: string, date?: string) =>
+    (date ? byDay.get(`${member}\u0000${date}`) : byMember.get(member)) ?? 0;
+}
 export function level(used: number, capacity: number) {
   return used > capacity
     ? 'over'

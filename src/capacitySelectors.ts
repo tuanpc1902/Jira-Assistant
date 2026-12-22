@@ -1,4 +1,4 @@
-import { available, booked, issueInMemberScope, type CapacityIssue, type Plan } from '../shared/capacity.ts';
+import { available, bookedLookup, issueInMemberScope, type Allocation, type CapacityIssue, type Member, type Plan } from '../shared/capacity.ts';
 
 export type ActualComparison = {
   week: string;
@@ -26,41 +26,70 @@ export type CapacitySelectionInput = {
   actualComparison: ActualComparison | null;
 };
 
+// Every lookup below is prepared once per call: allocations by issue, booked minutes by member and
+// day, the first member for each id and the issue filter per key. The views and the KPI therefore
+// no longer scan all allocations for each issue, member or day.
 export function selectCapacityData({
   plan, issues, week, weekDays, loadedQuery, group, search, overOnly,
   includeUnassigned, project, version, parent, statusMode, deliveredOnly,
   query, actualComparison,
 }: CapacitySelectionInput) {
   const issueMap = new Map(issues.map((issue) => [issue.key, issue] as const));
+  const weekDaySet = new Set(weekDays);
+  const deliveredStatuses = new Set(plan.deliveredStatuses || []);
+  const queryText = query.toLowerCase();
+  const issueMatches = new Map<string, boolean>();
   const matchesIssue = (key: string) => {
+    const known = issueMatches.get(key);
+    if (known !== undefined) return known;
     const i = issueMap.get(key);
-    return (
+    const result = (
       (!loadedQuery || !!i) &&
       (!project || (i?.project || key.split('-')[0]) === project) &&
-      (!version || i?.versions.includes(version)) &&
+      (!version || !!i?.versions.includes(version)) &&
       (!parent || i?.parent === parent) &&
       (statusMode === 'all' || (statusMode === 'done' ? i?.category === 'done' : !!i && i.category !== 'done')) &&
-      (!deliveredOnly || (!!i && (plan.deliveredStatuses || []).includes(i.status))) &&
+      (!deliveredOnly || (!!i && deliveredStatuses.has(i.status))) &&
       (!query ||
-        `${key} ${i?.title || ''}`.toLowerCase().includes(query.toLowerCase()))
+        `${key} ${i?.title || ''}`.toLowerCase().includes(queryText))
     );
+    issueMatches.set(key, result);
+    return result;
   };
-  const allWeekRows = plan.allocations.filter((a) => weekDays.includes(a.date));
+  const allocationsByIssue = new Map<string, Allocation[]>();
+  for (const row of plan.allocations) {
+    const list = allocationsByIssue.get(row.issue);
+    if (list) list.push(row);
+    else allocationsByIssue.set(row.issue, [row]);
+  }
+  const issueAllocations = (key: string) => allocationsByIssue.get(key) ?? [];
+  const allWeekRows = plan.allocations.filter((a) => weekDaySet.has(a.date));
+  const bookedInWeek = bookedLookup(allWeekRows);
+  const bookedWeek = (member: string) => bookedInWeek(member);
+  const bookedDay = (member: string, date: string) => bookedInWeek(member, date);
+  const weekCapacity = new Map<Member, number>();
+  const capacityOf = (m: Member) => {
+    let value = weekCapacity.get(m);
+    if (value === undefined) {
+      value = weekDays.reduce((n, d) => n + available(m, d), 0);
+      weekCapacity.set(m, value);
+    }
+    return value;
+  };
+  const overbookedOnSomeDay = (m: Member) => weekDays.some((d) => bookedDay(m.id, d) > available(m, d));
+  const searchText = search.toLowerCase();
   const members = plan.members.filter(
     (m) =>
       (!group || m.group === group) &&
-      `${m.name} ${m.id}`.toLowerCase().includes(search.toLowerCase()) &&
-      (!overOnly ||
-        booked(allWeekRows, m.id) >
-          weekDays.reduce((n, d) => n + available(m, d), 0) ||
-        weekDays.some((d) => booked(allWeekRows, m.id, d) > available(m, d))),
+      `${m.name} ${m.id}`.toLowerCase().includes(searchText) &&
+      (!overOnly || bookedWeek(m.id) > capacityOf(m) || overbookedOnSomeDay(m)),
   );
   const memberIds = new Set(members.map((m) => m.id));
   const memberFilterActive = !!group || !!search.trim() || overOnly;
   const visibleIssues = issues.filter((issue) => matchesIssue(issue.key) &&
-    issueInMemberScope(issue, memberIds, plan.allocations, memberFilterActive, includeUnassigned));
+    issueInMemberScope(issue, memberIds, issueAllocations(issue.key), memberFilterActive, includeUnassigned));
   const visibleIssueKeys = new Set(visibleIssues.map((issue) => issue.key));
-  const scopeRows = plan.allocations.filter((a) => weekDays.includes(a.date) &&
+  const scopeRows = allWeekRows.filter((a) =>
     matchesIssue(a.issue) && (!loadedQuery || visibleIssueKeys.has(a.issue)));
   const rows = scopeRows.filter((a) => memberIds.has(a.member) &&
     (!issueMap.has(a.issue) || visibleIssueKeys.has(a.issue)));
@@ -84,7 +113,7 @@ export function selectCapacityData({
       result.set(key, value);
     }
     for (const [memberId, byIssue] of Object.entries(currentActual.totals)) {
-      if (!members.some((person) => person.id === memberId)) continue;
+      if (!memberIds.has(memberId)) continue;
       for (const [issue, seconds] of Object.entries(byIssue)) {
         const key = `${memberId}\u0000${issue}`;
         const value = result.get(key) || { member: memberId, issue, planned: 0, actual: 0 };
@@ -94,23 +123,20 @@ export function selectCapacityData({
     }
     return [...result.values()].sort((a, b) => a.member.localeCompare(b.member) || a.issue.localeCompare(b.issue));
   })();
-  const totalCapacity = members.reduce(
-    (n, m) => n + weekDays.reduce((s, d) => s + available(m, d), 0),
-    0,
-  );
+  const totalCapacity = members.reduce((n, m) => n + capacityOf(m), 0);
   const totalBooked = fullMemberRows.reduce((n, a) => n + a.minutes, 0);
   const visibleBooked = rows.reduce((n, a) => n + a.minutes, 0);
-  const overs = members.filter((m) =>
-    weekDays.some((d) => booked(allWeekRows, m.id, d) > available(m, d)),
-  );
+  const overs = members.filter(overbookedOnSomeDay);
+  const firstMemberById = new Map<string, Member>();
+  for (const m of plan.members) if (!firstMemberById.has(m.id)) firstMemberById.set(m.id, m);
   const risks = new Set(
     fullMemberRows
       .filter((a) => {
         const i = issueMap.get(a.issue);
-        const m = plan.members.find((m) => m.id === a.member)!;
+        const m = firstMemberById.get(a.member)!;
         return (
           (i?.due && a.date > i.due) ||
-          booked(allWeekRows, m.id, a.date) > available(m, a.date)
+          bookedDay(m.id, a.date) > available(m, a.date)
         );
       })
       .map((a) => a.issue),
@@ -128,14 +154,14 @@ export function selectCapacityData({
           : Math.max(
               0,
               i.remaining -
-                plan.allocations
-                  .filter((a) => a.issue === i.key && a.date >= week)
+                issueAllocations(i.key)
+                  .filter((a) => a.date >= week)
                   .reduce((n, a) => n + a.minutes, 0),
             ),
     }))
     .filter((i) => i.left === null || i.left > 0);
   const latePlanned = visibleIssues.filter((issue) => issue.category !== 'done' && !!issue.due &&
-    plan.allocations.some((row) => row.issue === issue.key && row.date >= week && row.date > issue.due));
+    issueAllocations(issue.key).some((row) => row.date >= week && row.date > issue.due));
   const groups = [
     ...new Set(plan.members.map((m) => m.group).filter(Boolean)),
   ].sort();

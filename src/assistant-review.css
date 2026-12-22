@@ -469,7 +469,6 @@ dialog:has(.assistant-ai-name-dialog) > .modal-actions > button { min-width: 0; 
 }
 .bug-triage .bug-triage-check input { width: auto; flex: none; }
 
-<<<<<<< HEAD
 .ticket-work-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
 .ticket-work-source { padding: 12px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
 .ticket-work-source > summary { cursor: pointer; color: var(--text-muted); overflow-wrap: anywhere; }
@@ -488,7 +487,7 @@ dialog:has(.assistant-ai-name-dialog) > .modal-actions > button { min-width: 0; 
 .app-log-workspace .app-log-excerpt { max-height: 20rem; overflow: auto; }
 .app-log-workspace h2, .app-log-workspace h3 { margin-block: 0; }
 .app-log-workspace .assistant-result pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-=======
+
 /* Comment review: use existing theme tokens and adapt controls to dialog width. */
 .assistant-ai-review-dialog { container: comment-review / inline-size; }
 .assistant-ai-review-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -510,4 +509,3 @@ dialog:has(.assistant-ai-name-dialog) > .modal-actions > button { min-width: 0; 
 @container comment-review (max-width: 520px) {
   .assistant-ai-review-options { grid-template-columns: minmax(0, 1fr); }
 }
->>>>>>> f38b04563c02eb06786b551908115b47cdc1b6a8

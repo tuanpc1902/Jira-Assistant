@@ -2,7 +2,7 @@ import { Fragment, useRef, type Dispatch, type SetStateAction } from 'react';
 import { Plus } from 'lucide-react';
 import { tr, language } from './i18n';
 import { day, monday, type User } from './model';
-import { available, booked, level, type Allocation, type CapacityIssue, type Member, type Plan } from '../shared/capacity';
+import { available, bookedLookup, level, type Allocation, type CapacityIssue, type Member, type Plan } from '../shared/capacity';
 import { Legend, MemberAvatar } from './capacityUi';
 
 const c = (key: string) => tr('capacity:' + key);
@@ -29,6 +29,7 @@ export function CapacityScheduleView({ plan, members, weekDays, fullMemberRows, 
   setCollapsedGroups: Dispatch<SetStateAction<string[]>>;
 }) {
   const timeline = useRef<HTMLDivElement>(null);
+  const booked = bookedLookup(fullMemberRows);
   return (
 
         <section className="workspace-card cp-schedule">
@@ -147,7 +148,7 @@ export function CapacityScheduleView({ plan, members, weekDays, fullMemberRows, 
                           <span className="cp-member-identity"><MemberAvatar value={m} small /><strong>{m.name}</strong></span>
                           <small>{m.group}</small>
                           <span>
-                            {hours(booked(fullMemberRows, m.id))} /{' '}
+                            {hours(booked(m.id))} /{' '}
                             {hours(
                               weekDays.reduce((n, d) => n + available(m, d), 0),
                             )}
@@ -172,9 +173,9 @@ export function CapacityScheduleView({ plan, members, weekDays, fullMemberRows, 
                             }}
                           >
                             <div
-                              className={`cp-day-total cp-${level(booked(fullMemberRows, m.id, d), available(m, d))}`}
+                              className={`cp-day-total cp-${level(booked(m.id, d), available(m, d))}`}
                             >
-                              {hours(booked(fullMemberRows, m.id, d))} /{' '}
+                              {hours(booked(m.id, d))} /{' '}
                               {hours(available(m, d))}
                               {m.exceptions[d] && (
                                 <small>

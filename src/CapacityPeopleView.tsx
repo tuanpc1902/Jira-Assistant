@@ -1,6 +1,6 @@
 import { tr } from './i18n';
 import type { User } from './model';
-import { available, booked, level, percent, type Allocation, type Member } from '../shared/capacity';
+import { available, bookedLookup, level, percent, type Allocation, type Member } from '../shared/capacity';
 import { MemberAvatar } from './capacityUi';
 
 const c = (key: string) => tr('capacity:' + key);
@@ -18,14 +18,21 @@ export function CapacityPeopleView({ members, fullMemberRows, rows, weekDays, bu
   openIssue: (key: string) => void;
   goToSchedule: () => void;
 }) {
+  const booked = bookedLookup(fullMemberRows);
+  const issuesByMember = new Map<string, Set<string>>();
+  for (const a of rows) {
+    const keys = issuesByMember.get(a.member);
+    if (keys) keys.add(a.issue);
+    else issuesByMember.set(a.member, new Set([a.issue]));
+  }
   return (
 
         <div className="cp-people">
           {members.map((m) => {
-            const used = booked(fullMemberRows, m.id),
+            const used = booked(m.id),
               cap = weekDays.reduce((n, d) => n + available(m, d), 0);
             const status = weekDays.some(
-              (d) => booked(fullMemberRows, m.id, d) > available(m, d),
+              (d) => booked(m.id, d) > available(m, d),
             )
               ? 'over'
               : level(used, cap);
@@ -65,13 +72,7 @@ export function CapacityPeopleView({ members, fullMemberRows, rows, weekDays, bu
                     {hours(Math.abs(cap - used))}
                   </span>
                   <div>
-                    {[
-                      ...new Set(
-                        rows
-                          .filter((a) => a.member === m.id)
-                          .map((a) => a.issue),
-                      ),
-                    ].map((key) => (
+                    {[...(issuesByMember.get(m.id) ?? [])].map((key) => (
                       <button
                         className="cp-issue-link"
                         key={key}
@@ -87,15 +88,15 @@ export function CapacityPeopleView({ members, fullMemberRows, rows, weekDays, bu
                   {weekDays.map((d) => (
                     <button
                       key={d}
-                      title={`${d}: ${hours(booked(fullMemberRows, m.id, d))} / ${hours(available(m, d))}`}
-                      className={`cp-${level(booked(fullMemberRows, m.id, d), available(m, d))}`}
+                      title={`${d}: ${hours(booked(m.id, d))} / ${hours(available(m, d))}`}
+                      className={`cp-${level(booked(m.id, d), available(m, d))}`}
                       disabled={busy || blocked}
                       onClick={() => {
                         goToSchedule();
                       }}
                     >
                       <span>{d.slice(5)}</span>
-                      <strong>{hours(booked(fullMemberRows, m.id, d))}</strong>
+                      <strong>{hours(booked(m.id, d))}</strong>
                     </button>
                   ))}
                 </div>

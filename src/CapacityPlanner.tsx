@@ -336,10 +336,13 @@ export function CapacityPlanner({
     catch { setError(c('storageError')); }
   }, [catalogMeta, storageKey]);
   const weekDays = useMemo(() => dates(week, shift(week, 6)), [week]);
-  const selection = selectCapacityData({
+  // Recomputed only when a filter, the plan or the catalog changes, not on every keystroke in a
+  // dialog or toolbar field that does not affect the selection.
+  const selection = useMemo(() => selectCapacityData({
     plan, issues, week, weekDays, loadedQuery, group, search, overOnly,
     includeUnassigned, project, version, parent, statusMode, deliveredOnly, query, actualComparison,
-  });
+  }), [plan, issues, week, weekDays, loadedQuery, group, search, overOnly,
+    includeUnassigned, project, version, parent, statusMode, deliveredOnly, query, actualComparison]);
   const { issueMap, members, memberFilterActive, visibleIssues, rows, actualKeys, fullMemberRows, totalCapacity, totalBooked, unplanned, latePlanned, groups } = selection;
   function addAllocation(issue = '', person = '', date = week) {
     setError('');

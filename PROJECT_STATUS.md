@@ -1,6 +1,21 @@
 # Trạng thái dự án
 
-Cập nhật lần cuối: 2026-12-22
+Cập nhật lần cuối: 2026-12-23
+
+### Tối ưu tải worklog, Capacity và tách toast — 2026-12-23
+
+- **Tải worklog Jira:** mới `shared/concurrency.ts` (`mapWithConcurrency`) chạy tối đa 4 issue cùng lúc theo hàng đợi và giữ thứ tự kết quả, thay cho lô cố định 4 issue phải chờ issue chậm nhất. Ba vòng phân trang worklog trùng nhau (`loadWorklogRange`, `report`, Capacity `actual`) dùng chung `issueWorklogs` trong `shared/jira.ts`. Sửa phát hiện còn mở về `week()`: khi Jira không trả `total`, tiếp tục đọc tới trang rỗng thay vì dừng sau trang đầu (tối đa 100 trang, vượt thì đánh dấu `limited`). Phản hồi thiếu danh sách `worklogs` báo `errors:response` (502) thay vì lỗi runtime; Capacity `actual` trước đây coi phản hồi này là 0 giờ.
+- **Capacity:** `selectCapacityData` dựng bảng tra một lần (allocation theo ticket, giờ đã xếp theo người/ngày, người đầu tiên theo id, kết quả lọc ticket) thay cho lọc toàn bộ allocation cho từng ticket/người/ngày; `CapacityPlanner` bọc bằng `useMemo` theo đúng các input nên không tính lại khi gõ trong dialog. Hàm mới `bookedLookup` (`shared/capacity.ts`) cho cùng tổng như `booked`; People/Heatmap/Schedule/Work dùng bảng tra thay vì lọc lại ở mỗi ô. Đầu ra không đổi: so với bản HEAD trên 20.000 kịch bản ngẫu nhiên cho kết quả giống hệt; plan 40 người, 800 ticket, 6.000 allocation giảm từ khoảng 16–17 ms xuống 2 ms mỗi lần tính (Node 24, cùng máy).
+- **`main.tsx`:** chuyển toast (`ToastCard`, hàng đợi, ưu tiên, đếm lặp) sang `src/Toasts.tsx` (`useToasts`, `ToastRegion`); `main.tsx` từ 1.077 còn 928 dòng. Không đổi hành vi, class CSS hay khóa i18n.
+- Test: mới `tests/worklogReading.test.ts` (6 ca: hàng đợi giữ thứ tự, giới hạn và không chờ theo lô; dừng sau lỗi; trang không có `total`; thứ tự và bộ lọc report; phản hồi hỏng; tổng plan-vs-actual); thêm 1 ca `bookedLookup` vào `tests/capacity.test.ts`.
+- Kiểm tra: `./node_modules/.bin/tsc --noEmit` đạt; `node --test tests/*.test.ts tests/*.test.mjs` 249/249; `git diff --check` sạch trên các file đã sửa. Đã xem trên Chromium headless với API giả lập qua Vite 4318: bốn view Capacity (Andrew 10h trên ngày 8h: 125% ở Heatmap, 25% tuần ở People), thêm allocation hai ngày cập nhật tổng tuần, lọc người/quá tải, 390px không tràn ngang, giao diện tối bằng nút chuyển thật; toast cảnh báo, đếm ×2, đóng, toast thành công với **Xem bảng giờ** ở EN và VI; không có lỗi trang.
+- `tests/capacity-ui.mjs` hiện không chạy được: harness tìm nút `Capacity planner`, nhãn hiện tại là `Capacity Plan` (lỗi có sẵn, không do thay đổi này); chưa sửa harness. Chưa kiểm tra Jira thật, extension đóng gói hoặc build nên chưa đo kích thước chunk.
+
+### Sửa dấu xung đột còn sót trong nguồn
+
+Nối lại TicketComments với session hiện tại, giữ key theo ticket và hợp nhất CSS, bản dịch VI/EN của Review Comment với các công cụ AI đang có. Đã bỏ dấu xung đột trong TicketDetails, assistant-review.css và hai tệp aiProvider.json.
+
+`./node_modules/.bin/tsc --noEmit` và 41 ca từ các file test Review Comment, Ticket Write và runtime AI liên quan đạt. Hai locale có cùng 198 khóa. Diff check theo phạm vi đạt với CRLF hiện có. Chưa kiểm tra trực quan, Jira thật hoặc chạy build extension.
 
 ### Board chỉ xem trong Công việc — 2026-12-22
 
@@ -332,6 +347,8 @@ Rà soát riêng bộ lọc Capacity ngày 2026-12-19: các lớp JQL/Dev Team, 
 ## Cần làm tiếp
 
 - [ ] Kiểm tra UI sau khi người dùng build/reload extension: tải/áp dụng/phát hành shared calendar trên Jira thật, cache Capacity thiếu/hỏng trong Daily Review, Weekly Planning nhiều nhóm và JQL Daily Review có `ORDER BY`. Test Node dùng mock không xác nhận quyền hoặc dữ liệu Jira thật.
+
+- [ ] Cập nhật nhãn trong `tests/capacity-ui.mjs` theo giao diện hiện tại (`Capacity Plan`, `Load Jira scope`, `People & availability`); harness đang dừng ở bước mở Capacity.
 
 - [ ] Tiếp tục refactor theo [rà soát khả năng bảo trì 2026-12-19](docs/MAINTAINABILITY_REVIEW_2026-12-19.md). Đã tách primitive, component dùng chung, view/selector và các dialog Capacity, phần Worklog/Issues/Timesheet, Ticket Details và Weekly Planning; `components.tsx` còn re-export. Modal duyệt nháp/xác nhận xóa Worklog đã tách khỏi `main.tsx`. Còn filter và Jira/sync/xung đột Capacity; điều phối session/worklog/header; workflow Ticket Details; CSS và kiểm tra UI. Bước này TypeScript và `git diff --check` đạt; không chạy test hay build. Chưa kiểm tra UI hoặc Jira thật.
 

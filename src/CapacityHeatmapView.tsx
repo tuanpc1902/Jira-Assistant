@@ -1,5 +1,5 @@
 import { tr, language } from './i18n';
-import { available, booked, level, percent, type Allocation, type Member } from '../shared/capacity';
+import { available, bookedLookup, level, percent, type Allocation, type Member } from '../shared/capacity';
 import { Legend, MemberAvatar } from './capacityUi';
 
 const c = (key: string) => tr('capacity:' + key);
@@ -17,6 +17,7 @@ export function CapacityHeatmapView({ members, fullMemberRows, weekDays, unit, s
   totalBooked: number;
   totalCapacity: number;
 }) {
+  const booked = bookedLookup(fullMemberRows);
   return (
 
         <section className="workspace-card cp-heatmap">
@@ -64,7 +65,7 @@ export function CapacityHeatmapView({ members, fullMemberRows, weekDays, unit, s
                       <small>{m.group}</small>
                     </th>
                     {weekDays.map((d) => {
-                      const used = booked(fullMemberRows, m.id, d),
+                      const used = booked(m.id, d),
                         cap = available(m, d),
                         state = level(used, cap),
                         exception = m.exceptions[d];
@@ -89,7 +90,7 @@ export function CapacityHeatmapView({ members, fullMemberRows, weekDays, unit, s
                       );
                     })}
                     <td>
-                      {hours(booked(fullMemberRows, m.id))} /{' '}
+                      {hours(booked(m.id))} /{' '}
                       {hours(weekDays.reduce((n, d) => n + available(m, d), 0))}
                     </td>
                   </tr>

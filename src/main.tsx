@@ -12,7 +12,7 @@ import { IssueSearchPage } from './IssueSearchPage';
 import { useIssueSearch } from './useIssueSearch';
 import { CalendarRange, Monitor } from 'lucide-react';
 import { language, setLanguage } from './i18n';
-import { lazy, Suspense, useCallback, useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   BookOpenCheck,
@@ -20,23 +20,19 @@ import {
   ChartNoAxesCombined,
   Check,
   ChevronRight,
-  CircleAlert,
   CircleCheck,
   Clock3,
   Cloud,
   CloudUpload,
   Download,
   FileCheck2,
-  Info,
   ListChecks,
   Moon,
   Plus,
   RefreshCw,
   Sun,
-  TriangleAlert,
   Users,
   ClipboardList,
-  X,
 } from 'lucide-react';
 import '@fontsource-variable/inter/index.css';
 import './style.css';
@@ -72,6 +68,7 @@ import { Problem } from '../shared/jira.ts';
 import { Plug, Settings } from 'lucide-react';
 import { useUIPreferences, WorkspaceSettings } from './WorkspaceSettings';
 import { catalogChangedEvent, patchCatalogIssue } from './capacityCatalog';
+import { ToastRegion, useToasts } from './Toasts';
 import './dashboard.css';
 
 const Calendar = lazy(() => import('./Calendar').then(module => ({ default: module.Calendar })));
@@ -81,106 +78,6 @@ const Report = lazy(() => import('./Report').then(module => ({ default: module.R
 const CapacityPlanner = lazy(() => import('./CapacityPlanner').then(module => ({ default: module.CapacityPlanner })));
 const AssistantReview = lazy(() => import('./AssistantReview').then(module => ({ default: module.AssistantReview })));
 const TicketDetails = lazy(() => import('./TicketDetails').then(module => ({ default: module.TicketDetails })));
-
-type ToastTone = 'success' | 'info' | 'warning' | 'error';
-type ToastAction = { label: string; onSelect: () => void };
-type ToastItem = {
-  id: number;
-  message: string;
-  tone: ToastTone;
-  duration: number;
-  count: number;
-  action?: ToastAction;
-};
-type ToastOptions = { tone?: ToastTone; action?: ToastAction };
-
-const toastDurations: Record<ToastTone, number> = {
-  success: 4800,
-  info: 6000,
-  warning: 9000,
-  error: 0,
-};
-
-function ToastCard({ item, queued, dismiss }: { item: ToastItem; queued: number; dismiss: (id: number) => void }) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const remaining = useRef(item.duration);
-  const startedAt = useRef<number | null>(null);
-  const paused = hovered || focused;
-
-  useEffect(() => {
-    if (!item.duration || paused) return;
-    startedAt.current = performance.now();
-    const timer = window.setTimeout(() => dismiss(item.id), remaining.current);
-    return () => window.clearTimeout(timer);
-  }, [dismiss, item.duration, item.id, paused]);
-
-  function pauseTimer() {
-    if (!paused && item.duration && startedAt.current !== null) {
-      remaining.current = Math.max(0, remaining.current - (performance.now() - startedAt.current));
-    }
-  }
-
-  const Icon = item.tone === 'success'
-    ? CircleCheck
-    : item.tone === 'warning'
-      ? TriangleAlert
-      : item.tone === 'error'
-        ? CircleAlert
-        : Info;
-
-  return (
-    <div
-      className={`toast toast--${item.tone}`}
-      role={item.tone === 'error' ? 'alert' : 'status'}
-      aria-live={item.tone === 'error' ? 'assertive' : 'polite'}
-      aria-atomic="true"
-      onPointerEnter={() => { pauseTimer(); setHovered(true); }}
-      onPointerLeave={() => setHovered(false)}
-      onFocusCapture={() => { pauseTimer(); setFocused(true); }}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
-      }}
-    >
-      <div className="toast-main">
-        <Icon aria-hidden="true" className="toast-icon" />
-        <div className="toast-copy">
-          <strong className="toast-title">{tr(`common:toast-${item.tone}`)}</strong>
-          <div className="toast-content-row">
-            <div className="toast-message">
-              {item.message}
-              {item.count > 1 && (
-                <span className="toast-repeat" aria-label={`${item.count} ${tr('common:times')}`}>
-                  ×{item.count}
-                </span>
-              )}
-              {queued > 0 && (
-                <span className="toast-queued" aria-label={`${queued} ${tr('common:notificationsWaiting')}`}>
-                  +{queued}
-                </span>
-              )}
-            </div>
-            {item.action && (
-              <button
-                type="button"
-                className="toast-action"
-                onClick={() => {
-                  dismiss(item.id);
-                  item.action?.onSelect();
-                }}
-              >
-                {item.action.label}<span aria-hidden="true"> →</span>
-              </button>
-            )}
-          </div>
-        </div>
-        <button type="button" className="icon toast-close" aria-label={tr('common:close')} onClick={() => dismiss(item.id)}>
-          <X aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function applyTheme(dark: boolean) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -483,50 +380,10 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   const [popup, show] = useState(!user && location.hash.startsWith('#oauth-') ? 'connect' : ''),
     [editing, edit] = useState<Log | null>(null),
     [menu, open] = useState('');
-  const toastSequence = useRef(1);
-  const [toasts, setToasts] = useState<ToastItem[]>(() => {
-    if (!user || location.hash !== '#oauth-connected') return [];
-    return [{
-      id: 0,
-      message: tr('connect:connected') + ' ' + user.site + ' · OAuth',
-      tone: 'success',
-      duration: toastDurations.success,
-      count: 1,
-    }];
-  });
-  const tell = useCallback((message: string, options: ToastOptions = {}) => {
-    if (!message) {
-      setToasts([]);
-      return;
-    }
-    const tone = options.tone || 'info';
-    const item: ToastItem = {
-      id: toastSequence.current++,
-      message,
-      tone,
-      duration: toastDurations[tone],
-      count: 1,
-      action: options.action,
-    };
-    setToasts((current) => {
-      const duplicate = current.find((entry) => entry.message === message && entry.tone === tone);
-      if (duplicate) {
-        return current.map((entry) => entry.id === duplicate.id ? { ...entry, count: entry.count + 1 } : entry);
-      }
-      const next = [...current, item];
-      if (next.length <= 4) return next;
-      const priority: Record<ToastTone, number> = { info: 0, success: 1, warning: 2, error: 3 };
-      let discard = 1;
-      for (let index = 2; index < next.length; index++) {
-        if (priority[next[index].tone] < priority[next[discard].tone]) discard = index;
-      }
-      if (priority[tone] <= priority[next[discard].tone]) return current;
-      return next.filter((_, index) => index !== discard);
-    });
-  }, []);
-  const dismissToast = useCallback((id: number) => {
-    setToasts((current) => current.filter((item) => item.id !== id));
-  }, []);
+  const { toasts, tell, dismiss: dismissToast } = useToasts(() =>
+    user && location.hash === '#oauth-connected'
+      ? { message: tr('connect:connected') + ' ' + user.site + ' · OAuth', tone: 'success' }
+      : null);
   const [busy, wait] = useState(false),
     [err, error] = useState('');
   const [chosen, choose] = useState<string[]>([]);
@@ -1001,9 +858,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
       {popup === 'ticket' && user && (
         <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="detail" />}><TicketDetails
           onNotice={(message, tone) => tell(message, { tone })}
-          toast={toasts.length > 0 && <div className="toast-region">
-            <ToastCard key={toasts[0].id} item={toasts[0]} queued={toasts.length - 1} dismiss={dismissToast} />
-          </div>}
+          toast={toasts.length > 0 && <ToastRegion toasts={toasts} dismiss={dismissToast} />}
           changed={(i) => {
             const replace = (a: Issue[]) =>
               a.map((t) =>
@@ -1066,11 +921,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         onSelectionChange={id => choose(chosen.includes(id) ? chosen.filter(value => value !== id) : [...chosen, id])}
         firstDay={first} lastDay={days[6]} ready={!!readyState} busy={busy} error={err}
         onClose={close} onSubmit={submit} />}
-      {toasts.length > 0 && popup !== 'ticket' && (
-        <div className="toast-region">
-          <ToastCard key={toasts[0].id} item={toasts[0]} queued={toasts.length - 1} dismiss={dismissToast} />
-        </div>
-      )}
+      {popup !== 'ticket' && <ToastRegion toasts={toasts} dismiss={dismissToast} />}
     </div>
   );
 }

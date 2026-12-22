@@ -1,3 +1,5 @@
+import { mapWithConcurrency } from './concurrency.ts';
+
 export class Problem extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -228,6 +230,62 @@ export function log(w: any, t: any) {
     synced: true,
   };
 }
+// Issues whose worklogs are read at the same time. Jira Cloud rate-limits per account, so this
+// stays small; a pool keeps all slots busy instead of waiting for the slowest issue of a batch.
+export const worklogReadConcurrency = 4;
+// Without a `total` from Jira the pages are followed until one comes back empty. This cap only
+// guards against a response that never ends; reaching it marks the result as limited.
+const worklogPagesWithoutTotal = 100;
+
+// Reads the worklogs of one issue started in [start, end) that pass `keep`. `limited` is true
+// when Jira reported more worklogs than it returned, or when the page cap stopped the reading.
+export async function issueWorklogs(
+  s: JiraConnection,
+  key: string,
+  start: number,
+  end: number,
+  keep: (worklog: any) => boolean,
+) {
+  const worklogs: any[] = [];
+  let offset = 0;
+  for (let page = 1; ; page++) {
+    const r = await api(
+      s,
+      `/issue/${encodeURIComponent(key)}/worklog?startedAfter=${start - 1}&startedBefore=${end}&maxResults=100&startAt=${offset}`,
+    );
+    if (!Array.isArray(r?.worklogs)) throw new Problem(502, 'errors:response');
+    for (const worklog of r.worklogs) if (keep(worklog)) worklogs.push(worklog);
+    offset += r.worklogs.length;
+    const total: number | undefined = Number.isSafeInteger(r.total) ? r.total : undefined;
+    if (total !== undefined && offset >= total) return { worklogs, limited: false };
+    if (!r.worklogs.length) return { worklogs, limited: total !== undefined };
+    if (total === undefined && page >= worklogPagesWithoutTotal) return { worklogs, limited: true };
+  }
+}
+
+function myWorklogsJql(start: number, end: number) {
+  const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return `worklogAuthor = currentUser() AND worklogDate >= "${date(start - 86400000)}" AND worklogDate <= "${date(end + 86400000)}"`;
+}
+
+// Reads the current user's worklogs started in [start, end), keeping the issue order of the search.
+async function readMyWorklogs(s: JiraConnection, start: number, end: number) {
+  const { items, more } = await search(s, myWorklogsJql(start, end), true);
+  const mine = (w: any) => {
+    const started = Date.parse(w.started);
+    return w.author?.accountId === s.user.id && started >= start && started < end;
+  };
+  const perIssue = await mapWithConcurrency(items, worklogReadConcurrency, async (ticket) => {
+    const { worklogs, limited } = await issueWorklogs(s, ticket.key, start, end, mine);
+    return { logs: worklogs.map((w) => log(w, ticket)), limited };
+  });
+  return {
+    issues: items,
+    logs: perIssue.flatMap((row) => row.logs),
+    limited: more || perIssue.some((row) => row.limited),
+  };
+}
+
 export async function week(s: JiraConnection, start: number, end: number) {
   return (await loadWorklogRange(s, start, end)).logs;
 }
@@ -240,44 +298,7 @@ export async function loadWorklogRange(s: JiraConnection, start: number, end: nu
       end - start <= 8 * 86400000,
     'errors:week',
   );
-  const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  const { items, more } = await search(
-    s,
-    `worklogAuthor = currentUser() AND worklogDate >= "${date(start - 86400000)}" AND worklogDate <= "${date(end + 86400000)}"`,
-    true,
-  );
-  const logs = [];
-  let limited = more;
-  for (let i = 0; i < items.length; i += 4) {
-    const batch = await Promise.all(
-      items.slice(i, i + 4).map(async (t) => {
-        const rows = [];
-        let offset = 0;
-        while (true) {
-          const r = await api(
-            s,
-            `/issue/${encodeURIComponent(t.key)}/worklog?startedAfter=${start - 1}&startedBefore=${end}&maxResults=100&startAt=${offset}`,
-          );
-          for (const w of r.worklogs) {
-            if (
-              w.author?.accountId === s.user.id &&
-              Date.parse(w.started) >= start &&
-              Date.parse(w.started) < end
-            )
-              rows.push(log(w, t));
-          }
-          offset += r.worklogs.length;
-          if (Number.isSafeInteger(r.total) && offset >= r.total) break;
-          if (!Number.isSafeInteger(r.total) || !r.worklogs.length) {
-            limited = true;
-            break;
-          }
-        }
-        return rows;
-      }),
-    );
-    logs.push(...batch.flat());
-  }
+  const { logs, limited } = await readMyWorklogs(s, start, end);
   return { logs, limited };
 }
 
@@ -286,31 +307,8 @@ export async function report(s: JiraConnection, start: number, end: number) {
     Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > start && end - start <= 366 * 86400000,
     'errors:week',
   );
-  const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  const { items } = await search(
-    s,
-    `worklogAuthor = currentUser() AND worklogDate >= "${date(start - 86400000)}" AND worklogDate <= "${date(end + 86400000)}"`,
-    true,
-  );
-  const logs: ReturnType<typeof log>[] = [];
-  for (let i = 0; i < items.length; i += 4) {
-    const batch = await Promise.all(items.slice(i, i + 4).map(async (ticket) => {
-      const rows: ReturnType<typeof log>[] = [];
-      let offset = 0;
-      while (true) {
-        const page = await api(s, `/issue/${encodeURIComponent(ticket.key)}/worklog?startedAfter=${start - 1}&startedBefore=${end}&maxResults=100&startAt=${offset}`);
-        for (const worklog of page.worklogs) {
-          if (worklog.author?.accountId === s.user.id && Date.parse(worklog.started) >= start && Date.parse(worklog.started) < end)
-            rows.push(log(worklog, ticket));
-        }
-        offset += page.worklogs.length;
-        if (offset >= page.total || !page.worklogs.length) break;
-      }
-      return rows;
-    }));
-    logs.push(...batch.flat());
-  }
-  return { logs, issues: items };
+  const { logs, issues } = await readMyWorklogs(s, start, end);
+  return { logs, issues };
 }
 
 const draftProperty = 'jira-assistant.worklog-draft.v1';

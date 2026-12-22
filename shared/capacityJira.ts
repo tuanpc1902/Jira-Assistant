@@ -1,4 +1,5 @@
-import { Problem, requireValue, text, type JiraConnection } from './jira.ts';
+import { issueWorklogs, Problem, requireValue, text, worklogReadConcurrency, type JiraConnection } from './jira.ts';
+import { mapWithConcurrency } from './concurrency.ts';
 import {
   capacityProperty,
   calendarProperty,
@@ -107,25 +108,19 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
     );
     const totals: Record<string, Record<string, number>> = {};
     const names: Record<string, string> = {};
-    const readIssue = async (key: string) => {
-      let offset = 0;
-      while (true) {
-        const page = await s.request(`/issue/${encodeURIComponent(key)}/worklog?startedAfter=${b.start - 1}&startedBefore=${b.end}&maxResults=100&startAt=${offset}`);
-        const worklogs = Array.isArray(page.worklogs) ? page.worklogs : [];
-        for (const worklog of worklogs) {
-          const started = Date.parse(worklog.started);
-          const accountId = worklog.author?.accountId;
-          if (!accountId || !Number.isFinite(started) || started < b.start || started >= b.end) continue;
-          names[accountId] = worklog.author.displayName || accountId;
-          totals[accountId] ??= {};
-          totals[accountId][key] = (totals[accountId][key] || 0) + Math.max(0, Number(worklog.timeSpentSeconds) || 0);
-        }
-        offset += worklogs.length;
-        if (!worklogs.length || offset >= Number(page.total || 0)) break;
-      }
+    const inRange = (worklog: any) => {
+      const started = Date.parse(worklog.started);
+      return !!worklog.author?.accountId && Number.isFinite(started) && started >= b.start && started < b.end;
     };
-    for (let i = 0; i < b.keys.length; i += 4)
-      await Promise.all(b.keys.slice(i, i + 4).map(readIssue));
+    await mapWithConcurrency(b.keys as string[], worklogReadConcurrency, async (key) => {
+      const { worklogs } = await issueWorklogs(s, key, b.start, b.end, inRange);
+      for (const worklog of worklogs) {
+        const accountId: string = worklog.author.accountId;
+        names[accountId] = worklog.author.displayName || accountId;
+        totals[accountId] ??= {};
+        totals[accountId][key] = (totals[accountId][key] || 0) + Math.max(0, Number(worklog.timeSpentSeconds) || 0);
+      }
+    });
     return { totals, names };
   }
   if (b.action === 'calendar-load') {

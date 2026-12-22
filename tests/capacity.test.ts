@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   available,
   booked,
+  bookedLookup,
   dates,
   defaultWeek,
   fit,
@@ -59,6 +60,25 @@ test('daily load preserves overbooking and zero-capacity allocations', () => {
   assert.equal(percent(60, 0), '∞');
   assert.equal(level(60, 0), 'over');
   assert.equal(level(0, 0), 'off');
+});
+
+test('the booked lookup gives the same week and day totals as booked for every member and day', () => {
+  const rows: Allocation[] = [
+    { id: '1', issue: 'TEST-1', member: 'u1', date: '2026-12-15', minutes: 120, note: '' },
+    { id: '2', issue: 'TEST-2', member: 'u1', date: '2026-12-15', minutes: 45, note: '' },
+    { id: '3', issue: 'TEST-1', member: 'u2', date: '2026-12-16', minutes: 300, note: '' },
+    { id: '4', issue: 'TEST-3', member: 'u1', date: '2026-12-17', minutes: 60, note: '' },
+  ];
+  const lookup = bookedLookup(rows);
+  for (const member of ['u1', 'u2', 'nobody']) {
+    assert.equal(lookup(member), booked(rows, member));
+    assert.equal(lookup(member, ''), booked(rows, member, ''));
+    for (const date of ['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'])
+      assert.equal(lookup(member, date), booked(rows, member, date));
+  }
+  assert.equal(lookup('u1'), 225);
+  assert.equal(lookup('u1', '2026-12-15'), 165);
+  assert.equal(bookedLookup([])('u1'), 0);
 });
 test('member scope includes assigned and planned issues, with explicit unassigned inclusion', () => {
   const person = new Set(['u1']);

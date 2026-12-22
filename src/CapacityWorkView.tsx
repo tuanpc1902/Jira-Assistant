@@ -13,6 +13,13 @@ export function CapacityWorkView({ visibleIssues, plan, week, user, openIssue, a
   openIssue: (key: string) => void;
   addAllocation: (issue?: string, person?: string, date?: string) => void;
 }) {
+  const futureByIssue = new Map<string, Plan['allocations']>();
+  for (const a of plan.allocations) {
+    if (a.date < week) continue;
+    const list = futureByIssue.get(a.issue);
+    if (list) list.push(a);
+    else futureByIssue.set(a.issue, [a]);
+  }
   return (
 <section className="workspace-card cp-work">
         <h2>{c('work')}</h2>
@@ -21,7 +28,7 @@ export function CapacityWorkView({ visibleIssues, plan, week, user, openIssue, a
           <table className="cp-matrix">
             <thead><tr><th>{c('issue')}</th><th>{c('status')}</th><th>{c('person')}</th><th>{c('jiraRemaining')}</th><th>{c('planned')}</th><th>{c('shortage')}</th><th>{c('due')}</th><th>{c('attention')}</th><th>{c('add')}</th></tr></thead>
             <tbody>{visibleIssues.map((i) => {
-              const future = plan.allocations.filter((a) => a.issue === i.key && a.date >= week);
+              const future = futureByIssue.get(i.key) ?? [];
               const planned = future.reduce((sum, row) => sum + row.minutes, 0);
               const short = i.remaining === null ? null : Math.max(0, i.remaining - planned);
               const late = !!i.due && future.some((row) => row.date > i.due);

@@ -122,15 +122,13 @@
   "task_handoff": "Bàn giao",
   "task_release": "Release note",
   "testModelOnly": "Model kiểm tra tạm",
-<<<<<<< HEAD
   "task_ticket-analysis": "Phân tích yêu cầu",
   "task_ticket-plan": "Kế hoạch thực hiện",
   "task_ticket-reply": "Phản hồi theo ngữ cảnh",
   "task_day-prep": "Soạn ưu tiên hôm nay bằng AI",
   "task_deadline-review": "Giải thích rủi ro bằng AI",
   "task_day-update": "Soạn cập nhật bằng AI",
-  "task_application-log": "Đọc log ứng dụng"
-=======
+  "task_application-log": "Đọc log ứng dụng",
   "commentContext_worklog": "Nhật ký công việc",
   "commentContext_code-review": "Rà soát mã nguồn",
   "commentContext_qa-feedback": "Phản hồi QA",
@@ -199,5 +197,4 @@
   "commentApplied": "Đã áp dụng kết quả AI vào bản nháp. Chưa đăng bình luận.",
   "commentUndo": "Hoàn tác rà soát AI",
   "commentSettings": "Thiết lập viết nâng cao"
->>>>>>> f38b04563c02eb06786b551908115b47cdc1b6a8
 }
