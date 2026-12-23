@@ -1,4 +1,4 @@
-import { available, bookedLookup, issueInMemberScope, type Allocation, type CapacityIssue, type Member, type Plan } from '../shared/capacity.ts';
+import { available, bookedLookup, issueInMemberScope, shift, type Allocation, type CapacityIssue, type Member, type Plan } from '../shared/capacity.ts';
 
 export type ActualComparison = {
   week: string;
@@ -6,6 +6,13 @@ export type ActualComparison = {
   totals: Record<string, Record<string, number>>;
   names: Record<string, string>;
 };
+
+// Default dates for placing new work: Monday to Friday of the week, without the days already gone.
+export function planningRange(week: string, today: string) {
+  const from = today > week && today <= shift(week, 6) ? today : week;
+  const friday = shift(week, 4);
+  return { from, to: friday < from ? from : friday };
+}
 
 export type CapacitySelectionInput = {
   plan: Plan;

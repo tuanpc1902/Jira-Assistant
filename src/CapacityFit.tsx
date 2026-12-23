@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { tr } from "./i18n";
-import { fit, shift, type CapacityIssue, type Plan } from "../shared/capacity";
+import { fit, type CapacityIssue, type Plan } from "../shared/capacity";
 import { CatalogTicketInput } from "./IssuePicker";
 import { issueKey } from "./capacityPersistence";
+import { planningRange } from "./capacitySelectors";
+import { day } from "./model";
 
 const c = (key: string) => tr("capacity:" + key);
 const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))}h`;
@@ -31,8 +33,9 @@ export function CapacityFit({
   const [person, setPerson] = useState("");
   const [issue, setIssue] = useState("");
   const [hoursNeeded, setHoursNeeded] = useState(8);
-  const [from, setFrom] = useState(week);
-  const [to, setTo] = useState(shift(week, 4));
+  const [initial] = useState(() => planningRange(week, day(Date.now())));
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
   const [preview, setPreview] = useState<ReturnType<typeof fit> | null>(null);
 
   useEffect(

@@ -68,7 +68,7 @@ Trong bảng **Chi tiết worklog**, tìm theo mã, tiêu đề hoặc ghi chú;
 
 **Tóm tắt theo tuần** trình bày tuần mới nhất trước, tách tổng giờ, số worklog đã gửi, số ticket, thời lượng và ghi chú theo từng ticket. Khoảng ngày trên mỗi thẻ là phần của tuần nằm trong kỳ đã chọn. Bản nháp không cộng vào tóm tắt; nút sao chép giữ cùng nội dung ở dạng văn bản.
 
-Mở từng nhóm trong **Cần xem lại** để biết ngày, ticket, khoảng giờ, trạng thái và ghi chú liên quan. Ngày chưa đủ giờ hiển thị giờ đã ghi, mục tiêu đã cấu hình và phần còn thiếu. Kết quả theo phạm vi bộ lọc báo cáo, có tính đến nháp cục bộ khi kiểm tra chồng lấn; một worklog có thể thuộc nhiều nhóm. Việc mở nhóm không chỉnh sửa worklog.
+Mở từng nhóm trong **Cần xem lại** để biết ngày, ticket, khoảng giờ, trạng thái và ghi chú liên quan. Ngày chưa đủ giờ hiển thị giờ đã ghi, mục tiêu đã cấu hình và phần còn thiếu. Kết quả theo phạm vi bộ lọc báo cáo, riêng tổng giờ theo ngày luôn tính mọi ticket trong ngày; có tính đến nháp cục bộ khi kiểm tra chồng lấn; một worklog có thể thuộc nhiều nhóm. Việc mở nhóm không chỉnh sửa worklog.
 
 ## Thông báo
 

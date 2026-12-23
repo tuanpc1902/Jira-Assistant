@@ -61,6 +61,11 @@ async function open({ language = 'en', theme = 'light', viewport = { width: 1366
   await page.goto('http://127.0.0.1:4318');
   return { context, page, calls, errors };
 }
+const reportLog = (start, seconds, key = 'TEST-1') => ({ id: `${key}-${start}`, key, title: `Ticket ${key}`, start, seconds, note: 'Work', synced: true });
+const reminderStorage = {
+  'ja-worklog-reminders-v1': JSON.stringify({ enabled: true, time: '00:00' }),
+  'ja-report-workday-targets': JSON.stringify({ weeklyHours: 40, dailyHours: { 0: 8, 1: 8, 2: 8, 3: 8, 4: 8, 5: 8, 6: 8 } }),
+};
 const goTo = (page, name) => page.locator('#dashboard-navigation button, #dashboard-navigation a').filter({ hasText: name }).first().click();
 async function openTicket(page, index = 0) {
   if (!(await page.locator('.issue-detail-link').count())) await goTo(page, /^(Issues|Công việc)$/);
@@ -260,6 +265,68 @@ const checks = {
     await page.screenshot({ path: '.local/shots/assistant-tests.png', fullPage: true });
     assert.deepEqual(errors, []);
     await context.close();
+  },
+  async 'a report period that fails to load never shows or exports another period'() {
+    let failing = false;
+    const { context, page, errors } = await open({ api: (path, body) => {
+      if (path !== 'report') return;
+      return failing ? { status: 502, json: { error: 'Jira unavailable' } } : { json: { logs: [reportLog(body.start + 9 * 3600_000, 2 * 3600)], issues: [] } };
+    } });
+    await goTo(page, /^Reports$/);
+    const metrics = page.locator('.report-metrics');
+    await metrics.getByText('2h', { exact: true }).waitFor();
+    failing = true;
+    await page.getByLabel('From').fill('2026-01-05');
+    await page.getByText('Jira unavailable').waitFor();
+    assert.equal(await metrics.isVisible(), false, 'numbers of the earlier period are hidden');
+    assert.ok(await page.getByRole('button', { name: 'Export CSV' }).isDisabled());
+    await page.getByRole('tab', { name: 'Review' }).click();
+    assert.ok(await page.locator('.timesheet-review button').first().isDisabled(), 'the timesheet for approval is not exported');
+    await page.getByRole('tab').first().click();
+    failing = false;
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await metrics.getByText('2h', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'a report that never loaded is not shown as zero hours'() {
+    const { context, page } = await open({ storage: reminderStorage, api: (path) => path === 'report' ? { status: 502, json: { error: 'Jira unavailable' } } : undefined });
+    await goTo(page, /^Reports$/);
+    await page.getByText('Jira unavailable').waitFor();
+    assert.equal(await page.locator('.report-metrics').count(), 0);
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ja-worklog-reminders-sent-v1')), null, 'no reminder is based on unknown hours');
+    await context.close();
+  },
+  async 'a ticket filter does not make a full day look short'() {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const morning = new Date(`${today}T08:00:00`).getTime();
+    const { context, page } = await open({
+      storage: { ...reminderStorage, 'ja-report-filter': JSON.stringify({ start: today, end: today, issue: 'TEST-2', sprint: '' }) },
+      api: (path) => path === 'report' ? { json: { logs: [reportLog(morning, 7 * 3600), reportLog(morning + 7 * 3600_000, 3600, 'TEST-2')], issues: [] } } : undefined,
+    });
+    await goTo(page, /^Reports$/);
+    await page.locator('.report-metrics').getByText('1h', { exact: true }).waitFor();
+    await page.getByRole('tab', { name: 'Review' }).click();
+    assert.equal(await page.locator('.report-review-group').filter({ hasText: /goal|target/i }).count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ja-worklog-reminders-sent-v1')), null, 'no reminder after a full day');
+    await context.close();
+  },
+  async 'every sidebar item can be reached in a short window and at high zoom'() {
+    for (const [height, zoom] of [[600, 100], [768, 150]]) {
+      const { context, page } = await open({ viewport: { width: 1366, height }, storage: { 'ja-ui-preferences-v1': JSON.stringify({ version: 1, zoom }) } });
+      const items = page.locator('#dashboard-navigation button');
+      await items.first().waitFor();
+      const settings = items.filter({ hasText: 'Settings' });
+      await settings.click();
+      await page.waitForFunction(() => document.querySelector('#dashboard-navigation .active')?.textContent.includes('Settings'));
+      const note = await page.locator('.dashboard-sidebar-note').boundingBox();
+      const last = await settings.boundingBox();
+      assert.ok(last.y + last.height <= note.y + 1, 'the status line does not cover the last item');
+      await page.screenshot({ path: `.local/shots/sidebar-${zoom}.png` });
+      await context.close();
+    }
   },
   async 'damaged CSV data does not stop the app from opening'() {
     const { context, page, errors } = await open({

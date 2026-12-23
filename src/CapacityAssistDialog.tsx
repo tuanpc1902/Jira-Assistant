@@ -2,11 +2,11 @@ import { useState, type FormEvent } from "react";
 import { tr } from "./i18n";
 import {
   suggestSchedule,
-  shift,
   type Allocation,
   type Plan,
 } from "../shared/capacity";
-import type { selectCapacityData } from "./capacitySelectors";
+import { planningRange, type selectCapacityData } from "./capacitySelectors";
+import { day } from "./model";
 import { Modal } from "./uiPrimitives";
 
 const c = (key: string) => tr("capacity:" + key);
@@ -35,8 +35,9 @@ export function CapacityAssistDialog({
   onSave: (plan: Plan) => boolean;
   onClose: () => void;
 }) {
-  const [from, setFrom] = useState(week);
-  const [to, setTo] = useState(shift(week, 4));
+  const [initial] = useState(() => planningRange(week, day(Date.now())));
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
   const [allowReassignment, setAllowReassignment] = useState(false);
   const [preview, setPreview] = useState<ReturnType<
     typeof suggestSchedule

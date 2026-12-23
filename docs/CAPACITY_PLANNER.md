@@ -74,7 +74,7 @@ Không cần Jira để tạo thành viên, phân bổ bằng mã ticket, lịch
 
 ## Can this fit?
 
-Nhập người, mã ticket, số giờ và khoảng ngày (tối đa 366 ngày). Phép tính trừ toàn bộ phân bổ hiện có của người đó, kể cả ticket đang bị ẩn bởi bộ lọc, rồi xếp từ ngày sớm nhất có giờ trống. Lịch nghỉ, nửa ngày và ngày cuối tuần được tính theo cấu hình người đó. Chỉ cho áp dụng khi đủ toàn bộ thời lượng; không âm thầm tạo kế hoạch thiếu giờ.
+Nhập người, mã ticket, số giờ và khoảng ngày (tối đa 366 ngày). Ở đây và ở Gợi ý xếp lịch, ngày bắt đầu mặc định là hôm nay nếu đang xem tuần hiện tại, còn lại là thứ Hai của tuần đang xem. Phép tính trừ toàn bộ phân bổ hiện có của người đó, kể cả ticket đang bị ẩn bởi bộ lọc, rồi xếp từ ngày sớm nhất có giờ trống. Lịch nghỉ, nửa ngày và ngày cuối tuần được tính theo cấu hình người đó. Chỉ cho áp dụng khi đủ toàn bộ thời lượng; không âm thầm tạo kế hoạch thiếu giờ.
 
 ## Mô hình và công thức
 

@@ -157,10 +157,10 @@ body {
 }
 .dashboard-nav {
   display: flex;
-  flex: 1;
+  /* Never shorter than its items, so the sidebar scrolls instead of covering the last ones. */
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 5px;
-  min-height: 300px;
 }
 .dashboard-nav-item {
   display: flex;

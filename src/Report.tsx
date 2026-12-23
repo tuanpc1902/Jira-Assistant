@@ -19,7 +19,8 @@ import './report-navigation.css';
 
 type ReportData = { logs: Log[]; issues: Issue[] };
 type ReportView = 'time' | 'review' | 'jira';
-const dateToday = day(Date.now());
+const noData: ReportData = { logs: [], issues: [] };
+const noLogs: Log[] = [];
 function readReportFilters() {
   try {
     const value = JSON.parse(localStorage.getItem('ja-report-filter') || 'null');
@@ -45,6 +46,15 @@ function budgetValues(value: string) {
   return Object.fromEntries(value.split(/\r?\n/).map((line) => line.split('=').map((part) => part.trim())).filter(([key, hours]) => !!key && Number(hours) > 0).map(([key, hours]) => [key, Number(hours) * 3600]));
 }
 
+function dailyTotals(logs: Log[]) {
+  const totals = new Map<string, number>();
+  for (const entry of logs) if (entry.synced) {
+    const date = day(entry.start);
+    totals.set(date, (totals.get(date) || 0) + entry.seconds);
+  }
+  return totals;
+}
+
 export function Report({ user, drafts, openIssue, openDay, recentIssues, createDraft, openCapacityComparison }: {
   user: User | null;
   drafts: Log[];
@@ -54,6 +64,7 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
   createDraft: (issue: Issue, start?: number, seconds?: number, note?: string) => void;
   openCapacityComparison: () => void;
 }) {
+  const dateToday = day(Date.now());
   const [view, setView] = useState<ReportView>('time');
   const [jiraVisited, setJiraVisited] = useState(false);
   const [initial] = useState(readReportFilters);
@@ -67,8 +78,8 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
   const [sprintLoading, setSprintLoading] = useState(false);
   const [sprintScopeError, setSprintScopeError] = useState('');
   const sprintRequest = useRef(0);
-  const [data, setData] = useState<ReportData>({ logs: [], issues: [] });
-  const [previousLogs, setPreviousLogs] = useState<Log[]>([]);
+  const [loaded, setLoaded] = useState<{ period: string; data: ReportData; previousLogs: Log[] } | null>(null);
+  const [reload, setReload] = useState(0);
   const [columns, setColumns] = useState<ReportColumn[]>(['date', 'issue', 'summary', 'duration', 'note', 'status']);
   const [targets, setTargets] = useState<WorkdayTargets>(loadWorkdayTargets);
   const [projectBudgetText, setProjectBudgetText] = useState(() => budgetInput(savedBudgets.projects));
@@ -76,12 +87,17 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
   const [budgets, setBudgets] = useState(savedBudgets);
   const [loading, setLoading] = useState(!!user);
   const [reportFailed, setReportFailed] = useState(false);
-  const [hasReport, setHasReport] = useState(false);
   const [error, setError] = useState('');
   const [audit, setAudit] = useState<WorklogAuditEntry[]>(() => user ? readWorklogAudit(user.id) : []);
   const inclusiveEnd = new Date(local(end));
   inclusiveEnd.setDate(inclusiveEnd.getDate() + 1);
   const endExclusive = local(day(inclusiveEnd.getTime()));
+  const validPeriod = !!start && !!end && start <= end;
+  const period = `${user?.scope ?? 'offline'}:${start}:${end}`;
+  // Figures and exports carry the selected dates, so data of any other period counts as not loaded.
+  const ready = validPeriod && loaded?.period === period;
+  const data = ready ? loaded.data : noData;
+  const previousLogs = ready ? loaded.previousLogs : noLogs;
 
   useEffect(() => {
     localStorage.setItem('ja-report-filter', JSON.stringify({ start, end, issue: filter, sprint: sprintId }));
@@ -105,18 +121,21 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
 
   useEffect(() => {
     let active = true;
-    if (!start || !end || end < start) {
+    setReportFailed(false);
+    setError('');
+    if (!validPeriod) {
       setLoading(false);
       return;
     }
     setLoading(true);
-    setReportFailed(false);
-    setError('');
     const from = local(start);
     const to = endExclusive;
     if (!user) {
-      setData({ logs: drafts.filter((entry) => entry.start >= from && entry.start < to), issues: [] });
-      setPreviousLogs(drafts.filter((entry) => entry.start >= from - (to - from) && entry.start < from));
+      setLoaded({
+        period,
+        data: { logs: drafts.filter((entry) => entry.start >= from && entry.start < to), issues: [] },
+        previousLogs: drafts.filter((entry) => entry.start >= from - (to - from) && entry.start < from),
+      });
       setLoading(false);
       return;
     }
@@ -125,11 +144,7 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
       api<ReportData>('report', { scope: user.scope, start: from - (to - from), end: from }),
     ])
       .then(([result, previous]) => {
-        if (active) {
-          setData(result);
-          setPreviousLogs(previous.logs);
-          setHasReport(true);
-        }
+        if (active) setLoaded({ period, data: result, previousLogs: previous.logs });
       })
       .catch((reason) => {
         if (active) {
@@ -139,7 +154,7 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [user, start, end, endExclusive, drafts]);
+  }, [user, start, endExclusive, drafts, validPeriod, period, reload]);
 
   const { logs, detailLogs, scopedPrevious } = useMemo(() => {
     const query = filter.toLowerCase();
@@ -168,16 +183,11 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
     const ticket = reportIssues.find((issue) => issue.key === key);
     return { key, title: entries[0].title, seconds: entries.reduce((sum, entry) => sum + (entry.synced ? entry.seconds : 0), 0), estimate: ticket?.estimate || 0, spent: ticket?.spent || 0 };
   }).sort((a, b) => b.seconds - a.seconds);
-  const daily = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const entry of logs) if (entry.synced) {
-      const date = day(entry.start);
-      totals.set(date, (totals.get(date) || 0) + entry.seconds);
-    }
-    return totals;
-  }, [logs]);
+  const daily = useMemo(() => dailyTotals(logs), [logs]);
+  // Daily goals are for the whole day, so they ignore the ticket and sprint filters.
+  const wholeDays = useMemo(() => dailyTotals(data.logs), [data.logs]);
   const todayTarget = (targets.dailyHours[new Date(local(dateToday)).getDay()] || 0) * 3600;
-  const todayMissing = start <= dateToday && end >= dateToday && todayTarget > 0 && (daily.get(dateToday) || 0) < todayTarget;
+  const todayMissing = ready && !loading && !reportFailed && start <= dateToday && end >= dateToday && todayTarget > 0 && (wholeDays.get(dateToday) || 0) < todayTarget;
   const weeks = new Map<string, Log[]>();
   for (const entry of logs.filter((row) => row.synced)) {
     const date = new Date(local(day(entry.start)));
@@ -285,11 +295,13 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
     <p className="report-scope muted">{tr(user ? 'report:personalScope' : 'report:offlineScope')}</p>
     {sprintId && sprintKeys && <p className="report-sprint-active">{tr('report:sprintApplied')} {sprintId} · {sprintKeys.length} {tr('report:sprintScopeIssues')}</p>}
     {sprintScopeError && <div className="warning" role="alert">{sprintScopeError}</div>}
-    {error && <div className="warning">{error}</div>}
-    {loading && !hasReport && <p className="report-scope muted" role="status">{tr('report:loading')}</p>}
+    {error && <div className="warning" role="alert">{error} <button type="button" onClick={() => setReload((count) => count + 1)}>{tr('common:retry')}</button></div>}
+    {!validPeriod && view === 'time' && <p className="report-scope muted" role="status">{tr('report:reviewChoosePeriod')}</p>}
+    {loading && !ready && <p className="report-scope muted" role="status">{tr('report:loading')}</p>}
   </>;
 
-  const timePanel = (!loading || hasReport) && <>
+  // Hidden rather than removed while another period loads, so table filters and open settings are kept.
+  const timePanel = loaded && <div className="report-tab-panel" hidden={!ready}>
     <section className="report-metrics">
       <article className="workspace-card"><small>{tr('report:loggedTime')}</small><strong>{fmt(totalSeconds)}</strong></article>
       <article className="workspace-card"><small>{tr('report:worklogs')}</small><strong>{logs.filter((entry) => entry.synced).length}</strong></article>
@@ -337,10 +349,10 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
         </section>
       </div>
     </details>
-  </>;
+  </div>;
 
   const reviewPanel = <>
-    <ReportReview logs={detailLogs} daily={daily} start={start} end={end} today={dateToday}
+    <ReportReview logs={detailLogs} daily={wholeDays} start={start} end={end} today={dateToday}
       targets={targets} loading={loading} failed={reportFailed} openIssue={openIssue} openDay={openDay} />
     <JiraWorklogReconciliation user={user} start={start} end={end} />
     <TimesheetReview user={user} start={start} end={end} logs={logs} />

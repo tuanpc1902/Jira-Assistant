@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultWeek, dates, type CapacityIssue, type Plan } from '../shared/capacity.ts';
-import { selectCapacityData } from '../src/capacitySelectors.ts';
+import { planningRange, selectCapacityData } from '../src/capacitySelectors.ts';
 
 function issue(key: string, project: string, assignee?: string): CapacityIssue {
   return {
@@ -33,4 +33,11 @@ test('Capacity selectors keep full member load separate from filtered issue rows
   assert.equal(filtered.totalBooked, 180);
   assert.equal(filtered.visibleBooked, 60);
   assert.deepEqual(selectCapacityData({ ...input, includeUnassigned: true }).visibleIssues.map(row => row.key), ['TEST-1', 'TEST-2']);
+});
+
+test('Planning starts today in the current week and never before it', () => {
+  assert.deepEqual(planningRange('2026-12-21', '2026-12-23'), { from: '2026-12-23', to: '2026-12-25' });
+  assert.deepEqual(planningRange('2026-12-21', '2026-12-26'), { from: '2026-12-26', to: '2026-12-26' });
+  assert.deepEqual(planningRange('2026-12-28', '2026-12-23'), { from: '2026-12-28', to: '2027-01-01' });
+  assert.deepEqual(planningRange('2026-12-14', '2026-12-23'), { from: '2026-12-14', to: '2026-12-18' });
 });

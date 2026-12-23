@@ -180,7 +180,7 @@ export function JiraWorklogReconciliation({ user, start, end }: { user: User | n
       const delta = saved ? compareSnapshots(saved.records, records) : null;
       const value: SavedSnapshot = { version: 1, checkedAt: Date.now(), records, delta };
       localStorage.setItem(key, JSON.stringify(value));
-      setStored({ key, value });
+      setStored((current) => current.key === key ? { key, value } : current);
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }

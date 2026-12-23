@@ -128,7 +128,7 @@ Mọi mục đều được tái hiện là lỗi trên mã cũ trước khi s�
 
 ## Kiểm tra
 
-Kết quả lần chạy cuối nằm trong mục cùng ngày của `PROJECT_STATUS.md`. Harness mới `tests/ticket-ui.mjs` chạy 12 kịch bản với API giả lập:
+Kết quả lần chạy cuối nằm trong mục cùng ngày của `PROJECT_STATUS.md`. Harness mới `tests/ticket-ui.mjs` chạy 16 kịch bản với API giả lập:
 
 ```bash
 ./node_modules/.bin/vite --host 127.0.0.1 --port 4318
@@ -140,8 +140,16 @@ node tests/ticket-ui.mjs "refresh fails"   # chạy một kịch bản theo tên
 
 - Chưa thử với Jira thật, extension đã cài và AI provider thật. Quyền tìm người giao việc phụ thuộc quyền dự án của tài khoản.
 - Tên nhánh gợi ý từ nút sao chép đổi từ `fix/` sang `bugfix/`. Nhánh đã tạo không bị ảnh hưởng.
-- Chưa kiểm tra bằng trình đọc màn hình và mức zoom 75–150%.
-- `ReportAdvanced`, `ReportFeatures` và một phần Capacity chỉ được đọc lướt, nên có thể còn lỗi chưa thấy ở đó.
+- Chưa kiểm tra bằng trình đọc màn hình.
+
+## Rà bổ sung: Báo cáo, Capacity và zoom
+
+- **Báo cáo giữ số liệu kỳ cũ:** khi đổi khoảng ngày mà đang tải hoặc tải lỗi, màn hình, CSV và tệp timesheet gửi duyệt mang ngày mới nhưng chứa worklog kỳ cũ. Nay dữ liệu chỉ được dùng khi khớp kỳ đang chọn; tải lỗi không hiện `0h` và có nút thử lại (`src/Report.tsx`).
+- **Nhắc ghi giờ sai:** không nhắc khi chưa biết số giờ. Nhắc ghi giờ và nhóm "chưa đạt mục tiêu" tính cả ngày, không theo bộ lọc ticket hoặc sprint.
+- **Đối chiếu worklog:** kết quả về muộn của kỳ cũ không thay kỳ đang xem (`src/ReportAdvanced.tsx`).
+- **Capacity:** đã đọc phần tính toán, lưu trữ, đồng bộ và các hộp thoại ghi dữ liệu. Tìm chỗ trống và Gợi ý xếp lịch mặc định bắt đầu từ hôm nay nếu đang xem tuần hiện tại (`planningRange` trong `src/capacitySelectors.ts`).
+- **Thanh bên:** khi cửa sổ thấp hoặc zoom cao, dòng trạng thái che mục Cài đặt; nay thanh bên cuộn (`src/dashboard.css`).
+- **Zoom 75, 100, 125, 150%:** đã mở mọi màn hình ở 1366px và 430px với API giả lập, không có tràn ngang hay lỗi JavaScript.
 
 ## Quyết định đã thực hiện
 
