@@ -25,12 +25,12 @@ export function CalendarSettings({ settings, onSave }: {
       return;
     }
     setError(false);
-    onSave({ start, end, dailyMinutes: Number(data.get('target')) });
+    onSave({ start, end, dailyMinutes: Math.round(Number(data.get('target')) * 60) });
     setSaved(true);
   }
   return (
     <form onSubmit={save} onChange={() => { setError(false); setSaved(false); }}>
-      <label>{tr('calendar:target')}<input name="target" type="number" min={0} max={1440} required defaultValue={settings.dailyMinutes} /></label>
+      <label>{tr('calendar:target')}<input name="target" type="number" min={0} max={24} step="any" required defaultValue={Math.round(settings.dailyMinutes / 0.6) / 100} /></label>
       <label>{tr('calendar:hoursStart')}<input name="start" type="time" step={900} required defaultValue={calendarTime(settings.start)} /></label>
       <label>{tr('calendar:hoursEnd')}<input name="end" type="time" step={900} required defaultValue={calendarTime(settings.end % 1440)} /></label>
       <button type="submit">{tr('calendar:saveSettings')}</button>

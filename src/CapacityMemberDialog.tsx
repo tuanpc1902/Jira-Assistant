@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { tr } from "./i18n";
 import { dates, type Member, type Plan } from "../shared/capacity";
+import { dateLabel, hours, weekdayLabel } from "./capacityUi";
 import { Modal } from "./uiPrimitives";
 
 const c = (key: string) => tr("capacity:" + key);
-const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))}h`;
+// Working hours are stored from Sunday; the form reads from Monday like the rest of the planner.
+const weekOrder = [1, 2, 3, 4, 5, 6, 0];
 
 export function CapacityMemberDialog({
   initial,
@@ -73,7 +76,10 @@ export function CapacityMemberDialog({
   }
 
   return (
-    <Modal title={c("rename")} close={onClose}>
+    <Modal
+      title={c(editingId === null ? "addMember" : "rename")}
+      close={onClose}
+    >
       {error && (
         <p className="warn cp-message" role="alert">
           {error}
@@ -81,65 +87,65 @@ export function CapacityMemberDialog({
       )}
       <form onSubmit={save}>
         <div className="modal-scroll-body">
-          <label>
-            {c("name")}
-            <input
-              required
-              maxLength={255}
-              value={draft.name}
-              onChange={(event) =>
-                setDraft({ ...draft, name: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            {c("memberId")}
-            <input
-              maxLength={200}
-              disabled={editingId !== null}
-              value={draft.id}
-              onChange={(event) =>
-                setDraft({ ...draft, id: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            {c("group")}
-            <input
-              maxLength={255}
-              value={draft.group}
-              onChange={(event) =>
-                setDraft({ ...draft, group: event.target.value })
-              }
-            />
-          </label>
-          <h3>{c("weekly")}</h3>
           <div className="cp-form-grid">
-            {c("workdayLabels")
-              .split(",")
-              .map((label, index) => (
-                <label key={index}>
-                  {label}
-                  <input
-                    required
-                    type="number"
-                    min="0"
-                    max="24"
-                    step="0.25"
-                    value={draft.week[index] / 60}
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        week: draft.week.map((value, position) =>
-                          position === index
-                            ? Math.round(Number(event.target.value) * 60)
-                            : value,
-                        ),
-                      })
-                    }
-                  />
-                </label>
-              ))}
+            <label>
+              {c("name")}
+              <input
+                required
+                maxLength={255}
+                value={draft.name}
+                onChange={(event) =>
+                  setDraft({ ...draft, name: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              {c("group")}
+              <input
+                maxLength={255}
+                value={draft.group}
+                onChange={(event) =>
+                  setDraft({ ...draft, group: event.target.value })
+                }
+              />
+            </label>
+            <label className="cp-span">
+              {c("memberId")}
+              <input
+                maxLength={200}
+                disabled={editingId !== null}
+                value={draft.id}
+                onChange={(event) =>
+                  setDraft({ ...draft, id: event.target.value })
+                }
+              />
+            </label>
+          </div>
+          <h3>{c("weekly")}</h3>
+          <div className="cp-week-hours">
+            {weekOrder.map((index) => (
+              <label key={index}>
+                {c("workdayLabels").split(",")[index]}
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  max="24"
+                  step="0.25"
+                  value={draft.week[index] / 60}
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      week: draft.week.map((value, position) =>
+                        position === index
+                          ? Math.round(Number(event.target.value) * 60)
+                          : value,
+                      ),
+                    })
+                  }
+                />
+              </label>
+            ))}
           </div>
           <h3>{c("exceptions")}</h3>
           <div className="cp-form-grid">
@@ -180,18 +186,30 @@ export function CapacityMemberDialog({
                 onChange={(event) => setReason(event.target.value)}
               />
             </label>
-            <button type="button" onClick={addException}>
-              {c("add")}
+            <button type="button" className="cp-span" onClick={addException}>
+              <Plus />
+              {c("addException")}
             </button>
           </div>
-          <div className="cp-exceptions">
+          <ul className="cp-setting-list">
             {Object.entries(draft.exceptions)
               .sort(([a], [b]) => a.localeCompare(b))
               .map(([date, value]) => (
-                <div key={date}>
-                  {date} · {hours(value.minutes)} · {value.reason}
+                <li key={date}>
+                  <span>
+                    <strong>
+                      {weekdayLabel(date)} {dateLabel(date, week)}
+                    </strong>
+                    <small>
+                      {hours(value.minutes)}
+                      {value.reason && ` · ${value.reason}`}
+                    </small>
+                  </span>
                   <button
                     type="button"
+                    className="icon"
+                    title={c("remove")}
+                    aria-label={`${c("remove")} · ${dateLabel(date, week)}`}
                     onClick={() =>
                       setDraft({
                         ...draft,
@@ -203,11 +221,11 @@ export function CapacityMemberDialog({
                       })
                     }
                   >
-                    {c("remove")}
+                    <Trash2 />
                   </button>
-                </div>
+                </li>
               ))}
-          </div>
+          </ul>
         </div>
         <footer>
           <button disabled={busy || blocked} className="button-primary">

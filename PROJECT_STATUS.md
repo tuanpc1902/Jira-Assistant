@@ -1,6 +1,47 @@
 # Trạng thái dự án
 
-Cập nhật lần cuối: 2026-12-23
+Cập nhật lần cuối: 2026-12-24
+
+### Capacity Schedule: chế độ Theo Jira — 2026-12-24
+
+- **Mới:** công tắc **Kế hoạch / Theo Jira** trong Schedule, theo cách theo dõi của công cụ TMS người dùng đang dùng. Ticket Open/Dev To Do/In Progress kéo dài từ Start date theo Man days; từ Code Review trở đi nằm ở Dev Due Date. Tải ngày/tuần tính từ các thanh này. Quy tắc và giới hạn ở [docs/CAPACITY_PLANNER.md](docs/CAPACITY_PLANNER.md).
+- **Dữ liệu:** tải catalog đọc thêm trường `Man days` và `Dev Due Date` theo tên (`shared/capacityJira.ts`), lưu thành trường tùy chọn `manDays`, `devDue`. Không đổi khóa localStorage, property Jira, quyền hay luồng đồng bộ; chế độ này không tạo allocation.
+- **File:** `src/capacityTimeline.ts` (tính vị trí, tải, làn), `src/CapacityJiraTimeline.tsx`, `src/CapacityScheduleView.tsx`, `src/CapacityPlanner.tsx`, `shared/capacity.ts`, `src/capacityPersistence.ts`, `src/capacity.css`, locale `capacity` VI/EN, `tests/capacityTimeline.test.ts`.
+- **Kiểm tra:** `tsc --noEmit` và `npm run lint` đạt; `node --test` cho capacityTimeline, capacity, capacityPersistence, capacitySelectors, locales, fileNames 30/30; `node tests/capacity-ui.mjs` đạt. Đã xem ảnh Chromium (API giả lập theo dữ liệu trong ảnh TMS: tải 16/16/17.6/8/0h, 57.6/40h) ở 1440px EN sáng, 1440px VI tối, 820px VI kể cả cuộn ngang.
+- **Chưa kiểm tra:** Jira thật (tên trường Man days/Dev Due Date trên site thật, kiểu datetime), extension đã cài, build, trình đọc màn hình.
+
+### Lịch: rà lại bộ lọc và bố cục — 2026-12-24
+
+- **Bộ lọc:** ô tìm (gợi ý ticket đã ghi giờ trong tuần) và trạng thái luôn hiện, không cần mở bảng. Lịch giờ/Danh sách là một cặp nút. Mục tiêu ngày nhập theo giờ, vẫn lưu theo phút.
+- **Bố cục:** vùng giờ ở 1440px cao 655px thay vì 572px, ở 390px là 440px thay vì 200px; đủ 7 ngày ở 1024px. Tiêu đề ngày ghi dạng `5h 30m / 8h`; Còn thiếu chỉ hiện tới hôm nay. Danh sách gọn theo hàng, ngày ghi theo ngôn ngữ. Bỏ nút Thêm worklog vì trùng Ghi giờ và luôn mở lúc bắt đầu giờ làm.
+- **Lỗi đã sửa:** việc 15 phút ép việc ngay sau còn nửa cột; nhãn `Xem nháp ( (3)`.
+- **Không đổi:** khóa và schema localStorage, cách tải và ghi worklog.
+- **Kiểm tra:** `tsc --noEmit` và `npm run lint` đạt; `node --test tests/*.test.ts tests/*.test.mjs` 336/336; harness mới `node tests/calendar-ui.mjs` đạt, `node tests/ticket-ui.mjs` 21/21 (API giả lập). Đã xem ảnh Chromium VI/EN, sáng/tối, 1440, 1024 và 390px; kéo chọn giờ đúng ở zoom 75, 125 và 150%.
+- **Chưa kiểm tra:** Jira thật, extension đã cài, build, trình đọc màn hình.
+
+### Capacity: rà lại tính năng và sắp lại bố cục — 2026-12-23
+
+- **Bố cục:** thẻ phạm vi gọn, hai bảng mở khi cần (Bộ lọc ticket, Nguồn Jira), KPI một hàng. Ở 1440px, nội dung view bắt đầu tại 334px thay vì 847px; ở 390px là khoảng 810px thay vì 1.736px. Bốn view, Chưa lên lịch và các hộp thoại được làm lại theo cùng một khung. Mô tả ở [docs/CAPACITY_PLANNER.md](docs/CAPACITY_PLANNER.md).
+- **Bộ lọc:** Nguồn Jira còn 4 ô chọn có gợi ý (Dự án, Team, Trạng thái, Người được giao), thay cho ô JQL và 5 ô Team; JQL nằm ở mục nâng cao. Bộ lọc ticket chỉ hiện ô dùng được và có tiêu đề ticket cha. Bỏ ba nút phạm vi mẫu và ô nhập Team thủ công. Danh sách chọn dùng chung không còn đẩy trang lệch ngang trên màn hình hẹp (áp dụng cả trang Công việc).
+- **Lỗi đã sửa:** catalog đã tải/nhập bị thay khi mở lại trang; JQL riêng bị báo chưa tải; thiếu chỗ đặt Dev Delivered; biểu tượng tìm che mã ticket; thêm phân bổ mặc định vào ngày đã qua; bảng đối chiếu không đóng được; Schedule che thứ Hai khi mở; thông báo nổi che nút dùng bản Jira; focus bàn phím dừng sau cột cố định; hộp xác nhận không nêu mục bị xóa; hết chỗ lưu làm catalog cũ mang JQL mới; chọn preset sau khi mở lại trang làm mất Dev Team.
+- **Không đổi:** khóa localStorage, route, quyền và luồng đồng bộ Jira. Catalog có thêm trường tùy chọn `parentTitle`; dữ liệu cũ vẫn đọc được.
+- **Kiểm tra:** `./node_modules/.bin/tsc --noEmit` đạt; ESLint đạt cho `src`, `shared` và test của Capacity; `node --test tests/*.test.ts tests/*.test.mjs` 336/336; `node tests/ticket-ui.mjs` 21/21; `node tests/capacity-ui.mjs` đạt (API giả lập, đã mở rộng). Đã xem ảnh Chromium từ 390 đến 1920px, VI/EN, sáng/tối, zoom 75/125/150%, mật độ gọn, sidebar biểu tượng.
+- **Chưa kiểm tra:** Jira thật, extension đã cài, build và kích thước chunk, trình đọc màn hình. Ở 390px, trong Schedule còn vài điểm focus bị che khi hai vùng cuộn lồng nhau.
+
+### Ghi nhanh, Chờ phản hồi, Hỏi đáp về ticket và bảng lệnh — 2026-12-23
+
+Bốn tính năng do người dùng chọn. Làm trên nhánh `feat/daily-workflow-tools`, chưa commit. Cách dùng ở `README.md`, quy tắc AI ở `docs/AI_WORKSPACES.md`.
+
+- **Ghi nhanh** (`src/quickLog.ts`, `src/QuickLogDialog.tsx`): mỗi dòng một việc, xem trước lịch trong ngày rồi lưu thành nháp.
+- **Chờ phản hồi** (`src/replyInboxData.ts`, `src/useReplyInbox.ts`, `src/ReplyInbox.tsx`): màn hình số 10. Chỉ đọc Jira khi bấm tải. Khóa mới `ja-reply-inbox-v1:<site>:<id>` giữ các mục đã xử lý, tối đa 300.
+- **Hỏi đáp về ticket** (`ticket-question` trong `shared/aiTicketWork.ts`, `src/TicketAnswer.tsx`): mọi ý trả lời phải dẫn nguồn. Mở được từ hộp thoại ticket. Các công cụ ticket khác cũng tải được bình luận cũ hơn.
+- **Bảng lệnh Ctrl+K** (`src/paletteCommands.ts`, `src/workCommands.ts`, `src/CommandPalette.tsx`): không gọi Jira khi gõ.
+- **Đổi hành vi có sẵn:** Ghi giờ cho ngày khác hôm nay bắt đầu ở khoảng trống đầu tiên từ giờ làm trong Lịch, thay vì 09:00.
+- **Lỗi có sẵn đã sửa:** bản web báo lỗi sau khi Jira đã lưu lịch dùng chung của Capacity (`server/client.ts`).
+- **Không đổi:** route, quyền extension, dependency, schema localStorage cũ.
+- **Kiểm tra:** `tsc --noEmit` và `npm run lint` đạt; `node --test tests/*.test.ts tests/*.test.mjs` 328/328; `node tests/ticket-ui.mjs` 21/21 (API giả lập); `vite build` hai mode ra thư mục tạm đạt, chunk lớn nhất 218 kB, entry từ 159 lên 181 kB. Đã xem ảnh Chromium VI/EN, sáng/tối, 1366 và 390px; tương phản chữ đo được từ 4,56:1. `tests/locales.test.ts` mới kiểm tra khóa và placeholder VI/EN khớp nhau.
+- **Chưa kiểm tra:** Jira thật, AI provider thật, extension đã cài, máy Mac, trình đọc màn hình.
+- **Giới hạn:** Chờ phản hồi chỉ xét 20 bình luận mới nhất của tối đa 40 ticket; câu hỏi không có dấu `?` và không nhắc tên ai thì không nhận ra.
 
 ### Đánh giá sản phẩm và sửa lỗi ticket, extension, app shell — 2026-12-23
 

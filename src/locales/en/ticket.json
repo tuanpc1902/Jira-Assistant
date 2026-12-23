@@ -1,7 +1,6 @@
 {
   "jqlDevTeam": "Dev Team",
   "jqlDevTeamHint": "Enter a team name or the value Jira shows in JQL. For Jira's Team field, use the team UUID.",
-  "jqlAtlassianTeamIdHint": "Select a suggestion or enter the Jira Team UUID. Team names alone may not filter reliably.",
   "jqlDevTeamMatch": "Dev Team match",
   "jqlDevTeamExact": "Exact value (=)",
   "jqlDevTeamContains": "Contains (~, for text fields)",
@@ -134,6 +133,7 @@
   "filterLoading": "Loading from Jira…",
   "filterUnavailable": "Jira did not return this list for your account. You can still type a value and add it.",
   "filterNoOptions": "No values yet. Type one and add it.",
+  "filterNoMatch": "No matches.",
   "filterAdd": "Add",
   "filterClear": "Clear",
   "filterRemove": "Remove",
@@ -172,5 +172,6 @@
   "savedNotRefreshed": "Jira saved your change, but the ticket could not be reloaded. The details below may be outdated; do not send it again.",
   "taskDone": "Done",
   "taskOpen": "Not done",
-  "attachmentInJira": "Attachment, view in Jira"
+  "attachmentInJira": "Attachment, view in Jira",
+  "askAi": "Ask AI"
 }

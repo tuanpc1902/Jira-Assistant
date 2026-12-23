@@ -4,6 +4,7 @@ import { isTicketAiTask } from '../shared/aiTicketWork';
 import { SummaryWorkspace } from './SummaryWorkspace';
 import { AiTextWorkspace } from './AiTextWorkspace';
 import { assistantTextTasks } from '../shared/aiTextWorkspace';
+import { assistantToolGroups, assistantToolLabel, type AssistantRequest, type AssistantTool } from './assistantTools';
 import { CopyableCode, CopyablePre } from './CopyableText';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FileCheck2, Sparkles } from 'lucide-react';
@@ -334,41 +335,34 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   );
 }
 
-type AssistantTool = 'config' | 'comment' | 'triage' | 'application-log' | typeof assistantTextTasks[number];
-// The menu, by the job each tool helps with. Tools that are not listed (jql, handoff,
-// release) are built but hidden on purpose.
-const toolGroups: { id: string; tools: AssistantTool[] }[] = [
-  { id: 'technical', tools: ['config', 'application-log'] },
-  { id: 'ticket', tools: ['summary', 'ticket-analysis', 'ticket-plan', 'tests', 'triage'] },
-  { id: 'communication', tools: ['ticket-reply', 'comment'] },
-];
-const toolLabels: Partial<Record<AssistantTool, string>> = {
-  config: 'assistant:configTitle', comment: 'assistant:commentTitle', triage: 'triage:title',
-};
-
-export function AssistantReview({ user, issues }: { user: User | null; issues: Issue[] }) {
+export function AssistantReview({ user, issues, request }: { user: User | null; issues: Issue[]; request?: AssistantRequest }) {
   const draftId = useId();
   const commentEditor = useRef<HTMLTextAreaElement>(null);
   const menuId = useId();
-  const [mode, setMode] = useState<AssistantTool>('config');
+  const [mode, setMode] = useState<AssistantTool>(request?.tool ?? 'config');
+  const [opened, setOpened] = useState(request);
+  if (request !== opened) {
+    setOpened(request);
+    if (request) setMode(request.tool);
+  }
   const [draft, setDraft] = useState('');
   return (
     <section className="workspace-card assistant-review">
       <h1>{tr('assistant:title')}</h1>
       <p className="muted">{tr('assistant:localOnly')}</p>
       <div className="assistant-menu">
-        {toolGroups.map(({ id, tools }) => (
+        {assistantToolGroups.map(({ id, tools }) => (
           <div key={id} role="group" aria-labelledby={`${menuId}-${id}`}>
             <span id={`${menuId}-${id}`} className="assistant-menu-label">{tr(`assistant:group_${id}`)}</span>
             <div className="assistant-controls">
               {tools.map((tool) => (
-                <button key={tool} type="button" aria-pressed={mode === tool} onClick={() => setMode(tool)}>{tr(toolLabels[tool] ?? `assistant:task_${tool}`)}</button>
+                <button key={tool} type="button" aria-pressed={mode === tool} onClick={() => setMode(tool)}>{tr(assistantToolLabel(tool))}</button>
               ))}
             </div>
           </div>
         ))}
       </div>
-      {assistantTextTasks.map((task) => <div key={`${task}:${user?.site || 'offline'}:${user?.id || 'local'}`} hidden={mode !== task}>{task === 'summary' ? <SummaryWorkspace user={user} /> : isTicketAiTask(task) ? <TicketWorkWorkspace task={task} user={user} issues={issues} active={mode === task} /> : <AiTextWorkspace task={task} />}</div>)}
+      {assistantTextTasks.map((task) => <div key={`${task}:${user?.site || 'offline'}:${user?.id || 'local'}`} hidden={mode !== task}>{task === 'summary' ? <SummaryWorkspace user={user} /> : isTicketAiTask(task) ? <TicketWorkWorkspace task={task} user={user} issues={issues} active={mode === task} request={request?.tool === task ? request : undefined} /> : <AiTextWorkspace task={task} />}</div>)}
       {mode === 'application-log' && <ApplicationLogWorkspace key={user?.scope ?? 'offline'} />}
       <div hidden={mode !== 'config'}><ConfigGenerator key={`${user?.site || 'offline'}:${user?.id || 'local'}`} user={user} issues={issues} /></div>
       <div hidden={mode !== 'comment'}>

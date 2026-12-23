@@ -40,11 +40,16 @@ function draft(task: TicketAiTask) {
               kind: "fact",
               sources: ["ticket"],
             },
-            {
-              text: "Confirm the validation rules.",
-              kind: "question",
-              sources: [],
-            },
+            // Every item of an answer cites a source, so it cannot hold an open question.
+            ...(task === "ticket-question"
+              ? []
+              : [
+                  {
+                    text: "Confirm the validation rules.",
+                    kind: "question",
+                    sources: [],
+                  },
+                ]),
           ],
     })),
   };

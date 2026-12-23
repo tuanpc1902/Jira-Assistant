@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addWeeklyAllocation,
+  moveWeeklyAllocation,
+  weeklySlots,
   weeklySuggestions,
   applyWeeklySuggestions,
   planningStart,
@@ -215,6 +217,43 @@ function weeklyFixture(): Plan {
     id, name: id, group: 'Core', week: [...defaultWeek], exceptions: {},
   })), allocations: [], milestones: [], remote: {}, dirty: [] };
 }
+
+test("only future free time is bookable and a slot must fit one person and the ticket dates", () => {
+  const plan = weeklyFixture();
+  const week = "2026-12-28", today = "2026-12-30";
+  plan.members[0].exceptions[today] = { minutes: 90, reason: "Leave" };
+  plan.members[1].exceptions[today] = { minutes: 45, reason: "Leave" };
+  plan.members[1].exceptions["2026-12-31"] = { minutes: 0, reason: "Leave" };
+  plan.allocations.push({ id: "x", issue: "TEST-1", member: "a", date: today, minutes: 90, note: "" });
+  const result = weeklyPlanningSummary(plan, [], week, "", "", today);
+  assert.equal(result.openMinutes, 45 + 480 + 960);
+  assert.equal(result.gap, result.openMinutes + 1920);
+  const limits = { due: "2026-12-31" };
+  assert.deepEqual(weeklySlots(result.days, today, limits).map((row) => [row.date, row.member.id, row.gap]),
+    [[today, "b", 45], ["2026-12-31", "a", 480]]);
+  assert.equal(weeklySlots(result.days, today, { start: "2027-01-01" }, "a").length, 1);
+  assert.equal(weeklySlots(result.days, today, { due: today }, "b", { date: "2026-12-31", minutes: 60 }).length, 0);
+  assert.equal(weeklyPlanningSummary(plan, [], week, "", "", "2027-01-05").openMinutes, 0);
+});
+
+test("moving a planned block preserves its identity, owner, duration and note and never edits past work", () => {
+  const week = "2026-12-14", today = "2026-12-15";
+  const plan = weeklyFixture();
+  const ticket = issue("TEST-1", 90, "2026-12-17", "a");
+  const source = { id: "old", issue: ticket.key, member: "a", date: today, minutes: 90, note: "Pair" };
+  plan.allocations.push(source, { ...source, id: "other", date: "2026-12-16", minutes: 420 });
+  plan.dirty = ["TEST-9"];
+  const moved = moveWeeklyAllocation(plan, source.id, "2026-12-17", week, today, ticket);
+  assert.deepEqual(moved.allocations, [{ ...source, date: "2026-12-17" }, plan.allocations[1]]);
+  assert.equal(plan.allocations[0].date, today);
+  assert.notEqual(moved.revision, plan.revision);
+  assert.deepEqual(moved.dirty, ["TEST-9", ticket.key]);
+  for (const date of [week, today, "2026-12-16", "2026-12-18", "2026-12-21"])
+    assert.throws(() => moveWeeklyAllocation(plan, "old", date, week, today, ticket), /weekly:/);
+  for (const patch of [{ category: "done" }, { key: "TEST-9" }, { start: "2026-12-18" }])
+    assert.throws(() => moveWeeklyAllocation(plan, "old", "2026-12-17", week, today, { ...ticket, ...patch }), /weekly:/);
+  assert.throws(() => moveWeeklyAllocation(plan, "old", "2026-12-17", week, "2026-12-16", ticket), /weekly:/);
+});
 
 test('weekly suggestions respect start, deadline, existing allocations and exclude other owners and parents', () => {
   const plan = weeklyFixture();

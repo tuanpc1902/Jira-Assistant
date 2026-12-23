@@ -6,11 +6,11 @@ import {
   type Plan,
 } from "../shared/capacity";
 import { planningRange, type selectCapacityData } from "./capacitySelectors";
+import { dateLabel, hours, weekdayLabel } from "./capacityUi";
 import { day } from "./model";
 import { Modal } from "./uiPrimitives";
 
 const c = (key: string) => tr("capacity:" + key);
-const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))}h`;
 
 export function CapacityAssistDialog({
   plan,
@@ -101,7 +101,7 @@ export function CapacityAssistDialog({
           </p>
         )}
         <p>{c("scheduleAssistIntro")}</p>
-        <form className="cp-schedule-assist" onSubmit={check}>
+        <form className="cp-form-grid" onSubmit={check}>
           <label>
             {c("from")}
             <input
@@ -127,7 +127,7 @@ export function CapacityAssistDialog({
               }}
             />
           </label>
-          <label className="cp-checkbox">
+          <label className="cp-checkbox cp-span">
             <input
               type="checkbox"
               checked={allowReassignment}
@@ -138,7 +138,10 @@ export function CapacityAssistDialog({
             />
             {c("allowReassignment")}
           </label>
-          <button disabled={busy || blocked || !plan.members.length}>
+          <button
+            className="cp-span"
+            disabled={busy || blocked || !plan.members.length}
+          >
             {c("previewSchedule")}
           </button>
         </form>
@@ -160,19 +163,28 @@ export function CapacityAssistDialog({
                   .join(", ")}
               </p>
             )}
-            <div className="cp-schedule-preview-list">
-              {preview.suggestions.map((item, index) => (
-                <div key={`${item.issue}-${item.member}-${item.date}-${index}`}>
-                  <strong>{item.issue}</strong>
-                  <span>{item.date}</span>
-                  <span>
-                    {plan.members.find((member) => member.id === item.member)
-                      ?.name || item.member}
-                  </span>
-                  <b>{hours(item.minutes)}</b>
-                </div>
-              ))}
-            </div>
+            {!!preview.suggestions.length && (
+              <ul className="cp-setting-list">
+                {preview.suggestions.map((item, index) => (
+                  <li
+                    key={`${item.issue}-${item.member}-${item.date}-${index}`}
+                  >
+                    <span>
+                      <strong>{item.issue}</strong>
+                      <small>
+                        {plan.members.find(
+                          (member) => member.id === item.member,
+                        )?.name || item.member}
+                      </small>
+                    </span>
+                    <span className="muted">
+                      {weekdayLabel(item.date)} {dateLabel(item.date, week)}
+                    </span>
+                    <b>{hours(item.minutes)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
       </div>

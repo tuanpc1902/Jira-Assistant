@@ -68,13 +68,22 @@ Giữ nguyên các thay đổi Flag/Config và `.idea` có sẵn trong working t
 
 ## Bộ công cụ xử lý ticket — 2026-12-21
 
-Đã thêm ba tác vụ độc lập có nút mở trong AI Assistant:
+Các tác vụ độc lập có nút mở trong AI Assistant:
 
 | Task ID | Kết quả có cấu trúc |
 | --- | --- |
 | `ticket-analysis` | `requirements`, `questions`, `risks`: yêu cầu/AC, điểm thiếu/mâu thuẫn, câu hỏi và rủi ro |
 | `ticket-plan` | `steps`, `dependencies`, `verification`: thứ tự thực hiện, điều kiện/phụ thuộc và checklist kiểm tra đề xuất |
 | `ticket-reply` | `reply`, `questions`, `cautions`: nội dung phản hồi, câu hỏi và lưu ý trước gửi |
+| `ticket-question` (thêm 2026-12-23) | `answer`, `gaps`: câu trả lời có dẫn nguồn và phần nguồn không nói tới |
+
+**Hỏi đáp về ticket** dùng cùng nguồn, giới hạn và bước xác nhận với ba tác vụ trên, có thêm các quy tắc:
+
+- Mọi ý trong `answer` phải dẫn nguồn, nếu không cả phản hồi bị từ chối. Nguồn không trả lời được thì `answer` rỗng. `gaps` được nhắc lại mã/tên có trong câu hỏi.
+- Mỗi câu hỏi là một lần gửi độc lập; câu trả lời trước chỉ nằm trên màn hình, không gửi lại cho AI. Đổi ticket thì xóa.
+- Kết quả chỉ xem và sao chép, không sửa tại chỗ; mỗi nguồn được dẫn mở ra xem nguyên văn đã gửi.
+
+Áp dụng cho cả bốn tác vụ: nút tải bình luận cũ hơn (mỗi lần 20), và ô **Gửi kèm tên người viết bình luận**, mặc định tắt. Ticket có thể mở sẵn từ nút **Hỏi AI** trong hộp thoại ticket, từ **Chờ phản hồi** và từ bảng lệnh Ctrl+K (`AssistantRequest` trong `src/assistantTools.ts`). Mở sẵn chỉ đọc Jira, không gửi gì cho AI.
 
 ### Nguồn và thao tác
 

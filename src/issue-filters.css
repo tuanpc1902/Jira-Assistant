@@ -9,6 +9,9 @@
 .filter-multi-panel ul { display: grid; max-height: 240px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .filter-multi-panel li label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 4px; border-radius: 6px; font-size: 13px; font-weight: 400; cursor: pointer; }
 .filter-multi-panel li label:hover { background: var(--surface-muted); }
+.filter-multi-panel li > button { display: block; width: 100%; min-height: 32px; margin: 0; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 13px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.filter-multi-panel li > button:hover { background: var(--surface-muted); }
+.filter-multi-panel li > button[aria-pressed="true"] { background: var(--accent-soft); font-weight: 600; }
 .filter-multi-panel li input { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; }
 .filter-multi-panel li span { min-width: 0; overflow-wrap: anywhere; }
 .filter-multi-actions { display: flex; flex-wrap: wrap; gap: 6px; }

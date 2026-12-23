@@ -136,6 +136,7 @@
   "task_jql": "Draft JQL",
   "task_handoff": "Handoff",
   "task_release": "Release notes",
+  "task_ticket-question": "Ask about a ticket",
   "textSource": "Source text",
   "textSourceHint": "Only the text you enter is previewed and sent after approval. Review evidence and unknowns in the result.",
   "summaryTicket": "Ticket",

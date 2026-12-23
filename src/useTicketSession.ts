@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { tr } from "./i18n";
-import type { CommentPage, Field, Options } from "../shared/tickets";
+import type { Comment, CommentPage, Field, Options } from "../shared/tickets";
 import { type Issue, type User, api, errorText } from "./model";
 import { bugRootCauseField, causeFromJiraOption, containsFsLink, fsLink, fsRequired, type CauseKey } from "./bugTriage";
 import { fsComment } from "./BugTriagePanel";
@@ -23,7 +23,8 @@ export function useTicketSession({
 }: {
   user: User;
   ticket: string;
-  changed: (issue: Issue) => void;
+  /** Called after every accepted write. `comments` are the newest ones, or undefined when Jira did not return them. */
+  changed: (issue: Issue, comments?: Comment[]) => void;
   onNotice: (message: string, tone: "success" | "error") => void;
 }) {
   const [data, setData] = useState<Detail>();
@@ -69,7 +70,7 @@ export function useTicketSession({
     const loaded = await load();
     show(loaded);
     setOutdated(false);
-    changed(loaded.info);
+    changed(loaded.info, loaded.options.unavailable.includes("comments") ? undefined : loaded.options.comments);
   }
   function reload() {
     fail("");

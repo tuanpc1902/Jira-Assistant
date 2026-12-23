@@ -1,0 +1,37 @@
+/* Quick log: the typed lines appear on a rail of the day, between the hours that are already taken. */
+dialog:has(.quick-log) { width: min(940px, calc(var(--ui-viewport-width, 100vw) - 24px)); }
+.quick-log { container: quick-log / inline-size; }
+.quick-log-input { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.quick-log-input > label, .quick-log-input .fields label { margin: 0; }
+.quick-log-input > p { margin: 0; }
+.quick-log textarea { field-sizing: content; height: auto; min-height: 8.5rem; max-height: 20rem; margin-bottom: 0; line-height: 1.6; resize: vertical; }
+.quick-log-tickets { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.quick-log-tickets:empty { display: none; }
+.quick-log-tickets button { gap: 6px; min-width: 0; max-width: 100%; min-height: 32px; padding: 4px 10px; font-size: 12px; }
+.quick-log-tickets span { overflow: hidden; color: var(--text-muted); font-weight: 420; text-overflow: ellipsis; }
+.quick-log-empty { align-self: center; margin: 0; padding: 12px; text-align: center; }
+.quick-log-day { display: grid; align-content: start; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.quick-log-day li { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; }
+.quick-log-day li > * { padding-block: 8px; }
+.quick-log-time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.quick-log-work { display: grid; gap: 3px; min-width: 0; padding-inline-start: 14px; border-inline-start: 3px solid var(--accent); overflow-wrap: anywhere; }
+.quick-log-work > * { min-width: 0; margin: 0; }
+.quick-log-work button { justify-self: start; min-height: 30px; padding: 3px 10px; font-size: 12px; }
+.quick-log-day b { font-variant-numeric: tabular-nums; }
+.quick-log-day .is-taken { color: var(--text-muted); }
+.quick-log-day .is-taken > * { padding-block: 5px; }
+.quick-log-day .is-taken .quick-log-work { border-color: var(--border); }
+.quick-log-day .is-unfinished .quick-log-work { border-inline-start-style: dotted; border-color: var(--text-muted); }
+.quick-log .quick-log-summary { flex: 1 1 12rem; margin: 0; padding: 0; background: none; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+/* Side by side, the text stays in view while the day beside it scrolls. */
+@container quick-log (min-width: 700px) {
+  .modal-content > .quick-log > .modal-scroll-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; }
+  .quick-log-input { position: sticky; top: 0; align-self: start; }
+}
+@container quick-log (max-width: 480px) {
+  .quick-log-tickets span { display: none; }
+  .quick-log-day li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding-block: 7px; }
+  .quick-log-day li > * { padding-block: 0; }
+  .quick-log-time { grid-column: 1 / -1; }
+  .quick-log .quick-log-summary { flex-basis: 100%; }
+}

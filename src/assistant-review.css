@@ -512,3 +512,16 @@ dialog:has(.assistant-ai-name-dialog) > .modal-actions > button { min-width: 0; 
 @container comment-review (max-width: 520px) {
   .assistant-ai-review-options { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A ticket question and its answer. Each cited source opens under the sentence it supports. */
+.ticket-answer { max-width: 78ch; padding-top: 18px; border-top: 1px solid var(--border); }
+.ticket-answer h3 { margin: 0; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.ticket-answer h3:focus { outline: 0; }
+.ticket-answer h4 { margin: 4px 0 0; font-size: 13px; }
+.ticket-answer :is(p, ul) { margin: 0; line-height: 1.6; }
+.ticket-answer ul { padding-inline-start: 20px; }
+.ticket-answer .muted { font-size: 12px; }
+.ticket-answer-part { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.ticket-answer details { min-width: 0; max-width: 100%; font-size: 12px; }
+.ticket-answer summary { color: var(--link); cursor: pointer; }
+.ticket-answer blockquote { max-height: 260px; margin: 6px 0 4px; padding: 8px 12px; overflow: auto; border-inline-start: 3px solid var(--border); background: var(--surface-muted); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }

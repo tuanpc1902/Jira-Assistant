@@ -21,9 +21,9 @@
   "screen2Step2": "Select a date in the table header to open that day in Worklog. Draft hours are labeled and excluded from logged totals.",
   "screen2Step3": "Use Export CSV in the top bar to download the current week's timesheet.",
   "screen2Note": "The timesheet separates local drafts from logged work; CSV includes a status column for each row.",
-  "screen3Step1": "Choose Day, Workweek, or Week. Use Agenda to read worklogs by day. Open Filters to pick a suggested issue, search by key, title, or note, or choose a status. The Filters button shows how many filters are active when the panel is closed.",
+  "screen3Step1": "Choose Day, Workweek, or Week. Use Agenda to read worklogs by day. Click the search box to pick an issue logged this week, or type a key, title, or note. The box next to it filters by status.",
   "screen3Step2": "Open Calendar settings to set your target and working hours. Use Working hours only to shorten the timeline. Daily totals separate logged time and drafts, and filtered totals cover the days in view.",
-  "screen3Step3": "Use Add worklog, drag over a time range, or choose a gap to open the editor. Check overlap warnings before saving a draft or sending it to Jira.",
+  "screen3Step3": "Use Log work, drag over a time range, or choose a gap to open the editor. Check overlap warnings before saving a draft or sending it to Jira.",
   "screen3Note": "Overnight worklogs count toward their start date. The Capacity comparison uses allocations for the member whose ID matches your Jira account.",
   "screen4Step1": "In Time, choose a period to review your totals, trends, and worklog details or export CSV.",
   "screen4Step2": "Open Review to check findings, reconcile Jira worklogs, or review a timesheet packet for the same period.",
@@ -60,5 +60,9 @@
   "screen12Step1": "Choose a week and team to review capacity, allocated hours, overloaded people, and issues needing a decision.",
   "screen12Step2": "Select Plan issue to choose a person, date, and hours. The allocation is saved locally and waits to sync.",
   "screen12Step3": "Record meeting goals, decisions, and blockers. Open Work or Schedule for detailed planning.",
-  "screen12Note": "The decision list uses the saved Capacity catalog. Reload the Jira scope in Capacity if the catalog is old or truncated."
+  "screen12Note": "The decision list uses the saved Capacity catalog. Reload the Jira scope in Capacity if the catalog is old or truncated.",
+  "screen13Step1": "Choose a period and select Load comments. The app reads the latest comments of up to 40 issues that you are assigned to, reported or watch.",
+  "screen13Step2": "Waiting for you lists comments that mention you, follow your own comment, or were written on an issue assigned to you. You are waiting for lists what you asked for that has no reply yet.",
+  "screen13Step3": "Open the issue to reply, or select Draft a reply with AI for a first version. Mark as handled hides an issue until it gets a new comment.",
+  "screen13Note": "The list follows fixed rules and does not use AI. Only the 20 newest comments of each issue are considered, and a comment that mentions only other people does not count as waiting for you."
 }

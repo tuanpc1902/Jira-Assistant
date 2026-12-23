@@ -1,6 +1,7 @@
-import { CatalogTicketInput } from './IssuePicker';
 import {
+  useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -10,17 +11,21 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Database,
   Download,
+  GitCompareArrows,
+  ListFilter,
+  LoaderCircle,
   Plus,
   RefreshCw,
+  Search,
   Upload,
   Users,
 } from 'lucide-react';
-import { tr } from './i18n';
+import { language, tr } from './i18n';
 import { api, day, local, monday, type Issue, type User } from './model';
-import { Modal } from './uiPrimitives';
-import { DevTeamFields } from './DevTeamFields';
-import { addDevTeamToJql, emptyDevTeamFilter, validDevTeamFilter, type DevTeamFilter } from './jqlBuilder';
+import type { ToastTone } from './Toasts';
+import { addDevTeamToJql, emptyDevTeamFilter, splitDevTeamFromJql, validDevTeamFilter, type DevTeamFilter } from './jqlBuilder';
 import type { CapacityDevTeams } from '../shared/capacityJira';
 import {
   available,
@@ -37,11 +42,17 @@ import {
   type RemotePlan,
   type SharedCalendar,
 } from '../shared/capacity';
-import { selectCapacityData, type ActualComparison } from './capacitySelectors';
-import { issueKey, readBackup, readCatalogMeta, validSavedFilters, type Backup, type CatalogMeta, type SavedFilter } from './capacityPersistence';
+import { allocationStart, selectCapacityData, type ActualComparison } from './capacitySelectors';
+import { issueKey, readBackup, readCatalogMeta, saveCatalog, validSavedFilters, type Backup, type CatalogMeta, type SavedFilter } from './capacityPersistence';
+import { ConfirmDialog, dayLabel, hours, weekdayLabel, weekLabel } from './capacityUi';
 import { CapacityWorkView } from './CapacityWorkView';
 import { CapacityUnplanned } from './CapacityUnplanned';
 import { CapacitySummary } from './CapacitySummary';
+import { CapacityComparison } from './CapacityComparison';
+import { CapacitySourcePanel, type ScopeChoices } from './CapacitySourcePanel';
+import { assigneeMe, assigneeNone, defaultJql, readScopeJql, statusDone, statusOpen, teamKey } from './capacityScope';
+import { useScopeChoices } from './useScopeChoices';
+import { activeTicketFilters, CapacityTicketFilters, FilterOptions, noTicketFilter, type TicketFilter } from './CapacityTicketFilters';
 import { CapacityFit } from './CapacityFit';
 import { CapacityMemberDialog } from './CapacityMemberDialog';
 import { CapacityAssistDialog } from './CapacityAssistDialog';
@@ -50,11 +61,10 @@ import { CapacitySettingsDialog } from './CapacitySettingsDialog';
 import { CapacityAllocationDialog, type Draft } from './CapacityAllocationDialog';
 import { CapacityPeopleView } from './CapacityPeopleView';
 import { CapacityHeatmapView } from './CapacityHeatmapView';
-import { CapacityScheduleView } from './CapacityScheduleView';
+import { CapacityScheduleView, type ScheduleMode, type ScheduleTarget } from './CapacityScheduleView';
 import './capacity.css';
 
 const c = (key: string) => tr('capacity:' + key);
-const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))}h`;
 const uid = () => crypto.randomUUID();
 const message = (e: unknown) =>
   e instanceof Error
@@ -84,13 +94,15 @@ const mark = (plan: Plan, keys: string[]): Plan => ({
   ...plan,
   dirty: [...new Set([...plan.dirty, ...keys])],
 });
-const defaultJql = 'statusCategory != Done ORDER BY updated DESC';
+const teamListStatus = (result: CapacityDevTeams | null) =>
+  !result ? 'devTeamFieldMissing' : result.truncated ? 'devTeamSampleLimited' : '';
 export function CapacityPlanner({
   user,
   recentIssues,
   openIssue,
   view,
   onViewChange,
+  notify,
   focusActualComparison = false,
 }: {
   user: User | null;
@@ -98,6 +110,7 @@ export function CapacityPlanner({
   openIssue: (key: string) => void;
   view: 'people' | 'work' | 'heatmap' | 'schedule';
   onViewChange: (view: 'people' | 'work' | 'heatmap' | 'schedule') => void;
+  notify: (message: string, tone: ToastTone) => void;
   focusActualComparison?: boolean;
 }) {
   const site = user?.site || 'offline';
@@ -127,7 +140,7 @@ export function CapacityPlanner({
     return blank();
   });
   const latest = useRef(plan);
-  const [issues, setIssues] = useState<CapacityIssue[]>(() => {
+  const [cachedIssues] = useState<CapacityIssue[] | null>(() => {
     try {
       const cached = JSON.parse(
         localStorage.getItem(storageKey + ':catalog') || 'null',
@@ -137,6 +150,10 @@ export function CapacityPlanner({
     } catch {
       /* Fall back to current issue list. */
     }
+    return null;
+  });
+  const [issues, setIssues] = useState<CapacityIssue[]>(() => {
+    if (cachedIssues) return cachedIssues;
     return recentIssues.map((i) => ({
       ...i,
       project: i.key.split('-')[0],
@@ -159,12 +176,9 @@ export function CapacityPlanner({
   useEffect(() => { try { localStorage.setItem(weekStorageKey, week); } catch { /* Keep session week. */ } }, [weekStorageKey, week]);
   const [group, setGroup] = useState(() =>
     localStorage.getItem(groupStorageKey) ?? plan.members.find((m) => m.id === user?.id)?.group ?? '',
-  ),
-    [search, setSearch] = useState(''),
-    [project, setProject] = useState(''),
-    [version, setVersion] = useState(''),
-    [parent, setParent] = useState(''),
-    [query, setQuery] = useState('');
+  );
+  const [search, setSearch] = useState('');
+  const [ticketFilter, setTicketFilter] = useState<TicketFilter>(noTicketFilter);
   useEffect(() => { try { localStorage.setItem(groupStorageKey, group); } catch { /* Keep session group. */ } }, [groupStorageKey, group]);
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>(() => {
     try {
@@ -175,22 +189,41 @@ export function CapacityPlanner({
   const [filterName, setFilterName] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('');
   const [overOnly, setOverOnly] = useState(false),
-    [statusMode, setStatusMode] = useState<'all' | 'open' | 'done'>('all'),
-    [includeUnassigned, setIncludeUnassigned] = useState(false),
-    [deliveredOnly, setDeliveredOnly] = useState(false);
+    [includeUnassigned, setIncludeUnassigned] = useState(false);
   const [unit, setUnit] = useState('percent');
-  const [zoom, setZoom] = useState(190);
+  // Extra width per working day on top of the width that fits the page.
+  const [zoom, setZoom] = useState(0);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
-  const [jql, setJql] = useState(defaultJql);
-  const [catalogMeta, setCatalogMeta] = useState<CatalogMeta>(() => readCatalogMeta(localStorage.getItem(storageKey + ':catalog-meta')));
+  const [scheduleTarget, setScheduleTarget] = useState<ScheduleTarget | null>(null);
+  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('plan');
+  const clearScheduleTarget = useCallback(() => setScheduleTarget(null), []);
+  const [catalogMeta, setCatalogMeta] = useState<CatalogMeta>(() =>
+    // Without its catalog, a stored query would describe the fallback list.
+    readCatalogMeta(cachedIssues && localStorage.getItem(storageKey + ':catalog-meta')));
   const loadedQuery = catalogMeta.query;
-  const loadedAt = catalogMeta.at;
-  const [devTeam, setDevTeam] = useState(emptyDevTeamFilter);
+  // The form opens on the scope that is loaded, so a custom JQL is not reported as waiting to load.
+  // The team goes back to its own field: inside the JQL, choosing a preset would silently drop it.
+  const [loadedForm] = useState(() => catalogMeta.source !== 'jira-full'
+    ? { jql: defaultJql, devTeam: emptyDevTeamFilter }
+    : splitDevTeamFromJql(loadedQuery) ?? { jql: loadedQuery, devTeam: emptyDevTeamFilter });
+  const [jql, setJql] = useState(loadedForm.jql);
+  const catalogRef = useRef(catalogMeta);
+  const panelId = useId();
+  // Someone who has not loaded anything yet starts with the choice of what to load.
+  const [panel, setPanel] = useState<'tickets' | 'source' | null>(user && catalogMeta.source === 'local' ? 'source' : null);
+  const sourceToggle = useRef<HTMLButtonElement>(null);
+  // Set when loading closes the source panel; the button can take focus once the controls are enabled again.
+  const focusSource = useRef(false);
+  useEffect(() => {
+    if (busy || !focusSource.current) return;
+    focusSource.current = false;
+    sourceToggle.current?.focus();
+  }, [busy]);
+  const [devTeam, setDevTeam] = useState(loadedForm.devTeam);
   const [myDevTeams, setMyDevTeams] = useState<CapacityDevTeams | null>(null);
-  const devTeamFields = myDevTeams?.fields ?? [];
-  const selectedDevTeamField = devTeamFields.find(field => field.fieldId === devTeam.fieldId);
-  const selectedAtlassianTeamField = !!selectedDevTeamField && myDevTeams?.atlassianTeamFieldIds?.includes(selectedDevTeamField.fieldId) === true;
+  // Detection may fill in the team, so loading waits for it until the user edits the scope.
   const [detectingDevTeam, setDetectingDevTeam] = useState(!!user);
+  const [loadingTeams, setLoadingTeams] = useState(!!user);
   const [devTeamStatus, setDevTeamStatus] = useState('');
   const devTeamEdited = useRef(false);
   const scope = user?.scope;
@@ -198,63 +231,115 @@ export function CapacityPlanner({
     if (!scope) return;
     let active = true;
     setDetectingDevTeam(true);
+    setLoadingTeams(true);
+    // Only a catalog the user has not chosen may be filled in here. A scope loaded from Jira or
+    // restored from a backup stays until the user loads another one.
+    const chosenCatalog = () => ['jira-full', 'backup'].includes(catalogRef.current.source);
     async function detectTeam() {
       try {
         const result = await api<CapacityDevTeams | null>('capacity', { scope, action: 'myDevTeams' });
-        if (!active || devTeamEdited.current) return;
+        if (!active) return;
         setMyDevTeams(result);
-        if (!result) {
-          setDevTeamStatus('devTeamFieldMissing');
-          return;
-        }
-        if (!result?.defaultValue) {
-          setDevTeamStatus(result?.truncated ? 'devTeamSampleLimited' : 'devTeamChoose');
-          if (result?.fieldId) setDevTeam({ value: '', fieldId: result.fieldId, operator: result.operator });
+        setLoadingTeams(false);
+        setDevTeamStatus(teamListStatus(result));
+        if (devTeamEdited.current || !result) return;
+        if (!result.defaultValue) {
+          if (result.fieldId && !loadedForm.devTeam.value) setDevTeam({ value: '', fieldId: result.fieldId, operator: result.operator });
           return;
         }
         const filter = { value: result.defaultValue, fieldId: result.fieldId, operator: result.operator };
+        const teamJql = addDevTeamToJql(defaultJql, filter);
+        if (chosenCatalog()) {
+          // The loaded scope is unchanged; a scope without a team only gets the field preselected.
+          if (!loadedForm.devTeam.value) setDevTeam({ ...filter, value: '' });
+          return;
+        }
         setDevTeam(filter);
-        const project = await api<CapacityResult>('capacity', {
-          scope, action: 'load', jql: addDevTeamToJql(defaultJql, filter), catalogOnly: true,
-        });
-        if (!active || devTeamEdited.current) return;
+        const project = await api<CapacityResult>('capacity', { scope, action: 'load', jql: teamJql, catalogOnly: true });
+        if (!active || devTeamEdited.current || chosenCatalog()) return;
         setIssues(project.issues);
-        setCatalogMeta({ source: 'jira-metadata', query: addDevTeamToJql(defaultJql, filter), at: new Date().toISOString(), more: project.more });
-        setDevTeamStatus(project.more ? 'truncated' : 'devTeamDetected');
+        setCatalogMeta({ source: 'jira-metadata', query: teamJql, at: new Date().toISOString(), more: project.more });
       } catch {
-        if (active && !devTeamEdited.current) setDevTeamStatus('devTeamUnavailable');
+        if (active) setDevTeamStatus('devTeamUnavailable');
       } finally {
-        if (active) setDetectingDevTeam(false);
+        if (active) {
+          setDetectingDevTeam(false);
+          setLoadingTeams(false);
+        }
       }
     }
     void detectTeam();
     return () => { active = false; };
-  }, [scope]);
+  }, [scope, loadedForm]);
 
   function changeDevTeam(value: DevTeamFilter) {
     devTeamEdited.current = true;
     setDevTeam(value);
-    setDevTeamStatus('');
     setDetectingDevTeam(false);
   }
+  function changeJql(value: string) {
+    changeDevTeam(devTeam);
+    setJql(value);
+  }
   async function refreshDevTeams() {
-    if (!user || busy || blocked || detectingDevTeam) return;
-    setDetectingDevTeam(true);
+    if (!user || busy || blocked || loadingTeams) return;
+    setLoadingTeams(true);
     setDevTeamStatus('');
     try {
       const result = await api<CapacityDevTeams | null>('capacity', { scope: user.scope, action: 'myDevTeams' });
       setMyDevTeams(result);
-      setDevTeamStatus(result ? (result.truncated ? 'devTeamSampleLimited' : 'devTeamOptionsSynced') : 'devTeamFieldMissing');
+      setDevTeamStatus(teamListStatus(result));
     } catch {
       setDevTeamStatus('devTeamUnavailable');
     } finally {
-      setDetectingDevTeam(false);
+      setLoadingTeams(false);
     }
   }
   const teamConfigured = !!devTeam.value.trim();
   const teamQuery = addDevTeamToJql(jql, devTeam);
-  const queryValid = !!teamQuery.trim() && teamQuery.length <= 4000 &&
-    (!teamConfigured || (validDevTeamFilter(devTeam) && (!myDevTeams || myDevTeams.fields.length <= 1 || !!devTeam.fieldId)));
+  // Jira refuses a search without any condition.
+  const scopeProblem = !teamQuery.replace(/^\s*order\s+by\b[^]*$/i, '').trim() ? 'scopeEmpty'
+    : teamQuery.length > 4000 ? 'scopeTooLong'
+      : teamConfigured && (!validDevTeamFilter(devTeam) || ((myDevTeams?.fields.length ?? 0) > 1 && !devTeam.fieldId)) ? 'scopeTeamAgain' : '';
+  const queryValid = !scopeProblem;
+  const siteChoices = useScopeChoices(scope, panel === 'source');
+  const people = useMemo(() => new Map([
+    ...siteChoices.found.map((row) => [row.id, row.name] as const),
+    ...issues.flatMap((issue) => (issue.assignee ? [[issue.assignee.id, issue.assignee.name] as const] : [])),
+    ...plan.members.map((row) => [row.id, row.name] as const),
+  ]), [siteChoices.found, issues, plan.members]);
+  const teams = (myDevTeams?.fields ?? []).flatMap((field, _, all) => field.teams.map((row) => ({
+    team: { value: row.value, fieldId: field.fieldId, operator: field.operator },
+    value: teamKey({ value: row.value, fieldId: field.fieldId }),
+    label: all.filter((other) => other.teams.length).length > 1 ? `${row.label} · ${field.name}` : row.label,
+  }))).sort((a, b) => a.label.localeCompare(b.label, language));
+  if (teamConfigured && !teams.some((row) => row.value === teamKey(devTeam)))
+    teams.unshift({ team: devTeam, value: teamKey(devTeam), label: devTeam.value });
+  const siteOptions = siteChoices.data;
+  const choices: ScopeChoices = {
+    projects: siteOptions?.projects.map((row) => ({ value: row.key, label: `${row.name} (${row.key})` }))
+      ?? [...new Set(issues.map((issue) => issue.project))].sort().map((value) => ({ value, label: value })),
+    statuses: (siteOptions?.statuses ?? [...new Set(issues.map((issue) => issue.status))].filter(Boolean)).map((value) => ({ value, label: value })),
+    people: [...people].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, language)),
+    teams,
+    loading: siteChoices.loading, loadingTeams, error: siteChoices.error, unavailable: siteOptions?.unavailable ?? [],
+    findPeople: siteChoices.findPeople,
+    refresh: () => { siteChoices.read(); void refreshDevTeams(); },
+  };
+  // The loaded scope in words; a JQL the pickers cannot show stays as JQL.
+  const loadedLabel = useMemo(() => {
+    const split = splitDevTeamFromJql(loadedQuery) ?? { jql: loadedQuery, devTeam: emptyDevTeamFilter };
+    const fields = readScopeJql(split.jql);
+    if (!fields) return loadedQuery;
+    const team = myDevTeams?.fields.find((row) => row.fieldId === split.devTeam.fieldId)?.teams.find((row) => row.value === split.devTeam.value)?.label ?? split.devTeam.value;
+    const statuses: Record<string, string> = { [statusOpen]: c('statusOpen'), [statusDone]: c('statusDone') };
+    const names: Record<string, string> = { [assigneeMe]: user?.name ?? '', [assigneeNone]: tr('ticket:unassigned') };
+    return [
+      fields.projects.join(', '), team,
+      fields.statuses.map((value) => statuses[value] ?? value).join(', '),
+      fields.assignees.map((id) => names[id] ?? people.get(id) ?? id).join(', '),
+    ].filter(Boolean).join(' · ');
+  }, [loadedQuery, myDevTeams, people, user?.name]);
   const sourcePending = !!user && (catalogMeta.source !== 'jira-full' || loadedQuery !== teamQuery);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editor, setEditor] = useState<Member | null>(null);
@@ -277,7 +362,12 @@ export function CapacityPlanner({
   const [incoming, setIncoming] = useState<Backup | null>(null),
     [remoteKey, setRemoteKey] = useState('');
   const [assistOpen, setAssistOpen] = useState(false);
-  function commit(next: Plan) {
+  // The settings dialog shows its own notices; everywhere else they appear as toasts.
+  function inform(text: string, tone: ToastTone = 'success') {
+    setNotice(text);
+    if (text && !settings) notify(text, tone);
+  }
+  function commit(next: Plan, saved = c('saved')) {
     try {
       if (localStorage.getItem(storageKey) !== raw.current) {
         setBlocked(true);
@@ -290,7 +380,7 @@ export function CapacityPlanner({
       raw.current = value;
       latest.current = updated;
       setPlan(updated);
-      setNotice(c('saved'));
+      inform(saved);
       setError('');
       return true;
     } catch (e) {
@@ -325,32 +415,41 @@ export function CapacityPlanner({
     }
   }, []);
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey + ':catalog', JSON.stringify(issues));
-    } catch {
-      setError(c('storageError'));
-    }
-  }, [issues, storageKey]);
-  useEffect(() => {
-    try { localStorage.setItem(storageKey + ':catalog-meta', JSON.stringify(catalogMeta)); }
+    catalogRef.current = catalogMeta;
+    try { saveCatalog(localStorage, storageKey, issues, catalogMeta); }
     catch { setError(c('storageError')); }
-  }, [catalogMeta, storageKey]);
+  }, [issues, catalogMeta, storageKey]);
   const weekDays = useMemo(() => dates(week, shift(week, 6)), [week]);
   // Recomputed only when a filter, the plan or the catalog changes, not on every keystroke in a
   // dialog or toolbar field that does not affect the selection.
   const selection = useMemo(() => selectCapacityData({
     plan, issues, week, weekDays, loadedQuery, group, search, overOnly,
-    includeUnassigned, project, version, parent, statusMode, deliveredOnly, query, actualComparison,
+    includeUnassigned, ...ticketFilter, actualComparison,
   }), [plan, issues, week, weekDays, loadedQuery, group, search, overOnly,
-    includeUnassigned, project, version, parent, statusMode, deliveredOnly, query, actualComparison]);
-  const { issueMap, members, memberFilterActive, visibleIssues, rows, actualKeys, fullMemberRows, totalCapacity, totalBooked, unplanned, latePlanned, groups } = selection;
-  function addAllocation(issue = '', person = '', date = week) {
+    includeUnassigned, ticketFilter, actualComparison]);
+  const { issueMap, members, memberFilterActive, visibleIssues, unassignedOutside, rows, actualKeys, currentActual, fullMemberRows, idleDays, overloaded, totalCapacity, totalBooked, unplanned, latePlanned, groups } = selection;
+  const ticketFilterCount = activeTicketFilters(ticketFilter);
+  // Local edits kept while loading, next to what Jira holds for the same issues.
+  const conflicts = plan.dirty.filter((key) => Object.hasOwn(snapshot, key));
+  function clearFilters() {
+    setGroup('');
+    setSearch('');
+    setOverOnly(false);
+    setIncludeUnassigned(false);
+    setTicketFilter(noTicketFilter);
+    setSelectedFilter('');
+    setFilterName('');
+  }
+  function addAllocation(issue = '', person = '', date = '') {
     setError('');
+    // Someone else's issue may be assigned to a person outside the plan; the form then needs a choice.
+    const owner = plan.members.find((m) => m.id === person) ?? (person ? undefined : members[0] ?? plan.members[0]);
+    const start = date || allocationStart(owner, week, day(Date.now()));
     setDraft({
       issue,
-      member: person || plan.members[0]?.id || '',
-      date,
-      end: date,
+      member: owner?.id ?? '',
+      date: start,
+      end: start,
       minutes: 60,
       note: '',
       workingOnly: true,
@@ -377,8 +476,8 @@ export function CapacityPlanner({
           minutes: draft.minutes,
           note: draft.note,
         }));
-      if (!entries.length || (draft.id && entries.length !== 1))
-        throw Error('capacity:invalid');
+      if (!entries.length) throw Error('capacity:noWorkingDays');
+      if (draft.id && entries.length !== 1) throw Error('capacity:invalid');
       const old = plan.allocations.find((a) => a.id === draft.id);
       if (
         commit(
@@ -445,15 +544,15 @@ export function CapacityPlanner({
         if (!next.members.some((m) => m.id === a.member))
           next.members.push(member(a.member, a.member));
       setSnapshot(result.plans);
-      if (commit(next)) {
+      if (commit(next, c('loaded'))) {
         setIssues(result.issues);
         setCatalogMeta({ source: 'jira-full', query: teamQuery, at: new Date().toISOString(), more: result.more });
-        setError(
-          [
-            ...result.warnings.map((k) => tr(k)),
-            ...(result.more ? [c('truncated')] : []),
-          ].join(' '),
-        );
+        // A truncated result is reported next to the catalog it describes, for as long as it is in use.
+        setError(result.warnings.map((k) => tr(k)).join(' '));
+        if (panel === 'source') {
+          setPanel(null);
+          focusSource.current = true;
+        }
       }
     } catch (e) {
       setError(message(e));
@@ -493,7 +592,7 @@ export function CapacityPlanner({
       const value = await api<SharedCalendar | null>('capacity', { scope: user.scope, action: 'calendar-load', key });
       if (!value) {
         setIncomingCalendar(null);
-        setNotice(c('calendarMissing'));
+        inform(c('calendarMissing'), 'info');
       } else {
         setIncomingCalendar(value);
         setNotice('');
@@ -545,10 +644,8 @@ export function CapacityPlanner({
         expected: plan.sharedCalendarIssue === key ? plan.sharedCalendarRevision ?? null : null,
         value,
       });
-      if (commit({ ...plan, sharedCalendarIssue: key, sharedCalendarRevision: saved.revision })) {
+      if (commit({ ...plan, sharedCalendarIssue: key, sharedCalendarRevision: saved.revision }, c('calendarPublished')))
         setPublishConfirm(false);
-        setNotice(c('calendarPublished'));
-      }
     } catch (e) {
       setError(message(e));
     } finally {
@@ -580,7 +677,7 @@ export function CapacityPlanner({
             ...latest.current,
             remote: { ...latest.current.remote, [key]: saved.revision },
             dirty: latest.current.dirty.filter((k) => k !== key),
-          })
+          }, '')
         ) {
           failures.push(`${key}: ${c('storageError')}`);
           break;
@@ -591,7 +688,8 @@ export function CapacityPlanner({
     }
     setBusy(false);
     setSyncDialog(false);
-    setNotice(failures.length ? c('syncFailed') : c('syncDone'));
+    if (failures.length) inform(c('syncFailed'), 'warning');
+    else inform(c('syncDone'));
     setError(failures.join('\n'));
   }
   function exportPlan() {
@@ -633,6 +731,38 @@ export function CapacityPlanner({
       setBlocked(false);
     }
   }
+  function applyRemotePlan() {
+    const value = snapshot[remoteKey];
+    const allocations = plan.allocations
+      .filter((a) => a.issue !== remoteKey)
+      .concat(value?.allocations || []);
+    const next = {
+      ...plan,
+      allocations,
+      members: [...plan.members],
+      dirty: plan.dirty.filter((k) => k !== remoteKey),
+      remote: {
+        ...plan.remote,
+        [remoteKey]: value?.revision || null,
+      },
+    };
+    for (const a of allocations)
+      if (!next.members.some((m) => m.id === a.member))
+        next.members.push(member(a.member, a.member));
+    if (commit(next)) setRemoteKey('');
+  }
+  const allocationLabel = (a: Allocation) => [
+    plan.members.find((m) => m.id === a.member)?.name || a.member,
+    `${weekdayLabel(a.date)} ${dayLabel(a.date)}`,
+  ];
+  function deleteLabel() {
+    if (!confirmDelete) return '';
+    const { type, id } = confirmDelete;
+    if (type !== 'allocation')
+      return (type === 'member' ? plan.members : plan.milestones).find((item) => item.id === id)?.name;
+    const a = plan.allocations.find((row) => row.id === id);
+    return a && [a.issue, ...allocationLabel(a), hours(a.minutes)].join(' · ');
+  }
   function deleteItem() {
     if (!confirmDelete) return;
     const { type, id } = confirmDelete;
@@ -660,14 +790,14 @@ export function CapacityPlanner({
     const name = filterName.trim();
     if (!name || (teamConfigured && !validDevTeamFilter(devTeam))) return;
     const value: SavedFilter = {
-      id: selectedFilter || uid(), name, group, search, project, version,
-      parent, query, overOnly, doneOnly: statusMode === 'done', statusMode, includeUnassigned, deliveredOnly, jql, week,
+      id: selectedFilter || uid(), name, group, search, ...ticketFilter,
+      overOnly, doneOnly: ticketFilter.statusMode === 'done', includeUnassigned, jql, week,
       devTeam: teamConfigured ? devTeam : undefined,
     };
     setSavedFilters((items) => [value, ...items.filter((item) => item.id !== value.id)].slice(0, 50));
     setSelectedFilter(value.id);
     setFilterName(name);
-    setNotice(c('filterSaved'));
+    inform(c('filterSaved'));
   }
   function applySavedFilter(id: string) {
     setSelectedFilter(id);
@@ -675,70 +805,71 @@ export function CapacityPlanner({
     if (!value) return;
     setFilterName(value.name);
     if (value.week) setWeek(value.week);
-    setGroup(value.group); setSearch(value.search); setProject(value.project);
-    setVersion(value.version); setParent(value.parent); setQuery(value.query);
-    setOverOnly(value.overOnly); setStatusMode(value.statusMode ?? (value.doneOnly ? 'done' : 'all'));
-    setIncludeUnassigned(value.includeUnassigned === true); setDeliveredOnly(value.deliveredOnly === true); setJql(value.jql);
+    setGroup(value.group);
+    setSearch(value.search);
+    setOverOnly(value.overOnly);
+    setIncludeUnassigned(value.includeUnassigned === true);
+    setTicketFilter({
+      project: value.project, version: value.version, parent: value.parent, query: value.query,
+      statusMode: value.statusMode ?? (value.doneOnly ? 'done' : 'all'),
+      deliveredOnly: value.deliveredOnly === true,
+    });
+    setJql(value.jql);
     changeDevTeam(value.devTeam ?? emptyDevTeamFilter);
   }
-  const options = (items: string[], current = '') => (
-    <>
-      <option value="">{c('all')}</option>
-      {[...new Set([...items, current].filter(Boolean))].sort().map((v) => (
-        <option key={v}>{v}</option>
-      ))}
-    </>
-  );
+  function reloadLocal() {
+    try {
+      const value = localStorage.getItem(storageKey);
+      const parsed = JSON.parse(value || 'null');
+      if (!validPlan(parsed)) throw Error('capacity:invalid');
+      raw.current = value;
+      latest.current = parsed;
+      setPlan(parsed);
+      setSharedIssue(parsed.sharedCalendarIssue || '');
+      setBlocked(false);
+      setDraft(null);
+      setEditor(null);
+      setIncoming(null);
+      setError('');
+    } catch (e) {
+      setError(message(e));
+    }
+  }
   const errorNotice = error && (
     <p className="warn cp-message" role="alert">
       {error}
     </p>
   );
+  const inUse = catalogMeta.at &&
+    new Date(catalogMeta.at).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' });
+  const toggle = (name: 'tickets' | 'source') => setPanel(panel === name ? null : name);
+  const importField = (
+    <label className="cp-file">
+      {c('import')}
+      <input
+        type="file"
+        accept="application/json,.json"
+        onChange={(e) => {
+          void importPlan(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+    </label>
+  );
+  const loadButton = (
+    <button type="button" onClick={() => void loadJira()} disabled={busy || blocked || detectingDevTeam || !queryValid}>
+      <RefreshCw />{c('loadSource')}
+    </button>
+  );
   return (
     <div className="capacity-page" data-source-pending={sourcePending}>
-      {errorNotice}
-      {notice && (
-        <p className="cp-message" role="status">
-          {notice}
-        </p>
-      )}
-      {blocked && (
-        <button
-          onClick={() => {
-            try {
-              const value = localStorage.getItem(storageKey);
-              const parsed = JSON.parse(value || 'null');
-              if (!validPlan(parsed)) throw Error('capacity:invalid');
-              raw.current = value;
-              latest.current = parsed;
-              setPlan(parsed);
-              setSharedIssue(parsed.sharedCalendarIssue || '');
-              setBlocked(false);
-              setDraft(null);
-              setEditor(null);
-              setIncoming(null);
-              setError('');
-            } catch (e) {
-              setError(message(e));
-            }
-          }}
-        >
-          {c('reloadLocal')}
-        </button>
-      )}
-      {blocked && (
-        <label>
-          {c('import')}
-          <input
-            type="file"
-            accept="application/json,.json"
-            onChange={(e) => {
-              void importPlan(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-        </label>
-      )}
+      {blocked ? (
+        <section className="cp-blocked" role="alert">
+          <p>{error || c('storageConflict')}</p>
+          <button type="button" className="button-primary" onClick={reloadLocal}>{c('reloadLocal')}</button>
+          {importField}
+        </section>
+      ) : errorNotice}
       <fieldset className="cp-controls" disabled={busy || blocked}>
         <div className="cp-toolbar" ref={toolbar} tabIndex={-1}>
           <nav aria-label={c('views')}>
@@ -749,248 +880,189 @@ export function CapacityPlanner({
             ))}
           </nav>
           <div className="cp-actions">
-            <button type="button" disabled={!user || !plan.dirty.length} onClick={() => { setSelectedSync([...plan.dirty]); setSyncDialog(true); }}>
+            <button type="button" title={plan.dirty.length ? `${plan.dirty.length} ${c('localChanges')}` : c('planSynced')}
+              disabled={!user || !plan.dirty.length} onClick={() => { setSelectedSync([...plan.dirty]); setSyncDialog(true); }}>
               <Upload />{c('sync')} ({plan.dirty.length})
             </button>
-            <button onClick={() => { setNotice(''); setSettings(true); }}>
-              <Users />
-              {c('settings')}
+            <button type="button" className="cp-collapsible" title={c('settings')} aria-label={c('settings')} onClick={() => { setNotice(''); setSettings(true); }}>
+              <Users /><span>{c('settings')}</span>
             </button>
             <button ref={actualButton} type="button" onClick={() => void loadActualComparison()} disabled={!user || !actualKeys.length}>
-              <RefreshCw />
-              {c('planActual')}
+              <GitCompareArrows />{c('planActual')}
             </button>
-            <button onClick={exportPlan}>
+            <button type="button" className="icon" title={c('export')} aria-label={c('export')} onClick={exportPlan}>
               <Download />
-              {c('export')}
             </button>
-            <button
-              className="button-primary"
-              onClick={() => addAllocation()}
-              disabled={!plan.members.length}
-            >
-              <Plus />
-              {c('add')}
+            <button type="button" className="button-primary" onClick={() => addAllocation()} disabled={!plan.members.length}>
+              <Plus />{c('add')}
             </button>
           </div>
         </div>
-        <p className="cp-scope-status" role="status">
-          {c('catalogScope')}: {c(`catalog_${catalogMeta.source}`)} · {loadedQuery || c('catalogCached')} · {issues.length} {c('issues')} {loadedAt && `· ${new Date(loadedAt).toLocaleString()}`}
-          {catalogMeta.more && <strong> · {c('truncated')}</strong>}
-          {' · '}{plan.dirty.length ? `${plan.dirty.length} ${c('localChanges')}` : c('planSynced')}
-        </p>
-        {sourcePending && <div className="cp-scope-pending" role="alert">
-          <span>{c('scopePending')}</span><button type="button" onClick={() => void loadJira()} disabled={busy || blocked || detectingDevTeam || !queryValid}>{c('loadSource')}</button>
-        </div>}
-        {!user && <p className="muted">{c('connect')}</p>}
-        <h3 className="cp-filter-heading">{c('timeAndPeopleFilters')}</h3>
-        <div className="cp-filters">
-          <div className="cp-week">
-            <button
-              aria-label={tr('calendar:previous')}
-              onClick={() => setWeek(shift(week, -7))}
-            >
-              <ChevronLeft />
-            </button>
+        <div className="workspace-card cp-scope">
+          <div className="cp-scope-bar">
+            <div className="cp-week">
+              <button type="button" className="icon" title={tr('calendar:previous')} aria-label={tr('calendar:previous')} onClick={() => setWeek(shift(week, -7))}>
+                <ChevronLeft />
+              </button>
+              <label>
+                {c('week')}
+                <input type="date" required value={week} onChange={(e) => {
+                  if (validDate(e.target.value)) setWeek(monday(e.target.value));
+                }} />
+              </label>
+              <button type="button" className="icon" title={tr('calendar:next')} aria-label={tr('calendar:next')} onClick={() => setWeek(shift(week, 7))}>
+                <ChevronRight />
+              </button>
+              <button type="button" onClick={() => setWeek(monday(day(Date.now())))}>{c('today')}</button>
+            </div>
             <label>
-              {c('week')}
-              <input
-                type="date"
-                required
-                value={week}
-                onChange={(e) => {
-                  if (validDate(e.target.value))
-                    setWeek(monday(e.target.value));
-                }}
-              />
+              {c('group')}
+              <select aria-label={c('group')} value={group} onChange={(e) => setGroup(e.target.value)}>
+                <FilterOptions items={groups} current={group} />
+              </select>
             </label>
-            <button
-              aria-label={tr('calendar:next')}
-              onClick={() => setWeek(shift(week, 7))}
-            >
-              <ChevronRight />
-            </button>
-            <button onClick={() => setWeek(monday(day(Date.now())))}>
-              {c('today')}
-            </button>
+            <label>
+              {c('search')}
+              <span className="inputicon search">
+                <Search aria-hidden="true" />
+                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </span>
+            </label>
+            <label className="cp-checkbox">
+              <input type="checkbox" checked={overOnly} onChange={(e) => setOverOnly(e.target.checked)} />
+              {c('overOnly')}
+            </label>
           </div>
-          <label>
-            {c('group')}
-            <select
-              aria-label={c('group')}
-              value={group}
-              onChange={(e) => setGroup(e.target.value)}
-            >
-              {options(groups, group)}
-            </select>
-          </label>
-          <label>
-            {c('search')}
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
-          </label>
-          <label className="cp-checkbox">
-            <input
-              type="checkbox"
-              checked={overOnly}
-              onChange={(e) => setOverOnly(e.target.checked)}
-            />
-            {c('overOnly')}
-          </label>
-          {memberFilterActive && <label className="cp-checkbox"><input type="checkbox" checked={includeUnassigned} onChange={(e) => setIncludeUnassigned(e.target.checked)} />{c('includeUnassigned')}</label>}
+          <div className="cp-scope-foot">
+            <div className="cp-scope-info">
+              <p role="status">
+                <strong>{weekLabel(week)}</strong>
+                <span>{members.length}/{plan.members.length} {c('peopleCount')}</span>
+                <span>{visibleIssues.length}/{issues.length} {c('issues')}</span>
+                {unassignedOutside > 0 && (
+                  <span>
+                    {c(includeUnassigned ? 'unassignedShown' : 'unassignedHidden').replace('{n}', String(unassignedOutside))}{' '}
+                    <button type="button" className="plain" onClick={() => setIncludeUnassigned(!includeUnassigned)}>{c(includeUnassigned ? 'hide' : 'show')}</button>
+                  </span>
+                )}
+                {(memberFilterActive || ticketFilterCount > 0) && (
+                  <button type="button" className="plain" onClick={clearFilters}>{c('resetViewFilters')}</button>
+                )}
+              </p>
+              <div className="cp-scope-source">
+                <p title={loadedQuery || undefined}>
+                  {busy
+                    ? <span role="status"><LoaderCircle className="spin" aria-hidden="true" /> {c('loading')}</span>
+                    : <>{c(`catalog_${catalogMeta.source}`)}{inUse && ` · ${inUse}`}{loadedLabel && ` · ${loadedLabel}`}</>}
+                </p>
+                {user && !sourcePending && (
+                  <button type="button" className="icon" title={c('reload')} aria-label={c('reload')} onClick={() => void loadJira()}>
+                    <RefreshCw />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="cp-scope-actions">
+              <button type="button" aria-expanded={panel === 'tickets'} aria-controls={`${panelId}-tickets`} data-active={ticketFilterCount > 0} onClick={() => toggle('tickets')}>
+                <ListFilter />{c('ticketFilters')}{ticketFilterCount > 0 && ` (${ticketFilterCount})`}
+                <ChevronDown className="dropdown-chevron" aria-hidden="true" />
+              </button>
+              {user && (
+                <button ref={sourceToggle} type="button" aria-expanded={panel === 'source'} aria-controls={`${panelId}-source`} onClick={() => toggle('source')}>
+                  <Database />{c('jiraSourceFilters')}
+                  <ChevronDown className="dropdown-chevron" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+          {panel === 'tickets' && (
+            <CapacityTicketFilters id={`${panelId}-tickets`} issues={issues} filter={ticketFilter}
+              change={(patch) => setTicketFilter((current) => ({ ...current, ...patch }))}
+              deliveredStatuses={plan.deliveredStatuses ?? []}
+              saved={{
+                items: savedFilters, selected: selectedFilter, name: filterName,
+                canSave: !teamConfigured || validDevTeamFilter(devTeam),
+                apply: applySavedFilter, rename: setFilterName, save: saveFilter,
+                remove: () => {
+                  setSavedFilters((items) => items.filter((item) => item.id !== selectedFilter));
+                  setSelectedFilter('');
+                  setFilterName('');
+                },
+              }} />
+          )}
+          {panel === 'source' && user && (
+            <CapacitySourcePanel id={`${panelId}-source`} jql={jql} changeJql={changeJql} devTeam={devTeam} changeDevTeam={changeDevTeam}
+              choices={choices} teamStatus={devTeamStatus} query={teamQuery} loadedQuery={loadedQuery} problem={scopeProblem}
+              canLoad={queryValid && !detectingDevTeam} load={() => void loadJira()}
+              reset={() => { setJql(defaultJql); changeDevTeam(emptyDevTeamFilter); }} />
+          )}
+          {sourcePending && (
+            <div className="cp-scope-pending" role="alert">
+              <span>
+                {c('scopePending')}
+                {detectingDevTeam && panel !== 'source' && <small><LoaderCircle className="spin" aria-hidden="true" /> {c('devTeamDetecting')}</small>}
+              </span>
+              {panel !== 'source' && loadButton}
+            </div>
+          )}
+          {catalogMeta.more && <p className="cp-scope-limit">{c('truncated')}</p>}
+          {!user && <p className="muted">{c('connect')}</p>}
         </div>
-        <p className="muted cp-filter-count">{c('filterCount')}: {members.length}/{plan.members.length} {c('people')} · {visibleIssues.length}/{issues.length} {c('issues')}</p>
-        <p className="cp-team-hint">{c('teamMembersHint')}</p>
-        {user && <div className="cp-filter-grid cp-dev-team">
-          <strong className="cp-filter-grid-title">{c('jiraSourceFilters')}</strong>
-          {!!devTeamFields.length && <label>{c('devTeamField')}<select value={devTeam.fieldId} onChange={(event) => {
-            const field = devTeamFields.find(item => item.fieldId === event.target.value);
-            changeDevTeam({ value: '', fieldId: field?.fieldId || '', operator: field?.operator || '=' });
-          }}><option value="">{c('devTeamChooseField')}</option>{devTeamFields.map(field => <option key={field.fieldId} value={field.fieldId}>{field.name} · cf[{field.fieldId}]</option>)}</select></label>}
-          {!!selectedDevTeamField?.teams.length && <label>{c('devTeamKnown')}<select value={selectedDevTeamField.teams.some(team => team.value === devTeam.value) ? devTeam.value : ''} onChange={(event) => changeDevTeam({ ...devTeam, value: event.target.value })}><option value="">{c('devTeamEnterManual')}</option>{selectedDevTeamField.teams.map(team => <option key={team.value} value={team.value}>{team.label}</option>)}</select></label>}
-          <DevTeamFields filter={devTeam} change={changeDevTeam} teams={selectedDevTeamField?.teams || []} showHint={false}
-            fieldLabel={selectedDevTeamField?.name} allowContains={!selectedAtlassianTeamField} />
-          <button type="button" onClick={() => void refreshDevTeams()} disabled={busy || blocked || detectingDevTeam}>
-            <RefreshCw className={detectingDevTeam ? 'spin' : ''} />{c('refreshDevTeams')}
-          </button>
-          <button type="button" onClick={() => void loadJira()} disabled={detectingDevTeam || busy || !queryValid}>
-            <RefreshCw />{c('loadSource')}
-          </button>
-          <small className="muted cp-dev-team-hint">{selectedAtlassianTeamField ? tr('ticket:jqlAtlassianTeamIdHint') : tr('ticket:jqlDevTeamHint')}</small>
-          {(detectingDevTeam || devTeamStatus) && <small className="muted" role="status">
-            {detectingDevTeam ? c('devTeamDetecting') : c(devTeamStatus)}
-            {devTeamStatus === 'devTeamDetected' && ` ${myDevTeams?.teams.find(team => team.value === devTeam.value)?.label ?? devTeam.value}`}
-          </small>}
-        </div>}
-        <details className="cp-advanced">
-          <summary>
-            {c('ticketFilters')} · {c('jql')} · {c('project')}
-            <ChevronDown className="dropdown-chevron" aria-hidden="true" />
-          </summary>
-          <div className="cp-saved-filter">
-            <label>
-              {c('savedFilters')}
-              <select value={selectedFilter} onChange={(e) => applySavedFilter(e.target.value)}>
-                <option value="">{c('chooseFilter')}</option>
-                {savedFilters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-            <label>
-              {c('filterName')}
-              <input maxLength={80} value={filterName} onChange={(e) => setFilterName(e.target.value)} />
-            </label>
-            <button type="button" disabled={!filterName.trim() || (teamConfigured && !validDevTeamFilter(devTeam))} onClick={saveFilter}>{c('saveFilter')}</button>
-            <button type="button" disabled={!selectedFilter} onClick={() => {
-              setSavedFilters((items) => items.filter((item) => item.id !== selectedFilter));
-              setSelectedFilter(''); setFilterName('');
-            }}>{c('deleteFilter')}</button>
-          </div>
-          <form
-            className="cp-jql"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void loadJira();
-            }}
-          >
-            <button type="button" onClick={() => setJql(defaultJql)}>{c('planningScope')}</button>
-            <button type="button" onClick={() => setJql('statusCategory = Done ORDER BY updated DESC')}>{c('reviewScope')}</button>
-            <button type="button" onClick={() => setJql('assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC')}>{c('myWorkScope')}</button>
-            <button type="button" onClick={() => { setJql(defaultJql); changeDevTeam(emptyDevTeamFilter); }}>{c('resetSource')}</button>
-            <label>
-              {c('jql')}
-              <input
-                value={jql}
-                maxLength={4000}
-                onChange={(e) => {
-                  changeDevTeam(devTeam);
-                  setJql(e.target.value);
-                }}
-              />
-            </label>
-            <button disabled={!user || !queryValid || busy || detectingDevTeam}>
-              <RefreshCw />
-              {c('reload')}
-            </button>
-          </form>
-          <div className="cp-filter-grid">
-            <label>
-              {c('project')}
-              <select
-                value={project}
-                onChange={(e) => setProject(e.target.value)}
-              >
-                {options([...new Set(issues.map((i) => i.project))], project)}
-              </select>
-            </label>
-            <label>
-              {c('version')}
-              <select
-                value={version}
-                onChange={(e) => setVersion(e.target.value)}
-              >
-                {options([...new Set(issues.flatMap((i) => i.versions))], version)}
-              </select>
-            </label>
-            <label>
-              {c('parent')}
-              <select
-                value={parent}
-                onChange={(e) => setParent(e.target.value)}
-              >
-                {options([...new Set(issues.map((i) => i.parent).filter(Boolean))], parent)}
-              </select>
-            </label>
-            <CatalogTicketInput issues={issues} type="search" labelText={c('query')} value={query} onChange={setQuery} />
-            <label>{c('statusMode')}<select value={statusMode} onChange={(e) => setStatusMode(e.target.value as 'all' | 'open' | 'done')}><option value="all">{c('all')}</option><option value="open">{c('statusOpen')}</option><option value="done">{c('statusDone')}</option></select></label>
-            <label className="cp-checkbox" title={plan.deliveredStatuses?.join(', ') || c('deliveredConfigureHint')}>
-              <input
-                type="checkbox"
-                checked={deliveredOnly}
-                disabled={!plan.deliveredStatuses?.length}
-                onChange={(e) => setDeliveredOnly(e.target.checked)}
-              />
-              {c('deliveredOnly')}
-            </label>
-          </div>
-          <p className="muted">{c('filtered')}</p>
-          {statusMode === 'done' && !issues.some((issue) => issue.category === 'done') && <p className="warn">{c('doneNeedsSource')}</p>}
-          <button
-            type="button"
-            onClick={() => {
-              setGroup('');
-              setSearch('');
-              setProject('');
-              setVersion('');
-              setParent('');
-              setQuery('');
-              setOverOnly(false);
-              setStatusMode('all');
-              setIncludeUnassigned(false);
-              setDeliveredOnly(false);
-              setSelectedFilter('');
-              setFilterName('');
-            }}
-          >
-            {c('resetViewFilters')}
-          </button>
-        </details>
       </fieldset>
-      <CapacitySummary plan={plan} week={week} selection={selection} />
-      <CapacityFit plan={plan} issues={issues} week={week} busy={busy} blocked={blocked} onApply={commit} onError={setError} />
-      {!members.length && (
-        <div className="cp-empty">
-          {plan.members.length ? c('noData') : c('emptyMembers')}
-        </div>
+      {conflicts.length > 0 && (
+        <details className="workspace-card cp-conflicts">
+          <summary>{c('conflictCompare')} ({conflicts.length})<ChevronDown className="dropdown-chevron" aria-hidden="true" /></summary>
+          {conflicts.map((key) => (
+            <div className="cp-conflict" key={key}>
+              <span>
+                <strong>{key}</strong> · {c('localRows')}:{' '}
+                {plan.allocations.filter((a) => a.issue === key).length} ·{' '}
+                {c('remoteRows')}: {snapshot[key]?.allocations.length || 0}
+              </span>
+              <button type="button" disabled={busy || blocked} onClick={() => setRemoteKey(key)}>{c('useRemote')}</button>
+            </div>
+          ))}
+        </details>
       )}
-      {view === 'work' && <CapacityWorkView visibleIssues={visibleIssues} plan={plan} week={week} user={user} openIssue={openIssue} addAllocation={addAllocation} />}
-      {view === 'people' && <CapacityPeopleView members={members} fullMemberRows={fullMemberRows} rows={rows} weekDays={weekDays} busy={busy} blocked={blocked} user={user} openMember={openMember} openIssue={openIssue} goToSchedule={() => onViewChange('schedule')} />}
-      {view === 'heatmap' && <CapacityHeatmapView members={members} fullMemberRows={fullMemberRows} weekDays={weekDays} unit={unit} setUnit={setUnit} busy={busy} blocked={blocked} addAllocation={addAllocation} totalBooked={totalBooked} totalCapacity={totalCapacity} />}
-      {view === 'schedule' && <CapacityScheduleView plan={plan} members={members} weekDays={weekDays} fullMemberRows={fullMemberRows} rows={rows} issueMap={issueMap} busy={busy} blocked={blocked} user={user} setWeek={setWeek} move={move} editAllocation={editAllocation} openIssue={openIssue} addAllocation={addAllocation} zoom={zoom} setZoom={setZoom} collapsedGroups={collapsedGroups} setCollapsedGroups={setCollapsedGroups} />}
-      <CapacityUnplanned unplanned={unplanned} latePlanned={latePlanned} busy={busy} blocked={blocked} memberCount={plan.members.length} view={view} user={user} onSuggest={() => setAssistOpen(true)} addAllocation={addAllocation} openIssue={openIssue} />
+      <div className="cp-overview">
+        <CapacitySummary selection={selection} />
+        <CapacityFit plan={plan} issues={issues} week={week} busy={busy} blocked={blocked} onApply={commit} onError={setError} />
+      </div>
+      {currentActual && <CapacityComparison plan={plan} week={week} selection={selection} onClose={() => { setActualComparison(null); actualButton.current?.focus(); }} />}
+      {view === 'work' ? (
+        <CapacityWorkView visibleIssues={visibleIssues} overloaded={overloaded} plan={plan} week={week} empty={c(issues.length ? 'noData' : 'noIssues')}
+          busy={busy} blocked={blocked} user={user} openIssue={openIssue} addAllocation={addAllocation} />
+      ) : !members.length ? (
+        <section className="workspace-card cp-empty">
+          <p>{c(plan.members.length ? 'noPeopleMatch' : 'emptyMembers')}</p>
+          <div className="cp-row">
+            {plan.members.length
+              ? <button type="button" onClick={clearFilters}>{c('resetViewFilters')}</button>
+              : <>
+                  <button type="button" disabled={busy || blocked} onClick={() => openMember(member('', ''))}><Plus />{c('addMember')}</button>
+                  {user && panel !== 'source' && !sourcePending && loadButton}
+                </>}
+          </div>
+        </section>
+      ) : (
+        <>
+          {view === 'people' && <CapacityPeopleView members={members} fullMemberRows={fullMemberRows} rows={rows} weekDays={weekDays} busy={busy} blocked={blocked} user={user} openMember={openMember} openIssue={openIssue}
+            openDay={(id, date) => {
+              const target = plan.members.find((m) => m.id === id);
+              setCollapsedGroups((names) => names.filter((name) => name !== target?.group));
+              setScheduleTarget({ member: id, date });
+              onViewChange('schedule');
+            }} />}
+          {view === 'heatmap' && <CapacityHeatmapView members={members} fullMemberRows={fullMemberRows} weekDays={weekDays} idleDays={idleDays} unit={unit} setUnit={setUnit} busy={busy} blocked={blocked} addAllocation={addAllocation} totalBooked={totalBooked} totalCapacity={totalCapacity} />}
+          {view === 'schedule' && <CapacityScheduleView plan={plan} members={members} weekDays={weekDays} idleDays={idleDays} fullMemberRows={fullMemberRows} rows={rows} issueMap={issueMap} busy={busy} blocked={blocked} user={user} setWeek={setWeek} move={move} editAllocation={editAllocation} openIssue={openIssue} addAllocation={addAllocation} zoom={zoom} setZoom={setZoom} collapsedGroups={collapsedGroups} setCollapsedGroups={setCollapsedGroups} target={scheduleTarget} onTargetShown={clearScheduleTarget} mode={scheduleMode} setMode={setScheduleMode} issues={issues} visibleIssues={visibleIssues} />}
+        </>
+      )}
+      <CapacityUnplanned unplanned={unplanned} latePlanned={latePlanned} week={week} busy={busy} blocked={blocked} memberCount={plan.members.length} view={view} user={user} onSuggest={() => setAssistOpen(true)} addAllocation={addAllocation} openIssue={openIssue} />
       <p className="muted cp-hint">{c('localNotice')}</p>
       {draft && <CapacityAllocationDialog issues={issues} draft={draft} setDraft={setDraft} plan={plan} busy={busy} blocked={blocked} errorNotice={errorNotice} onSave={saveAllocation} onClose={() => setDraft(null)} onDelete={(id) => setConfirmDelete({ type: 'allocation', id })} />}
       {settings && <CapacitySettingsDialog plan={plan} week={week} user={user} busy={busy} blocked={blocked}
-        error={error} notice={notice} onError={setError} onNotice={setNotice} onSave={commit} onOpenMember={openMember}
-        onDelete={(type, id) => setConfirmDelete({ type, id })} onImport={file => void importPlan(file)}
+        error={error} notice={notice} statuses={selection.deliveredOptions} onError={setError} onNotice={setNotice} onSave={commit} onOpenMember={openMember}
+        onDelete={(type, id) => setConfirmDelete({ type, id })} onExport={exportPlan} importField={importField}
         shared={{
           issue: sharedIssue, issues, incoming: incomingCalendar, publishConfirm,
           busy, blocked, connected: !!user,
@@ -1006,95 +1078,34 @@ export function CapacityPlanner({
       {syncDialog && <CapacitySyncDialog plan={plan} selected={selectedSync} setSelected={setSelectedSync}
         busy={busy} blocked={blocked} error={error} onSync={() => void syncJira()}
         onClose={() => setSyncDialog(false)} />}
-      {!!plan.dirty.length && Object.keys(snapshot).length > 0 && (
-        <details className="cp-advanced">
-          <summary>{c('conflictCompare')}</summary>
-          {plan.dirty
-            .filter((k) => Object.hasOwn(snapshot, k))
-            .map((key) => (
-              <div className="cp-sync-row" key={key}>
-                <span>
-                  {key} · {c('localRows')}:{' '}
-                  {plan.allocations.filter((a) => a.issue === key).length} ·{' '}
-                  {c('remoteRows')}: {snapshot[key]?.allocations.length || 0}
-                </span>
-                <button
-                  disabled={busy || blocked}
-                  onClick={() => setRemoteKey(key)}
-                >
-                  {c('useRemote')}
-                </button>
-              </div>
-            ))}
-        </details>
-      )}
       {remoteKey && (
-        <Modal title={c('confirm')} close={() => setRemoteKey('')}>
-          <p>
-            {c('confirmRemote')} {remoteKey}
-          </p>
-          <div className="cp-exceptions">
+        <ConfirmDialog title={c('useRemote')} action={c('confirm')} disabled={busy || blocked} onConfirm={applyRemotePlan} onClose={() => setRemoteKey('')}>
+          <p>{c('confirmRemote')} <strong>{remoteKey}</strong></p>
+          <ul className="cp-setting-list">
             {(snapshot[remoteKey]?.allocations || []).map((a) => (
-              <div key={a.id}>
-                {a.date} ·{' '}
-                {plan.members.find((m) => m.id === a.member)?.name || a.member}{' '}
-                · {hours(a.minutes)}
-                <span>{a.note}</span>
-              </div>
+              <li key={a.id}><span><strong>{hours(a.minutes)}</strong><small>{[...allocationLabel(a), a.note].filter(Boolean).join(' · ')}</small></span></li>
             ))}
-          </div>
-          <button
-            disabled={busy || blocked}
-            onClick={() => {
-              const value = snapshot[remoteKey];
-              const allocations = plan.allocations
-                .filter((a) => a.issue !== remoteKey)
-                .concat(value?.allocations || []);
-              const next = {
-                ...plan,
-                allocations,
-                members: [...plan.members],
-                dirty: plan.dirty.filter((k) => k !== remoteKey),
-                remote: {
-                  ...plan.remote,
-                  [remoteKey]: value?.revision || null,
-                },
-              };
-              for (const a of allocations)
-                if (!next.members.some((m) => m.id === a.member))
-                  next.members.push(member(a.member, a.member));
-              if (commit(next)) setRemoteKey('');
-            }}
-          >
-            {c('confirm')}
-          </button>
-        </Modal>
+          </ul>
+        </ConfirmDialog>
       )}
       {incoming && (
-        <Modal title={c('importConfirm')} close={() => setIncoming(null)}>
+        <ConfirmDialog title={c('importConfirm')} action={c('confirm')} disabled={busy} onConfirm={applyImport} onClose={() => setIncoming(null)}>
           {errorNotice}
           <p>
-            {incoming.plan.members.length} {c('people')} ·{' '}
+            {incoming.plan.members.length} {c('peopleCount')} ·{' '}
             {incoming.plan.allocations.length} {c('allocations')}
           </p>
-          <button disabled={busy} onClick={applyImport}>
-            {c('confirm')}
-          </button>
-        </Modal>
+        </ConfirmDialog>
       )}
       {confirmDelete && (
-        <Modal title={c('confirm')} close={() => setConfirmDelete(null)}>
-          <p>{c('deleteConfirm')}</p>
-          <button
-            disabled={busy || blocked}
-            onClick={() => {
-              deleteItem();
-              if (confirmDelete.type === 'allocation') setDraft(null);
-            }}
-          >
-            {c('remove')}
-          </button>
-        </Modal>
+        <ConfirmDialog title={c('deleteConfirm')} action={c('remove')} disabled={busy || blocked}
+          onConfirm={() => {
+            deleteItem();
+            if (confirmDelete.type === 'allocation') setDraft(null);
+          }}
+          onClose={() => setConfirmDelete(null)}>
+          <p>{deleteLabel()}</p>
+        </ConfirmDialog>
       )}
       {assistOpen && <CapacityAssistDialog plan={plan} group={group} week={week} unplanned={unplanned}
         busy={busy} blocked={blocked} error={error} onError={setError} onSave={commit}

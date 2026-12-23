@@ -10,11 +10,11 @@ Các đoạn mã, SQL/lệnh tạo file và ô chỉ đọc có icon sao chép b
 
 **Kế hoạch Capacity** có một mục điều hướng với bốn tab trong cùng trang: **Theo người (People)**, **Theo ticket (Work)**, **Bản đồ tải (Heatmap)** và **Lịch phân bổ (Schedule)**. Mỗi lần chỉ hiển thị một view; bộ lọc và dữ liệu phân bổ được dùng chung khi chuyển tab. Tải ticket theo JQL, đặt giờ làm/ngày nghỉ từng thành viên, thêm hoặc kéo chuyển phân bổ và kiểm tra khả năng nhận thêm việc. Có thể lưu bộ lọc, nhập roster từ Jira Group vào team cục bộ, chọn trạng thái **Dev Delivered**, hoặc tạo gợi ý xếp lịch từ ticket chưa lên lịch; gợi ý phải xem trước và xác nhận, chỉ lưu thành kế hoạch cục bộ. Màn hình đối chiếu so sánh allocation dự kiến với worklog Jira thực tế cho tối đa 100 ticket trong tuần. Có thể chia sẻ roster, giờ làm, ngày nghỉ, mốc và mapping trạng thái qua issue property trên một ticket Jira được chọn; allocation vẫn được đồng bộ theo từng ticket. Kế hoạch dự kiến không tạo worklog. Cấu hình có xuất/nhập bản sao JSON.
 
-Capacity có thêm view **Theo ticket** để xem remaining, phần đã phân bổ, thiếu giờ và hạn xử lý. KPI giờ/tải theo người tính toàn bộ allocation của những người đang hiển thị; dòng phụ cho biết giờ thuộc ticket đang lọc. Phạm vi JQL trên form cần **Tải từ Jira** trước khi catalog thay đổi. Thanh chính cho biết số ticket có kế hoạch cục bộ chưa đồng bộ. Gợi ý xếp lịch mặc định giữ assignee; có thể cho phép gợi ý người khác.
+Capacity có thêm view **Theo ticket** để xem remaining, phần đã phân bổ, thiếu giờ và hạn xử lý. KPI giờ/tải theo người tính toàn bộ allocation của những người đang hiển thị; dòng phụ cho biết giờ thuộc ticket đang lọc. Mở **Nguồn Jira** rồi bấm **Tải phạm vi Jira** để thay catalog; catalog đã tải được giữ khi mở lại trang. Thanh chính cho biết số ticket có kế hoạch cục bộ chưa đồng bộ. Gợi ý xếp lịch mặc định giữ assignee; có thể cho phép gợi ý người khác.
 
-Capacity nhận diện cả custom field tên **Dev Team** và Team field chuẩn của Jira (thường hiển thị tên **Team**). Dropdown lấy tên và ID từ các ticket được giao cho bạn, tối đa 500 ticket; đây không phải danh bạ đầy đủ của tổ chức. Bấm **Tải lại lựa chọn team** để đọc lại Jira. Với Team field chuẩn, chọn giá trị gợi ý hoặc nhập UUID Team; lọc dùng toán tử khớp chính xác.
+Capacity nhận diện cả custom field tên **Dev Team** và Team field chuẩn của Jira (thường hiển thị tên **Team**). Dropdown lấy tên và ID từ các ticket được giao cho bạn, tối đa 500 ticket; đây không phải danh bạ đầy đủ của tổ chức. Trong **Nguồn Jira**, chọn Dự án, Team, Trạng thái và Người được giao từ danh sách có tìm kiếm, không cần nhớ mã hay ID. Bấm **Tải lại danh sách** để đọc lại Jira. Điều kiện khác viết trong **JQL nâng cao**.
 
-Bộ lọc Capacity tách nguồn Jira (JQL + Dev Team, cần tải), người, ticket và tuần. Chỉ số đếm cho biết số người/ticket đang xem. Khi lọc người, ticket chưa giao chỉ hiện nếu bật tùy chọn tương ứng hoặc đã có phân bổ cho người trong phạm vi. Bộ lọc đặt tên lưu cả tuần; áp dụng bộ lọc khác JQL sẽ hiện cảnh báo cần tải lại catalog.
+Tuần và người nằm trên thẻ phạm vi; **Bộ lọc ticket** và **Nguồn Jira** (JQL + Dev Team, cần tải) mở riêng khi cần. Chỉ số đếm cho biết số người/ticket đang xem. Khi lọc người, ticket chưa giao chỉ hiện nếu bật tùy chọn tương ứng hoặc đã có phân bổ cho người trong phạm vi. Bộ lọc đặt tên lưu cả tuần; áp dụng bộ lọc khác JQL sẽ hiện cảnh báo cần tải lại catalog.
 
 Xem [hướng dẫn Capacity Planner](docs/CAPACITY_PLANNER.md) để biết công thức, cách dùng và giới hạn đồng bộ.
 
@@ -34,7 +34,7 @@ Khi chưa kết nối, trang chào giới thiệu không gian làm việc và c�
 
 Nút **Hướng dẫn** cạnh tên màn hình mở hộp thoại gồm Tổng quan, Các bước sử dụng và Lưu ý riêng cho màn hình hiện tại. Nút vẫn hiện khi cửa sổ hẹp và có cả trên màn hình chào. Có thể đóng hộp thoại bằng nút Đóng hoặc phím Escape. Nội dung đổi theo ngôn ngữ Việt/Anh đang chọn.
 
-Giao diện dùng bố cục Dashboard cho cả extension và bản web. Thanh điều hướng bên trái có các màn hình **Worklog**, **Issues**, **Timesheet**, **Calendar**, **Report**, **Capacity Plan**, **Rà soát ngày**, **Kế hoạch tuần**, **Trợ lý AI** và **Settings** khi chọn tiếng Việt. Bấm nút ở góc trên bên phải sidebar để thu gọn; khi đã thu gọn, bấm logo để mở rộng. Nội dung mặc định tận dụng chiều rộng màn hình. Ở vùng hiển thị hẹp, điều hướng chuyển thành hàng ngang có thể cuộn và ẩn phần đầu sidebar.
+Giao diện dùng bố cục Dashboard cho cả extension và bản web. Thanh điều hướng bên trái có các màn hình **Worklog**, **Issues**, **Chờ phản hồi**, **Timesheet**, **Calendar**, **Report**, **Capacity Plan**, **Rà soát ngày**, **Kế hoạch tuần**, **Trợ lý AI** và **Settings** khi chọn tiếng Việt. Bấm nút ở góc trên bên phải sidebar để thu gọn; khi đã thu gọn, bấm logo để mở rộng. Nội dung mặc định tận dụng chiều rộng màn hình. Ở vùng hiển thị hẹp, điều hướng chuyển thành hàng ngang có thể cuộn và ẩn phần đầu sidebar.
 
 Trong **Cài đặt**, thay đổi giao diện không cần tải lại trang:
 
@@ -53,6 +53,8 @@ Nút hình lá cờ trên header chuyển ngay giữa VI và EN bằng một l�
 Mỗi namespace có một tệp JSON cho từng ngôn ngữ trong `src/locales/{vi,en}`. Ví dụ, `tr('calendar:today')` lấy khóa `today` trong `calendar.json`. Quyết định thiết kế và tiêu chí kiểm tra nằm trong [kế hoạch Dashboard](docs/DASHBOARD_PLAN.md).
 
 Thanh header giữ tên màn hình, nút Hướng dẫn, ngôn ngữ, giao diện sáng/tối và thao tác nhanh của trang. Header đứng yên khi vùng nội dung chính cuộn, kể cả trên màn hình hẹp. Tiêu đề và mô tả lớn lặp lại trong nội dung đã được bỏ để tăng diện tích làm việc.
+
+**Bảng lệnh (Ctrl+K, trên Mac là ⌘K)** mở nhanh màn hình, ticket, công cụ AI, ghi giờ và bộ đếm bằng bàn phím; nút kính lúp trên header mở cùng bảng. Gõ không dấu vẫn tìm được. Gõ đủ mã ticket để mở, ghi giờ, bấm giờ hoặc hỏi AI; gõ cả dòng như `ABC-12 1h30 sửa lỗi` để đưa sang Ghi nhanh. Bảng lọc trên ticket đã tải; muốn tìm cả Jira thì chọn dòng **Tìm trên Jira**. Phím tắt không mở bảng khi đang có hộp thoại khác.
 
 ## Bảng giờ tuần
 
@@ -83,13 +85,19 @@ Mở **Hướng dẫn sử dụng** ở thanh tiêu đề Calendar để xem cá
 - Bấm một khối giờ để sửa. Màu vàng là bản nháp. Chọn **Xem nháp** ở cuối lịch để duyệt từng bản ghi trước khi gửi. Có thể lưu nháp cho ngày tới và gửi từ thời điểm bắt đầu. Sửa worklog đã đồng bộ sẽ cập nhật Jira ngay khi bấm **Cập nhật Jira**.
 - Mỗi tuần tải các worklog bắt đầu trong tuần đó. Bản ghi qua nửa đêm được tính vào ngày bắt đầu.
 
-- Tổng từng ngày tách giờ đã gửi và nháp. **Cài đặt lịch** đặt mục tiêu theo ngày làm việc (mặc định 480 phút từ thứ Hai đến thứ Sáu) và giờ bắt đầu/kết thúc. Bật **Chỉ giờ làm** để thu gọn timeline. Giờ còn thiếu dựa trên worklog đã gửi; thứ Bảy/CN không có mục tiêu.
-- Mở **Bộ lọc** để tìm theo mã ticket, tiêu đề hoặc ghi chú và lọc nháp/đã gửi. Ô tìm gợi ý tối đa 6 ticket từ worklog đã tải trong tuần; chọn một gợi ý để lọc đúng ticket đó. Nội dung tìm kiếm chỉ được xử lý cục bộ. Tổng theo bộ lọc chỉ tính những ngày đang xem; tổng ngày, tổng tuần, xung đột và khoảng trống vẫn dùng đầy đủ worklog đã tải. Chọn **Danh sách** để xem các bản ghi theo ngày bắt đầu. Nút **Thêm worklog** và các khoảng trống mở trình sửa worklog để kiểm tra trước khi lưu/gửi.
-- Khối chồng giờ có cảnh báo. Phần đối chiếu theo ngày hiển thị giờ dự kiến từ Capacity cục bộ cho thành viên có ID trùng tài khoản Jira đang kết nối, cùng giờ đã gửi của ngày. Nếu thiếu kế hoạch hoặc chưa khớp thành viên, lịch báo trạng thái tương ứng.
+- Tổng từng ngày tách giờ đã gửi và nháp. **Cài đặt lịch** đặt mục tiêu theo ngày làm việc (mặc định 8 giờ từ thứ Hai đến thứ Sáu) và giờ bắt đầu/kết thúc. Bật **Chỉ giờ làm** để thu gọn timeline. Giờ còn thiếu dựa trên worklog đã gửi và chỉ hiện cho hôm nay và các ngày đã qua; thứ Bảy/CN không có mục tiêu.
+- Ô tìm và ô trạng thái luôn hiện trên lịch: tìm theo mã ticket, tiêu đề hoặc ghi chú và lọc nháp/đã gửi. Bấm vào ô tìm là thấy gợi ý tối đa 6 ticket từ worklog đã tải trong tuần; chọn một gợi ý để lọc đúng ticket đó. Nội dung tìm kiếm chỉ được xử lý cục bộ. Tổng theo bộ lọc chỉ tính những ngày đang xem; tổng ngày, tổng tuần, xung đột và khoảng trống vẫn dùng đầy đủ worklog đã tải. Chọn **Danh sách** để xem các bản ghi theo ngày bắt đầu. Nút **Ghi giờ** ở thanh đầu trang và các khoảng trống mở trình sửa worklog để kiểm tra trước khi lưu/gửi.
+- Khối chồng giờ có cảnh báo. Chân lịch hiển thị giờ dự kiến của ngày đang chọn từ Capacity cục bộ cho thành viên có ID trùng tài khoản Jira đang kết nối; giờ đã gửi nằm ở tiêu đề ngày. Nếu thiếu kế hoạch hoặc chưa khớp thành viên, lịch báo trạng thái tương ứng.
 
 ## Rà soát ngày (Daily Review)
 
 Màn **Daily Review** chọn ngày họp và JQL phạm vi team, tải tối đa 50 ticket cập nhật từ hôm trước. Nếu JQL nhập vào có `ORDER BY`, ứng dụng dùng phần điều kiện và sắp lại theo lần cập nhật mới nhất. Nhóm Đã hoàn thành dựa vào status category Done; đây không phải thời điểm hoàn thành chính xác. Nhóm Cần chú ý đánh dấu ticket chưa Done bị quá hạn hoặc có trạng thái/nhãn chứa `block`. Nhóm Dự kiến hôm nay đọc allocation theo ngày từ Capacity Planner cục bộ; ticket không còn trong catalog vẫn hiện theo mã và tên người được phân bổ. Nếu cache Capacity sai cấu trúc, màn hình báo lỗi dữ liệu và không dùng phần hỏng. Dữ liệu dự kiến không phải worklog thực tế. Ba ô ghi chú Đã làm, Hôm nay, Vướng mắc lưu trong trình duyệt theo site/tài khoản/ngày và không gửi lên Jira. JQL chỉ lọc danh sách ticket cập nhật, không lọc phân bổ Capacity.
+
+## Chờ phản hồi
+
+Bấm **Tải bình luận** để xem ai đang chờ bạn trả lời và bạn đang chờ ai. Ứng dụng đọc 20 bình luận mới nhất của tối đa 40 ticket bạn được giao, đã tạo hoặc đang theo dõi, cập nhật trong 7, 14 hoặc 30 ngày. Quy tắc cố định, không dùng AI: **Đang chờ bạn** gồm bình luận nhắc tên bạn, bình luận sau bình luận của bạn, hoặc bình luận trên ticket được giao cho bạn; **Bạn đang chờ** gồm câu hỏi hoặc bình luận nhắc tên người khác của bạn mà chưa có trả lời. Bình luận chỉ nhắc tên người khác và bình luận của ứng dụng tự động không tính.
+
+**Đã xử lý** ẩn ticket cho đến khi có bình luận mới, lưu trong trình duyệt. **Soạn phản hồi bằng AI** mở Trợ lý AI với ticket và mục đích điền sẵn; nội dung chỉ gửi đi sau khi bạn xem trước và xác nhận. Màn hình này không ghi gì lên Jira.
 
 ## Cập nhật ticket
 
@@ -133,7 +141,7 @@ Danh sách kết quả hiển thị thêm project, người được giao và av
 
 ## Trợ lý AI (AI Assistant)
 
-Menu chia theo việc cần làm: **Kỹ thuật** (Flag / Config, Đọc log ứng dụng), **Ticket** (Tóm tắt và timeline, Phân tích yêu cầu, Kế hoạch thực hiện, Test case, Phân loại lỗi) và **Trao đổi** (Phản hồi theo ngữ cảnh, Rà soát bình luận). Soạn JQL, Bàn giao và Release notes đã có mã nguồn nhưng đang ẩn khỏi menu.
+Menu chia theo việc cần làm: **Kỹ thuật** (Flag / Config, Đọc log ứng dụng), **Ticket** (Hỏi đáp về ticket, Tóm tắt và timeline, Phân tích yêu cầu, Kế hoạch thực hiện, Test case, Phân loại lỗi) và **Trao đổi** (Phản hồi theo ngữ cảnh, Rà soát bình luận). Soạn JQL, Bàn giao và Release notes đã có mã nguồn nhưng đang ẩn khỏi menu.
 
 **Đọc log ứng dụng** cho phép dán đoạn log và nhập bối cảnh. Công cụ che các mẫu dữ liệu nhạy cảm ngay khi dán, kiểm tra lại trước khi gửi và giữ số dòng trong phần xem trước. Kết quả gồm dấu hiệu quan sát được, giả thuyết, kiểm tra tiếp theo và thông tin còn thiếu. Bấm số dòng để đối chiếu đoạn log đã che. Có thể sao chép bản phân tích. Cần duyệt payload trước khi gửi vì dữ liệu nhạy cảm ngoài các mẫu nhận diện vẫn có thể còn trong log.
 
@@ -143,8 +151,9 @@ Trong **Kế hoạch tuần → Của tôi**, chọn ngày để xem việc đã
 Trong **Rà soát ngày**, khối **Cập nhật cuối ngày** tải worklog cá nhân theo ngày. Bạn chọn gửi giờ đã ghi, kế hoạch cá nhân và ghi chú đã xác nhận. Giờ nháp dùng để đối chiếu trên màn hình. Bản nháp AI có hoạt động/kết quả, việc tiếp theo và vướng mắc. Cả ba công cụ mở phần xem trước nội dung và yêu cầu xác nhận provider/model trước khi gửi. Kết quả có thể chỉnh và sao chép.
 
 
-Ba công cụ xử lý ticket mới trong Trợ lý AI:
+Bốn công cụ xử lý ticket trong Trợ lý AI:
 
+- **Hỏi đáp về ticket:** đặt câu hỏi tự do về một ticket, hoặc bấm **Hỏi AI** trong hộp thoại ticket. Mỗi ý trả lời dẫn nguồn từ mô tả hoặc bình luận, mở ra xem được nguyên văn; phần nguồn không nói tới được liệt kê riêng. Mỗi câu hỏi gửi độc lập và xác nhận riêng.
 - **Phân tích yêu cầu:** tách yêu cầu/AC theo nguồn, câu hỏi cần xác nhận và rủi ro trước khi bắt đầu.
 - **Kế hoạch thực hiện:** đề xuất các bước, phụ thuộc/điều kiện trước và checklist kiểm tra. AI không đọc repository, không tự tạo subtask hoặc thực hiện kế hoạch.
 - **Phản hồi theo ngữ cảnh:** soạn câu trả lời dựa trên ticket/bình luận và mục đích của bạn, tách câu hỏi/lưu ý trước khi gửi. Có thể sao chép riêng lời phản hồi hoặc cả bản nháp kèm nhãn/nguồn.
@@ -251,6 +260,8 @@ Nhãn **CSV · Chỉ trên máy** cho biết giờ và ticket lưu tại trình 
 - **Công việc** hiển thị 50 ticket đang mở được giao cho bạn, bấm **Tải thêm** để xem tiếp. Tìm theo chữ (tiêu đề, mô tả, bình luận), một hoặc nhiều mã ticket, hoặc nhập `jql: assignee = currentUser() ORDER BY updated DESC`.
 - **Worklog** có mục tiêu 8 giờ/ngày và 40 giờ/tuần, từ thứ Hai đến Chủ nhật theo giờ trên máy. Chọn ngày cần ghi. Giờ nháp có màu vàng, chưa tính vào mục tiêu.
 - **Ghi giờ** nhận `1.5h`, `1,5`, `1h30m`, `90m`, `1:30` hoặc giờ bắt đầu/kết thúc cùng ngày và số phút nghỉ. Khoảng nghỉ được trừ khỏi tổng số phút. Cảnh báo trùng giờ so sánh các khoảng từ lúc bắt đầu đến lúc bắt đầu cộng thời lượng làm việc trong tuần đang tải.
+- **Ghi nhanh** nhận mỗi dòng một việc, ví dụ `ABC-12 1h30 sửa lỗi đăng nhập`. Thời lượng cần đơn vị (`1h30`, `45m`, `1,5h`). Lịch bên cạnh cho thấy giờ bắt đầu dự kiến: các việc nối tiếp nhau và tránh giờ đã có. Mã ticket lạ được tra trên Jira trước khi cho lưu. Tối đa 30 dòng mỗi lần; chỉ tạo bản nháp, chưa gửi lên Jira. Đóng hộp thoại vẫn giữ chữ đã gõ cho đến khi tải lại trang.
+- **Ghi giờ** cho ngày khác hôm nay bắt đầu ở khoảng trống đầu tiên kể từ giờ làm đã đặt trong Lịch, thay vì luôn là 09:00.
 - **Bộ đếm** cho phép tạm dừng, tiếp tục và dừng. Khi dừng, thời gian thực làm được làm tròn tới phút gần nhất, tối thiểu một phút. Bản nháp có thể chỉnh lại. Worklog được tính vào ngày bắt đầu.
 - **Gửi lên Jira** cho phép chọn từng nháp của tuần. Mỗi mục được gửi riêng; gửi trực tiếp từ Calendar cũng lưu nháp trước để không mất sau khi tải lại. Nếu Jira chưa xác nhận kết quả, gửi lại cùng nháp chỉ đối chiếu bản ghi cũ, không tạo thêm. Nếu vẫn không xác nhận được, hãy kiểm tra ticket trong Jira trước khi tạo nháp mới. Việc sửa hoặc xóa giờ đã ghi tác động trực tiếp tới Jira. Ứng dụng giữ nguyên Remaining Estimate.
 - **Bảng giờ** nhóm theo ticket, chỉ cộng worklog của bạn. CSV gồm cả nháp với cột trạng thái riêng. **Sao chép ngày** tạo nội dung báo cáo từ các bản ghi trong ngày.
@@ -290,7 +301,7 @@ npm run lint
 node --test tests/*.test.ts tests/*.test.mjs
 ```
 
-Kiểm tra giao diện dùng API giả lập, không chạm Jira thật. Cài Chromium một lần bằng `npx playwright-core install chromium`, chạy `./node_modules/.bin/vite --host 127.0.0.1 --port 4318`, rồi `node tests/ticket-ui.mjs` và `node tests/capacity-ui.mjs`.
+Kiểm tra giao diện dùng API giả lập, không chạm Jira thật. Cài Chromium một lần bằng `npx playwright-core install chromium`, chạy `./node_modules/.bin/vite --host 127.0.0.1 --port 4318`, rồi `node tests/ticket-ui.mjs`, `node tests/capacity-ui.mjs` và `node tests/calendar-ui.mjs`.
 
 ## Kích thước bundle
 

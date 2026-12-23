@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { CalendarSearch, ChevronDown } from "lucide-react";
 import { tr } from "./i18n";
 import { fit, type CapacityIssue, type Plan } from "../shared/capacity";
 import { CatalogTicketInput } from "./IssuePicker";
 import { issueKey } from "./capacityPersistence";
 import { planningRange } from "./capacitySelectors";
+import { dayLabel, hours, weekdayLabel } from "./capacityUi";
 import { day } from "./model";
 
 const c = (key: string) => tr("capacity:" + key);
-const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))}h`;
 const errorMessage = (error: unknown) =>
   error instanceof Error && error.message.startsWith("capacity:")
     ? tr(error.message)
@@ -30,12 +31,19 @@ export function CapacityFit({
   onApply: (plan: Plan) => boolean;
   onError: (message: string) => void;
 }) {
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
   const [person, setPerson] = useState("");
   const [issue, setIssue] = useState("");
   const [hoursNeeded, setHoursNeeded] = useState(8);
-  const [initial] = useState(() => planningRange(week, day(Date.now())));
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
+  // Dates typed by the user apply to the week they were typed in; another week starts from its own range.
+  const [chosen, setChosen] = useState<{
+    week: string;
+    from: string;
+    to: string;
+  } | null>(null);
+  const { from, to } =
+    chosen?.week === week ? chosen : planningRange(week, day(Date.now()));
   const [preview, setPreview] = useState<ReturnType<typeof fit> | null>(null);
 
   useEffect(
@@ -78,10 +86,25 @@ export function CapacityFit({
   }
 
   return (
-    <details className="cp-fit workspace-card">
-      <summary>{c("fit")}</summary>
-      <form onSubmit={check}>
-        <div className="cp-filter-grid">
+    <>
+      <button
+        type="button"
+        className="cp-fit-toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen(!open)}
+      >
+        <CalendarSearch />
+        {c("fit")}
+        <ChevronDown className="dropdown-chevron" aria-hidden="true" />
+      </button>
+      <section
+        className="workspace-card cp-fit"
+        id={panelId}
+        aria-label={c("fit")}
+        hidden={!open}
+      >
+        <form className="cp-fields" onSubmit={check}>
           <label>
             {c("person")}
             <select
@@ -112,7 +135,9 @@ export function CapacityFit({
               type="date"
               required
               value={from}
-              onChange={(event) => setFrom(event.target.value)}
+              onChange={(event) =>
+                setChosen({ week, from: event.target.value, to })
+              }
             />
           </label>
           <label>
@@ -122,7 +147,9 @@ export function CapacityFit({
               required
               min={from}
               value={to}
-              onChange={(event) => setTo(event.target.value)}
+              onChange={(event) =>
+                setChosen({ week, from, to: event.target.value })
+              }
             />
           </label>
           <label>
@@ -138,25 +165,35 @@ export function CapacityFit({
             />
           </label>
           <button disabled={busy || blocked}>{c("check")}</button>
-        </div>
-      </form>
-      {preview && (
-        <div className="cp-fit-result">
-          <strong>
-            {preview.left
-              ? `${c("shortage")}: ${hours(preview.left)}`
-              : c("fits")}
-          </strong>
-          <p>
-            {preview.slots
-              .map((slot) => `${slot.date}: ${hours(slot.minutes)}`)
-              .join(" · ")}
-          </p>
-          <button disabled={busy || blocked || !!preview.left} onClick={apply}>
-            {c("applyFit")}
-          </button>
-        </div>
-      )}
-    </details>
+        </form>
+        {preview && (
+          <div className="cp-fit-result" role="status">
+            <strong>
+              {preview.left
+                ? `${c("shortage")}: ${hours(preview.left)}`
+                : c("fits")}
+            </strong>
+            {!!preview.slots.length && (
+              <ul>
+                {preview.slots.map((slot) => (
+                  <li key={slot.date}>
+                    {weekdayLabel(slot.date)} {dayLabel(slot.date)}:{" "}
+                    <b>{hours(slot.minutes)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button
+              type="button"
+              className="button-primary"
+              disabled={busy || blocked || !!preview.left}
+              onClick={apply}
+            >
+              {c("applyFit")}
+            </button>
+          </div>
+        )}
+      </section>
+    </>
   );
 }

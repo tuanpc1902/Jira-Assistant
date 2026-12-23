@@ -3,6 +3,9 @@ import { Fragment } from 'react';
 import { tr } from './i18n';
 import type { useUIPreferences } from './WorkspaceSettings';
 
+/** The order screens are listed in; the number of a screen is stored, so it never changes. */
+export const tabOrder = [0, 1, 10, 2, 3, 4, 5, 8, 9, 7, 6];
+
 export function DashboardSidebar({ ui, tabs, tabIcons, tab, go, offline, openAiProvider }: {
   ui: ReturnType<typeof useUIPreferences>;
   tabs: string[];
@@ -33,7 +36,7 @@ export function DashboardSidebar({ ui, tabs, tabIcons, tab, go, offline, openAiP
           </button>
         </div>
           <nav id="dashboard-navigation" className="dashboard-nav" aria-label={tr('common:nav')}>
-            {[0, 1, 2, 3, 4, 5, 8, 9, 7, 6].map((i) => {
+            {tabOrder.map((i) => {
               const Icon = tabIcons[i];
               return (
                 <Fragment key={i}>

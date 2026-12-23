@@ -32,6 +32,17 @@ export function readCatalogMeta(raw: string | null): CatalogMeta {
   } catch { /* Use local fallback. */ }
   return localCatalog;
 }
+// The query and time describe one particular catalog, so both are stored or neither is. When the
+// large catalog does not fit, the previous pair stays; when only the description fails, it is dropped.
+export function saveCatalog(storage: Pick<Storage, 'setItem' | 'removeItem'>, planKey: string, issues: CapacityIssue[], meta: CatalogMeta) {
+  storage.setItem(planKey + ':catalog', JSON.stringify(issues));
+  try {
+    storage.setItem(planKey + ':catalog-meta', JSON.stringify(meta));
+  } catch (error) {
+    storage.removeItem(planKey + ':catalog-meta');
+    throw error;
+  }
+}
 export function readBackup(value: any, site: string): value is Backup {
   return (
     value?.version === 1 &&
@@ -47,6 +58,7 @@ export function readBackup(value: any, site: string): value is Backup {
         typeof i.title === 'string' &&
         typeof i.project === 'string' &&
         typeof i.parent === 'string' &&
+        (i.parentTitle === undefined || typeof i.parentTitle === 'string') &&
         Array.isArray(i.versions) &&
         i.versions.every((v: any) => typeof v === 'string') &&
         typeof i.category === 'string' &&
@@ -55,6 +67,8 @@ export function readBackup(value: any, site: string): value is Backup {
         typeof i.start === 'string' &&
         Number.isFinite(i.estimate) &&
         (i.remaining === null || Number.isFinite(i.remaining)) &&
+        (i.manDays === undefined || (Number.isFinite(i.manDays) && i.manDays >= 0)) &&
+        (i.devDue === undefined || validDate(i.devDue)) &&
         (!i.assignee ||
           (typeof i.assignee.id === 'string' &&
             typeof i.assignee.name === 'string' &&

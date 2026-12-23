@@ -1,6 +1,7 @@
 import { tr } from "./i18n";
 import { useId, useRef, type ReactNode } from "react";
-import { Play } from "lucide-react";
+import { MessageCircleQuestionMark, Play } from "lucide-react";
+import type { Comment } from "../shared/tickets";
 import { type Issue, type User } from "./model";
 import { LoadingStatus, Modal } from "./uiPrimitives";
 import "./ticket-detail.css";
@@ -18,12 +19,13 @@ type Props = {
   close: () => void;
   logTime: (i: Issue) => void;
   start: (i: Issue) => void;
-  changed: (i: Issue) => void;
+  changed: (i: Issue, comments?: Comment[]) => void;
+  askAi: (key: string) => void;
   onNotice: (message: string, tone: "success" | "error") => void;
   toast: ReactNode;
 };
 
-export function TicketDetails({ user, ticket, close, logTime, start, changed, onNotice, toast }: Props) {
+export function TicketDetails({ user, ticket, close, logTime, start, changed, askAi, onNotice, toast }: Props) {
   const commentFormId = useId();
   const activityRef = useRef<HTMLElement>(null);
   const session = useTicketSession({ user, ticket, changed, onNotice });
@@ -39,6 +41,10 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed, on
     !!transition.move && (transition.move.fields.length > 0 || transition.move.unsupported.length > 0 || !!error);
   const actions = data ? (
     <>
+      <button type="button" disabled={busy} onClick={() => askAi(data.key)}>
+        <MessageCircleQuestionMark aria-hidden="true" />
+        {tr("ticket:askAi")}
+      </button>
       <button type="button" disabled={busy} onClick={() => start(data)}>
         <Play />
         {tr("worklog:time")}

@@ -23,6 +23,7 @@ const instructions: Record<AiTextTask, string> = {
   jql: aiJqlInstructions,
   handoff: aiHandoverInstruction('handoff'),
   release: aiHandoverInstruction('release'),
+  'ticket-question': ticketWorkInstruction('ticket-question'),
   'ticket-analysis': ticketWorkInstruction('ticket-analysis'),
   'ticket-plan': ticketWorkInstruction('ticket-plan'),
   'ticket-reply': ticketWorkInstruction('ticket-reply'),
