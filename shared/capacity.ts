@@ -29,12 +29,18 @@ export type CapacityIssue = {
   status: string;
   category: string;
   parent: string;
+  /** Shown next to the key in filters; missing in catalogs saved before it was read. */
+  parentTitle?: string;
   versions: string[];
   due: string;
   start: string;
   estimate: number;
   remaining: number | null;
   updated: string;
+  /** Jira "Man days" field; missing when the site has no such field or the issue leaves it empty. */
+  manDays?: number;
+  /** Jira "Dev Due Date" field as an ISO date. */
+  devDue?: string;
 };
 export function issueInMemberScope(
   issue: CapacityIssue,

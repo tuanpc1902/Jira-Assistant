@@ -136,6 +136,7 @@
   "task_jql": "Soạn JQL",
   "task_handoff": "Bàn giao",
   "task_release": "Release notes",
+  "task_ticket-question": "Hỏi đáp về ticket",
   "textSource": "Nội dung nguồn",
   "textSourceHint": "Chỉ nội dung bạn nhập được xem trước và gửi sau khi xác nhận. Kiểm tra bằng chứng và phần chưa rõ trong kết quả.",
   "summaryTicket": "Ticket",

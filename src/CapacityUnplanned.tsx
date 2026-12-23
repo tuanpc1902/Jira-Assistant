@@ -1,13 +1,15 @@
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { tr } from './i18n';
 import type { User } from './model';
 import type { CapacityIssue } from '../shared/capacity';
+import { dateLabel, hours } from './capacityUi';
 
 const c = (key: string) => tr('capacity:' + key);
-const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))}h`;
 
-export function CapacityUnplanned({ unplanned, latePlanned, busy, blocked, memberCount, view, user, onSuggest, addAllocation, openIssue }: {
+export function CapacityUnplanned({ unplanned, latePlanned, week, busy, blocked, memberCount, view, user, onSuggest, addAllocation, openIssue }: {
   unplanned: Array<CapacityIssue & { left: number | null }>;
   latePlanned: CapacityIssue[];
+  week: string;
   busy: boolean;
   blocked: boolean;
   memberCount: number;
@@ -17,45 +19,50 @@ export function CapacityUnplanned({ unplanned, latePlanned, busy, blocked, membe
   addAllocation: (issue?: string, person?: string, date?: string) => void;
   openIssue: (key: string) => void;
 }) {
+  const locked = busy || blocked || !memberCount;
   return (
-      <details
-        className="workspace-card cp-unplanned"
-        open={view === 'schedule'}
-      >
-        <summary>
-          {c('unplanned')} ({unplanned.length}) · {c('plannedLate')} ({latePlanned.length})
-        </summary>
-        <div className="cp-unplanned-toolbar">
-          <button type="button" disabled={busy || blocked || !unplanned.length || !memberCount} onClick={onSuggest}>{c('suggestSchedule')}</button>
-        </div>
-        <div className="cp-unplanned-list">
-          {unplanned.length ? (
-            unplanned.map((i) => (
-              <article key={i.key}>
-                <div>
-                  <strong>
-                    {i.key} · {i.title}
-                  </strong>
-                  <small>
-                    {i.assignee?.name || '-'} · {i.status} ·{' '}
-                    {i.left === null ? c('unknown') : hours(i.left)}
-                  </small>
-                </div>
-                <button
-                  disabled={busy || blocked || !memberCount}
-                  onClick={() => {
-                    addAllocation(i.key, i.assignee?.id);
-                  }}
-                >
-                  {c('assign')}
+    <details className="workspace-card cp-unplanned" open={view === 'schedule'}>
+      <summary>
+        {c('unplanned')} ({unplanned.length})
+        {!!latePlanned.length && <span className="cp-flag cp-over">{c('plannedLate')} ({latePlanned.length})</span>}
+        <ChevronDown className="dropdown-chevron" aria-hidden="true" />
+      </summary>
+      <div className="cp-unplanned-bar">
+        <p className="cp-view-note">{c('unplannedHelp')}</p>
+        <button type="button" disabled={locked || !unplanned.length} onClick={onSuggest}><Sparkles />{c('suggestSchedule')}</button>
+      </div>
+      {unplanned.length ? (
+        <ul className="cp-unplanned-list">
+          {unplanned.map((i) => (
+            <li key={i.key}>
+              <div>
+                <button type="button" className="plain cp-ticket" disabled={!user} title={c('open')} onClick={() => openIssue(i.key)}>
+                  <b>{i.key}</b> {i.title}
                 </button>
-              </article>
-            ))
-          ) : (
-            <p>{c('noData')}</p>
-          )}
-        </div>
-        {!!latePlanned.length && <div className="cp-late-planned"><h3>{c('plannedLate')}</h3><ul>{latePlanned.map((issue) => <li key={issue.key}><button type="button" className="plain" disabled={!user} onClick={() => openIssue(issue.key)}>{issue.key} · {issue.title}</button><span>{c('due')}: {issue.due}</span></li>)}</ul></div>}
-      </details>
+                <small>{i.assignee?.name || c('unassigned')} · {i.status} · {i.left === null ? c('unknown') : hours(i.left)}</small>
+              </div>
+              <button type="button" aria-label={`${c('assign')} · ${i.key}`} disabled={locked} onClick={() => addAllocation(i.key, i.assignee?.id)}>
+                {c('assign')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="cp-view-empty">{c('allPlanned')}</p>}
+      {!!latePlanned.length && (
+        <>
+          <h3>{c('plannedLate')}</h3>
+          <ul className="cp-unplanned-list">
+            {latePlanned.map((issue) => (
+              <li key={issue.key}>
+                <button type="button" className="plain cp-ticket" disabled={!user} title={c('open')} onClick={() => openIssue(issue.key)}>
+                  <b>{issue.key}</b> {issue.title}
+                </button>
+                <small>{c('due')} {dateLabel(issue.due, week)}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </details>
   );
 }

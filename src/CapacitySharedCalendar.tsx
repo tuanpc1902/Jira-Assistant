@@ -27,7 +27,7 @@ export function CapacitySharedCalendar({
 }) {
   const disabled = controls.busy || controls.blocked || !controls.connected;
   return (
-    <section className="cp-shared-calendar">
+    <section>
       <h3>{c("sharedCalendar")}</h3>
       <p className="muted">{c("sharedCalendarIntro")}</p>
       <CatalogTicketInput
@@ -39,7 +39,7 @@ export function CapacitySharedCalendar({
         disabled={controls.busy || controls.blocked}
         onChange={(value) => controls.changeIssue(value.toUpperCase())}
       />
-      <div className="cp-shared-actions">
+      <div className="cp-row">
         <button type="button" disabled={disabled} onClick={controls.load}>
           {c("loadSharedCalendar")}
         </button>
@@ -52,7 +52,7 @@ export function CapacitySharedCalendar({
         </button>
       </div>
       {controls.incoming && (
-        <div className="cp-shared-preview" role="status">
+        <div className="cp-panel" role="status">
           <p>
             {c("sharedPreview")
               .replace("{members}", String(controls.incoming.members.length))
@@ -67,23 +67,25 @@ export function CapacitySharedCalendar({
         </div>
       )}
       {controls.publishConfirm && (
-        <div className="cp-shared-confirm">
+        <div className="cp-panel">
           <p>{c("sharedVisibility")}</p>
-          <button
-            type="button"
-            disabled={controls.busy}
-            onClick={controls.cancelPublish}
-          >
-            {tr("common:cancel")}
-          </button>
-          <button
-            type="button"
-            className="button-primary"
-            disabled={disabled}
-            onClick={controls.publish}
-          >
-            {c("confirmPublish")}
-          </button>
+          <div className="cp-row">
+            <button
+              type="button"
+              disabled={controls.busy}
+              onClick={controls.cancelPublish}
+            >
+              {tr("common:cancel")}
+            </button>
+            <button
+              type="button"
+              className="button-primary"
+              disabled={disabled}
+              onClick={controls.publish}
+            >
+              {c("confirmPublish")}
+            </button>
+          </div>
         </div>
       )}
     </section>

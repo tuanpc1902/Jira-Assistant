@@ -1,136 +1,123 @@
 import { useState, type ReactNode } from "react";
-import type { weeklyPrepQueue, WeeklyQueueStatus } from "../shared/weeklyPlanning";
-import type { CatalogMeta } from "./capacityPersistence";
+import { Plus } from "lucide-react";
+import { weeklySlots, type weeklyPrepQueue, type WeeklySummary } from "../shared/weeklyPlanning";
+import { dateLabel } from "./capacityUi";
 import { tr } from "./i18n";
-import { fmt } from "./model";
+import { matchesWeeklyIssue } from "./weeklyPlanningData";
+import { hours, WeeklyIssue, WeeklySearch, useWeeklyPage, type PlanIssue } from "./weeklyUi";
 
 type Row = ReturnType<typeof weeklyPrepQueue>[number];
 const tiers = ["overdue", "dueThisWeek", "shortage", "noEstimate", "covered"] as const;
 type Tier = (typeof tiers)[number];
-type Filter = "todo" | Tier;
+type Filter = "todo" | "all" | "picked" | Tier;
 const tierOf = (row: Row): Tier => row.reasons[0] ?? "covered";
-const tierLabel = (tier: Tier) => tr(tier === "covered" ? "weekly:queueCovered" : `weekly:reason_${tier}`);
-const listLimit = 100;
-
-const messages: Record<Exclude<WeeklyQueueStatus, "ready">, string> = {
-  planInvalid: "weekly:invalidPlan",
-  noPlan: "weekly:noPlan",
-  unmatched: "weekly:unmatched",
-  catalogInvalid: "weekly:invalidCatalog",
-  catalogMissing: "weekly:missingCatalog",
-};
+function label(filter: Filter) {
+  if (filter === "todo") return tr("weekly:filterTodo");
+  if (filter === "all") return tr("weekly:all");
+  if (filter === "picked") return tr("weekly:selectedCount");
+  return tr(filter === "covered" ? "weekly:queueCovered" : `weekly:reason_${filter}`);
+}
 
 export function WeeklyQueue({
-  status,
-  queue,
-  meta,
-  openIssue,
-  canOpen,
-  selected,
-  onToggleMany,
-  children,
+  summary, queue, week, today, openIssue, onPlan, selected, onToggleMany, children,
 }: {
-  status: WeeklyQueueStatus;
+  summary: WeeklySummary;
   queue: Row[];
-  meta: CatalogMeta;
+  week: string;
+  today: string;
   openIssue: (key: string) => void;
-  canOpen: boolean;
+  onPlan: PlanIssue;
   selected: string[];
   onToggleMany: (keys: string[], on: boolean) => void;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("todo");
-  const counts = Object.fromEntries(tiers.map((tier) => [tier, queue.filter((row) => tierOf(row) === tier).length])) as Record<Tier, number>;
-  const todo = queue.length - counts.covered;
-  const visible = queue.filter((row) => (filter === "todo" ? tierOf(row) !== "covered" : tierOf(row) === filter));
-  const shown = visible.slice(0, listLimit);
-  const hiddenSelected = selected.filter((key) => !shown.some((row) => row.issue.key === key)).length;
-  const needPlan = queue.filter((row) => row.shortage).map((row) => row.issue.key);
-  const chips: { id: Filter; count: number }[] = [
-    { id: "todo", count: todo },
-    ...tiers.filter((tier) => counts[tier]).map((tier) => ({ id: tier as Filter, count: counts[tier] })),
-  ];
+  const [query, setQuery] = useState("");
+  const picked = new Set(selected);
+  const filters: Filter[] = ["todo", ...tiers, "all", "picked"];
+  function matches(row: Row, id: Filter) {
+    if (id === "all") return true;
+    if (id === "picked") return picked.has(row.issue.key);
+    if (id === "todo") return tierOf(row) !== "covered";
+    return tierOf(row) === id;
+  }
+  const filtered = queue.filter((row) => matches(row, filter) && matchesWeeklyIssue(row.issue, query));
+  const { shown, pages } = useWeeklyPage(filtered, filter + query);
+  const hidden = selected.length - shown.filter((row) => picked.has(row.issue.key)).length;
+  const needPlan = filtered.filter((row) => row.shortage && !picked.has(row.issue.key)).map((row) => row.issue.key);
+  const past = summary.days.at(-1)!.date < today;
+
   return (
     <section className="workspace-card weekly-queue">
       <div className="weekly-section-head">
         <h2>{tr("weekly:queueTitle")}</h2>
-        {status === "ready" && (
-          <small className="muted">
-            {tr("weekly:catalogSnapshot")}: {meta.at || tr("weekly:unknownSnapshot")} · {tr(`weekly:source_${meta.source}`)}
-          </small>
-        )}
+        {queue.length > 0 && <WeeklySearch query={query} onChange={setQuery} />}
       </div>
-      {status !== "ready" ? (
-        <p role={status === "noPlan" ? "status" : "alert"} className="warn">{tr(messages[status])}</p>
-      ) : (
-        <>
-          {meta.more && <p className="warn">{tr("weekly:catalogLimited")}</p>}
-          {!queue.length ? (
-            <p>{tr("weekly:queueEmpty")}</p>
-          ) : (
-            <>
-              <div className="weekly-queue-toolbar">
-                <div className="weekly-chips" role="group" aria-label={tr("weekly:queueFilter")}>
-                  {chips.map(({ id, count }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`weekly-chip${id !== "todo" ? ` weekly-tier-${id}` : ""}`}
-                      aria-pressed={filter === id}
-                      onClick={() => setFilter(id)}
-                    >
-                      {id === "todo" ? tr("weekly:filterTodo") : tierLabel(id)} <b>{count}</b>
-                    </button>
-                  ))}
+      {!queue.length ? <p className="weekly-empty">{tr("weekly:queueEmpty")}</p> : <>
+        <p className="muted weekly-hint">{tr("weekly:suggestHelp")}</p>
+        <div className="weekly-chips" role="group" aria-label={tr("weekly:queueFilter")}>
+          {filters.map((id) => {
+            const count = queue.filter((row) => matches(row, id)).length;
+            if (!count && id !== filter && id !== "todo") return null;
+            return (
+              <button key={id} type="button" aria-pressed={filter === id} onClick={() => {
+                setFilter(id);
+                if (id === "picked") setQuery("");
+              }}>
+                {label(id)} <b>{count}</b>
+              </button>
+            );
+          })}
+        </div>
+        {!past && (
+          <div className="weekly-queue-actions">
+            <div>
+              <button type="button" className="plain" disabled={!needPlan.length} onClick={() => onToggleMany(needPlan, true)}>
+                {tr("weekly:selectShortage")} ({needPlan.length})
+              </button>
+              <button type="button" className="plain" disabled={!selected.length} onClick={() => onToggleMany(selected, false)}>
+                {tr("weekly:clearSelection")}
+              </button>
+            </div>
+            {children}
+          </div>
+        )}
+        {!!hidden && <p className="muted weekly-hint" role="status">{hidden} {tr("weekly:hiddenSelected")}</p>}
+        {!shown.length && <p className="weekly-empty">{tr(query ? "weekly:noResults" : "weekly:queueNoneInFilter")}</p>}
+        <ul className="weekly-tickets weekly-queue-list">
+          {shown.map(({ issue, shortage, planned, reasons }) => {
+            const key = issue.key;
+            const tier = reasons[0] ?? "covered";
+            const checked = picked.has(key);
+            const canPlan = !!weeklySlots(summary.days, today, issue).length;
+            return (
+              <li key={key} className={checked ? "is-selected" : ""}>
+                <label className="weekly-check">
+                  <input type="checkbox" id={`weekly-pick-${key}`} aria-label={`${tr("weekly:selectForPlan")} ${key}`}
+                    checked={checked} disabled={past} onChange={(event) => onToggleMany([key], event.target.checked)} />
+                </label>
+                <div className="weekly-ticket-main">
+                  <WeeklyIssue issueKey={key} title={issue.title} openIssue={openIssue} />
+                  <small>{issue.status} · {issue.due ? `${tr("capacity:due")} ${dateLabel(issue.due, week)}` : tr("weekly:noDue")}
+                    {" · "}{tr("weekly:colRemaining")} {issue.remaining === null ? tr("weekly:noEstimate") : hours(issue.remaining)}
+                    {" · "}{tr("weekly:colPlanned")} {hours(planned)}
+                  </small>
                 </div>
-                <div className="weekly-queue-bulk">
-                  <button type="button" disabled={!needPlan.length} onClick={() => onToggleMany(needPlan, true)}>
-                    {tr("weekly:selectShortage")}
-                  </button>
-                  <button type="button" disabled={!selected.length} onClick={() => onToggleMany(selected, false)}>
-                    {tr("weekly:clearSelection")}
-                  </button>
+                <div className="weekly-reasons">
+                  <span className={`weekly-tag weekly-tier-${tier}`}>{label(tier)}</span>
+                  {!!shortage && <b>{tr("weekly:shortage")} {hours(shortage)}</b>}
+                  {!canPlan && !past && shortage !== 0 && <small>{tr("weekly:planUnavailable")}</small>}
                 </div>
-              </div>
-              {!!hiddenSelected && <p className="muted" role="status">{hiddenSelected} {tr("weekly:hiddenSelected")}</p>}
-              {!shown.length && <p className="muted">{tr("weekly:queueNoneInFilter")}</p>}
-              <ul className="weekly-queue-list">
-                {shown.map((row) => {
-                  const key = row.issue.key;
-                  const tier = tierOf(row);
-                  const on = selected.includes(key);
-                  return (
-                    <li key={key} className={`weekly-queue-row weekly-tier-${tier}${on ? " is-selected" : ""}`}>
-                      <input
-                        type="checkbox"
-                        id={`weekly-pick-${key}`}
-                        aria-label={`${tr("weekly:selectForPlan")} ${key}`}
-                        checked={on}
-                        onChange={(event) => onToggleMany([key], event.target.checked)}
-                      />
-                      <div className="weekly-queue-main">
-                        <button type="button" className="plain" disabled={!canOpen} onClick={() => openIssue(key)}>
-                          <b>{key}</b> {row.issue.title}
-                        </button>
-                        <small className="muted">
-                          {row.issue.status} · {tr("weekly:due")}: {row.issue.due || tr("weekly:noDue")} · {tr("weekly:colRemaining")}:{" "}
-                          {row.issue.remaining === null ? tr("weekly:noEstimate") : fmt(row.issue.remaining * 60)} · {tr("weekly:colPlanned")}: {fmt(row.planned * 60)}
-                        </small>
-                      </div>
-                      <div className="weekly-queue-side">
-                        <span className="weekly-reason">{tierLabel(tier)}</span>
-                        {!!row.shortage && <strong>{tr("weekly:shortage")}: {fmt(row.shortage * 60)}</strong>}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              {visible.length > listLimit && <p className="muted">{tr("weekly:listLimited")}</p>}
-            </>
-          )}
-          {children}
-        </>
-      )}
+                <button type="button" disabled={!canPlan} aria-label={`${tr("weekly:planIssue")} ${key}`}
+                  onClick={() => onPlan(issue, shortage)}>
+                  <Plus aria-hidden="true" />{tr("weekly:planIssue")}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {pages}
+      </>}
     </section>
   );
 }

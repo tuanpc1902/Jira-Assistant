@@ -1,72 +1,66 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CapacityIssue, Plan } from "../shared/capacity";
-import { weeklyPrepQueue, type WeeklyQueueStatus } from "../shared/weeklyPlanning";
-import type { CatalogMeta } from "./capacityPersistence";
+import type { weeklyPrepQueue, WeeklySummary } from "../shared/weeklyPlanning";
 import { WeeklyQueue } from "./WeeklyQueue";
 import { WeeklySuggestions } from "./WeeklySuggestions";
+import type { PlanIssue } from "./weeklyUi";
 
-// The ranked queue and the schedule preview share one selection: tick tickets, preview, apply.
+// Both the queue and the preview use the same selection. Retain it when the catalog
+// is refreshed, but never reselect an issue that left the queue and later returned.
 export function WeeklyPrepare({
-  status,
-  plan,
-  catalog,
-  meta,
-  week,
-  today,
-  memberId,
-  storageKey,
-  raw,
-  catalogRaw,
-  openIssue,
-  canOpen,
-  onSaved,
+  plan, catalog, summary, queue, week, today, memberId, raw, catalogRaw,
+  openIssue, onPlan, onSave,
 }: {
-  status: WeeklyQueueStatus;
-  plan: Plan | null;
+  plan: Plan;
   catalog: CapacityIssue[];
-  meta: CatalogMeta;
+  summary: WeeklySummary;
+  queue: ReturnType<typeof weeklyPrepQueue>;
   week: string;
   today: string;
   memberId: string;
-  storageKey: string;
   raw: string | null;
   catalogRaw: string | null;
   openIssue: (key: string) => void;
-  canOpen: boolean;
-  onSaved: (plan: Plan) => void;
+  onPlan: PlanIssue;
+  onSave: (next: Plan) => void;
 }) {
   const [picked, setSelected] = useState<string[]>([]);
-  const ready = status === "ready" && !!plan;
-  const queue = ready ? weeklyPrepQueue(plan, catalog, week, memberId, today) : [];
-  // Keep ticks across refreshes, but drop tickets that left the queue (done, reassigned, removed).
-  const inQueue = new Set(queue.map((row) => row.issue.key));
-  const selected = picked.filter((key) => inQueue.has(key));
+  const inQueue = useMemo(() => new Set(queue.map((row) => row.issue.key)), [queue]);
+  const selected = useMemo(() => picked.filter((key) => inQueue.has(key)), [picked, inQueue]);
+  useEffect(() => {
+    if (picked.length !== selected.length) setSelected(selected);
+  }, [picked, selected]);
+
   return (
     <WeeklyQueue
-      status={status}
-      meta={meta}
+      summary={summary}
+      week={week}
+      today={today}
       openIssue={openIssue}
-      canOpen={canOpen}
+      onPlan={onPlan}
       selected={selected}
-      onToggleMany={(keys, on) =>
-        setSelected(() => (on ? [...new Set([...selected, ...keys])] : selected.filter((key) => !keys.includes(key))))}
+      onToggleMany={(keys, on) => {
+        const next = new Set(selected);
+        for (const key of keys) {
+          if (on) next.add(key);
+          else next.delete(key);
+        }
+        setSelected([...next]);
+      }}
       queue={queue}
     >
-      {ready && (
-        <WeeklySuggestions
-          plan={plan}
-          catalog={catalog}
-          week={week}
-          memberId={memberId}
-          today={today}
-          storageKey={storageKey}
-          raw={raw}
-          catalogRaw={catalogRaw}
-          selected={selected}
-          onApplied={() => setSelected([])}
-          onSaved={onSaved}
-        />
-      )}
+      <WeeklySuggestions
+        plan={plan}
+        catalog={catalog}
+        days={summary.days}
+        week={week}
+        memberId={memberId}
+        today={today}
+        raw={raw}
+        catalogRaw={catalogRaw}
+        selected={selected}
+        onSave={(next) => { onSave(next); setSelected([]); }}
+      />
     </WeeklyQueue>
   );
 }

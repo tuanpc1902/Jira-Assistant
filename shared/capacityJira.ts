@@ -3,6 +3,7 @@ import { mapWithConcurrency } from './concurrency.ts';
 import {
   capacityProperty,
   calendarProperty,
+  validDate,
   validRemote,
   validSharedCalendar,
   type CapacityIssue,
@@ -165,12 +166,21 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
     );
     const catalogOnly = b.catalogOnly === true;
     const warnings: string[] = [];
-    let startId = '';
+    let startId = '', manDaysId = '', devDueId = '';
     try {
       const fields = await s.request('/field');
       startId =
         fields.find(
           (f: any) => f.schema?.type === 'date' && /^start date$/i.test(f.name),
+        )?.id || '';
+      // Read by name, like Start date: the timeline places work by these when Jira has them.
+      manDaysId =
+        fields.find(
+          (f: any) => f.schema?.type === 'number' && /^man[\s-]*days?$/i.test(String(f.name).trim()),
+        )?.id || '';
+      devDueId =
+        fields.find(
+          (f: any) => (f.schema?.type === 'date' || f.schema?.type === 'datetime') && /^dev\s*due\s*date$/i.test(String(f.name).trim()),
         )?.id || '';
     } catch {
       warnings.push('capacity:fieldWarning');
@@ -196,6 +206,8 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
           'timeestimate',
           'updated',
           ...(startId ? [startId] : []),
+          ...(manDaysId ? [manDaysId] : []),
+          ...(devDueId ? [devDueId] : []),
         ],
       });
       for (const i of r.issues) {
@@ -210,6 +222,7 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
           status: f.status?.name || '',
           category: f.status?.statusCategory?.key || '',
           parent: f.parent?.key || '',
+          ...(f.parent?.fields?.summary ? { parentTitle: String(f.parent.fields.summary) } : {}),
           versions: (f.fixVersions || []).map((v: any) => v.name),
           due: f.duedate || '',
           start: startId ? f[startId] || '' : '',
@@ -217,6 +230,8 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
           remaining:
             f.timeestimate == null ? null : Math.round(f.timeestimate / 60),
           updated: f.updated || '',
+          ...(manDaysId && Number.isFinite(f[manDaysId]) && f[manDaysId] >= 0 ? { manDays: Number(f[manDaysId]) } : {}),
+          ...(devDueId && typeof f[devDueId] === 'string' && validDate(f[devDueId].slice(0, 10)) ? { devDue: f[devDueId].slice(0, 10) } : {}),
         });
         if (catalogOnly) continue;
         const value = i.properties?.[capacityProperty];

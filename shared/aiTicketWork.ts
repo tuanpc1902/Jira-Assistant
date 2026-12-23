@@ -2,6 +2,7 @@ import { parseSummarySources, type SummarySource } from "./aiSummary.ts";
 import { isGroundedInSources } from "./aiGrounding.ts";
 
 export const ticketAiTasks = [
+  "ticket-question",
   "ticket-analysis",
   "ticket-plan",
   "ticket-reply",
@@ -15,6 +16,7 @@ export function isSourcedAiTask(task: unknown): task is SourcedAiTask {
 }
 
 export const ticketWorkSections = {
+  "ticket-question": ["answer", "gaps"],
   "ticket-analysis": ["requirements", "questions", "risks"],
   "ticket-plan": ["steps", "dependencies", "verification"],
   "ticket-reply": ["reply", "questions", "cautions"],
@@ -68,6 +70,8 @@ export function ticketWorkInstruction(task: SourcedAiTask) {
     "day-prep": "Use the supplied local planning figures. List at most three scheduled priorities with reasons and a first action. Every priority must cite a planned- source. Recommend backup work only from explicitly selected backup sources and cite a backup- source for each recommendation. Do not estimate durations, promise completion or infer work readiness. Ask about missing information.",
     "deadline-review": "Explain only the supplied deadline findings. Keep overdue, scheduled after deadline, simulated shortfall, and unknown distinct. Shared effort is unknown for one person. Suggest options for review. Do not recompute hours or treat simulated capacity as a commitment.",
     "day-update": "Write a daily update from the selected sources. Distinguish logged activity, planned work, and confirmed outcomes. Only explicit confirmed outcome notes support claims that something was completed, tested or delivered. No log or note does not establish inactivity. Use the selected planned work or user note for next steps. Preserve unknown or limited worklog coverage.",
+    "ticket-question":
+      "Answer the question asked in objective. Put the direct answer first in the answer section. Every item there must cite the sources it comes from; use fact for what a source states and proposal for a conclusion you draw from the cited sources. When sources disagree, or a later comment changes an earlier decision, say so and cite both with their dates, because the reader acts on the latest state. If the sources do not answer the question, leave answer empty instead of guessing. Use gaps for what the question depends on but no source states, one point per item with kind question, and name a person to ask only if a source shows that person is involved.",
     "ticket-analysis":
       "Analyze requirements, acceptance criteria, ambiguities, conflicting statements and risks. Questions must identify what needs confirmation before implementation.",
     "ticket-plan":
@@ -138,6 +142,7 @@ export function parseTicketWorkDraft(
           (item.kind === "fact" && !item.sources.length)
         )
           return null;
+        if (task === "ticket-question" && section.id === "answer" && !item.sources.length) return null;
         if (task === "day-prep" && section.id === "priorities" &&
           !item.sources.some((id: string) => id.startsWith("planned-"))) return null;
         if (task === "day-prep" && section.id === "backups" &&
@@ -149,6 +154,8 @@ export function parseTicketWorkDraft(
               )
             : context.sources
         ).flatMap((source) => [source.content, source.date ?? ""]);
+        // "The sources do not mention APP-99" repeats a name from the question itself.
+        if (task === "ticket-question" && section.id === "gaps") evidence.push(context.objective);
         if (!isGroundedInSources(item.text, evidence)) return null;
       }
     }

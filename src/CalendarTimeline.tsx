@@ -44,7 +44,8 @@ function blocks(date: string, logs: Log[]) {
     }
     let lane = lanes.findIndex((m) => m <= start);
     if (lane < 0) lane = lanes.length;
-    lanes[lane] = Math.max(start + 16, end);
+    // A block is never drawn shorter than one 15-minute slot, so only what it covers needs a lane.
+    lanes[lane] = Math.max(start + step, end);
     last = Math.max(...lanes);
     groups.at(-1)!.push({ log, start, end, lane });
   }
@@ -122,7 +123,7 @@ export function CalendarTimeline({ date, days, visible, logs, now, select, creat
   }
   const layout = {
     gridTemplateColumns: '61px repeat(' + visible.length + ',minmax(0,1fr))',
-    minWidth: 61 + visible.length * 114,
+    minWidth: 61 + visible.length * 96,
   };
   return (
       <div className="cal-scroll" ref={scroll}>
@@ -133,6 +134,7 @@ export function CalendarTimeline({ date, days, visible, logs, now, select, creat
               key={d}
               type="button"
               aria-current={date === d ? 'date' : undefined}
+              title={tr('calendar:openDay')}
               onClick={() => select(d)}
             >
               <span>{weekdays()[days.indexOf(d)]}</span>
@@ -209,7 +211,7 @@ export function CalendarTimeline({ date, days, visible, logs, now, select, creat
                     className={'cal-event ' + (log.synced ? '' : 'unsent') + (conflicts.has(log.id) ? ' cal-conflict' : '')}
                     style={{
                       top: vertical(Math.max(start, eventStart) - start),
-                      height: Math.max(18, vertical(Math.min(end, eventEnd) - Math.max(start, eventStart)) - 2),
+                      height: Math.max(vertical(step) - 1, vertical(Math.min(end, eventEnd) - Math.max(start, eventStart)) - 2),
                       left: 'calc(' + (100 * lane) / count + '% + 2px)',
                       width: 'calc(' + 100 / count + '% - 4px)',
                     }}
@@ -228,7 +230,7 @@ export function CalendarTimeline({ date, days, visible, logs, now, select, creat
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => edit(log)}
                   >
-                    <b>{conflicts.has(log.id) && <span className="cal-conflict-mark" aria-label={tr('worklog:conflict')}>⚠</span>}{label(log.key) || log.title}</b>
+                    <b>{conflicts.has(log.id) && <span className="cal-conflict-mark" aria-label={tr('worklog:conflict')}>⚠</span>}{eventEnd - eventStart < 30 ? [label(log.key), log.title].filter(Boolean).join(' · ') : label(log.key) || log.title}</b>
                     <span>{time}</span>
                     {label(log.key) && <span>{log.title}</span>}
                     {eventEnd - eventStart >= 75 && log.note && <span className="cal-note">{log.note}</span>}

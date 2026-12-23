@@ -644,7 +644,7 @@ html[data-ui-density='compact'] .dashboard-main .columns {
   gap: 14px;
   margin-top: 14px;
 }
-html[data-ui-density='compact'] .dashboard-main :is(.report-section, .cp-jql, .cp-filters, .cp-advanced, .cp-fit) {
+html[data-ui-density='compact'] .dashboard-main :is(.report-section, .cp-fit) {
   padding: 12px;
 }
 html[data-ui-density='compact'] .ui-setting-row {

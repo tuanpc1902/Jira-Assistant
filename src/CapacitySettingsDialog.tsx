@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { tr } from "./i18n";
 import type { User } from "./model";
 import { defaultWeek, type Member, type Plan } from "../shared/capacity";
 import { Modal } from "./uiPrimitives";
-import { MemberAvatar } from "./capacityUi";
+import { dateLabel, hours, MemberAvatar } from "./capacityUi";
 import { CapacityRoster } from "./CapacityRoster";
 import {
   CapacitySharedCalendar,
@@ -12,11 +12,9 @@ import {
 } from "./CapacitySharedCalendar";
 
 const c = (key: string) => tr("capacity:" + key);
-const hours = (minutes: number) => `${Number((minutes / 60).toFixed(2))}h`;
-const member = (id: string, name: string, avatarUrl?: string): Member => ({
-  id,
-  name,
-  avatarUrl,
+const blankMember = (): Member => ({
+  id: "",
+  name: "",
   group: "",
   week: [...defaultWeek],
   exceptions: {},
@@ -29,12 +27,14 @@ export function CapacitySettingsDialog({
   blocked,
   error,
   notice,
+  statuses,
   onError,
   onNotice,
   onSave,
   onOpenMember,
   onDelete,
-  onImport,
+  onExport,
+  importField,
   shared,
   onClose,
 }: {
@@ -45,18 +45,24 @@ export function CapacitySettingsDialog({
   blocked: boolean;
   error: string;
   notice: string;
+  statuses: string[];
   onError: (message: string) => void;
   onNotice: (message: string) => void;
   onSave: (plan: Plan) => boolean;
   onOpenMember: (member: Member) => void;
   onDelete: (type: "member" | "milestone", id: string) => void;
-  onImport: (file?: File) => void;
+  onExport: () => void;
+  importField: ReactNode;
   shared: SharedCalendarControls;
   onClose: () => void;
 }) {
   const [milestoneName, setMilestoneName] = useState("");
   const [milestoneDate, setMilestoneDate] = useState(week);
   const [milestoneKind, setMilestoneKind] = useState("Release");
+  const locked = busy || blocked;
+  const delivered = plan.deliveredStatuses ?? [];
+  // Statuses already chosen stay listed even when the loaded issues no longer use them.
+  const statusChoices = [...new Set([...statuses, ...delivered])].sort();
 
   function addMilestone(event: FormEvent) {
     event.preventDefault();
@@ -79,115 +85,195 @@ export function CapacitySettingsDialog({
 
   return (
     <Modal title={c("settings")} close={onClose}>
-      {error && (
-        <p className="warn cp-message" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && <p className="cp-message" role="status">{notice}</p>}
-      <CapacityRoster
-        plan={plan}
-        user={user}
-        busy={busy}
-        blocked={blocked}
-        onError={onError}
-        onNotice={onNotice}
-        onSave={onSave}
-      />
-      <CapacitySharedCalendar controls={shared} />
-      <div className="cp-member-list">
-        {plan.members.map((person) => (
-          <div key={person.id}>
-            <span>
-              <span className="cp-member-identity">
-                <MemberAvatar value={person} small />
-                <strong>{person.name}</strong>
-              </span>
-              <small>
-                {person.group} ·{" "}
-                {hours(person.week.reduce((sum, value) => sum + value, 0))}
-              </small>
-            </span>
+      <div className="cp-settings">
+        {error && (
+          <p className="warn cp-message" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="cp-message" role="status">
+            {notice}
+          </p>
+        )}
+        <section>
+          <div className="cp-section-head">
+            <h3>
+              {c("memberList")} ({plan.members.length})
+            </h3>
             <button
-              disabled={busy || blocked}
-              onClick={() => onOpenMember(person)}
+              type="button"
+              disabled={locked}
+              onClick={() => onOpenMember(blankMember())}
             >
-              {c("edit")}
-            </button>
-            <button
-              disabled={busy || blocked}
-              onClick={() => onDelete("member", person.id)}
-            >
-              {c("remove")}
+              <Plus />
+              {c("addMember")}
             </button>
           </div>
-        ))}
-      </div>
-      <button
-        disabled={busy || blocked}
-        onClick={() => onOpenMember(member("", ""))}
-      >
-        <Plus />
-        {c("addMember")}
-      </button>
-      <h3>{c("milestones")}</h3>
-      <form className="cp-form-grid" onSubmit={addMilestone}>
-        <label>
-          {c("milestoneName")}
-          <input
-            required
-            maxLength={255}
-            value={milestoneName}
-            onChange={(event) => setMilestoneName(event.target.value)}
-          />
-        </label>
-        <label>
-          {c("date")}
-          <input
-            type="date"
-            required
-            value={milestoneDate}
-            onChange={(event) => setMilestoneDate(event.target.value)}
-          />
-        </label>
-        <label>
-          {c("kind")}
-          <input
-            required
-            maxLength={255}
-            value={milestoneKind}
-            onChange={(event) => setMilestoneKind(event.target.value)}
-          />
-        </label>
-        <button disabled={busy || blocked}>{c("addMilestone")}</button>
-      </form>
-      <ul>
-        {plan.milestones.map((milestone) => (
-          <li key={milestone.id}>
-            {milestone.date} · {milestone.kind}: {milestone.name}{" "}
-            <button
-              disabled={busy || blocked}
-              onClick={() => onDelete("milestone", milestone.id)}
-            >
-              {c("remove")}
+          {plan.members.length ? (
+            <ul className="cp-setting-list">
+              {plan.members.map((person) => (
+                <li key={person.id}>
+                  <span className="cp-member-identity">
+                    <MemberAvatar value={person} small />
+                    <span>
+                      <strong>{person.name}</strong>
+                      <small>
+                        {person.group || c("noGroup")} ·{" "}
+                        {hours(
+                          person.week.reduce((sum, value) => sum + value, 0),
+                        )}
+                      </small>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="icon"
+                    title={c("edit")}
+                    aria-label={`${c("edit")} · ${person.name}`}
+                    disabled={locked}
+                    onClick={() => onOpenMember(person)}
+                  >
+                    <Pencil />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon"
+                    title={c("remove")}
+                    aria-label={`${c("remove")} · ${person.name}`}
+                    disabled={locked}
+                    onClick={() => onDelete("member", person.id)}
+                  >
+                    <Trash2 />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">{c("emptyMembers")}</p>
+          )}
+        </section>
+        <section>
+          <h3>{c("milestones")}</h3>
+          <form className="cp-fields" onSubmit={addMilestone}>
+            <label>
+              {c("milestoneName")}
+              <input
+                required
+                maxLength={255}
+                value={milestoneName}
+                onChange={(event) => setMilestoneName(event.target.value)}
+              />
+            </label>
+            <label>
+              {c("date")}
+              <input
+                type="date"
+                required
+                value={milestoneDate}
+                onChange={(event) => setMilestoneDate(event.target.value)}
+              />
+            </label>
+            <label>
+              {c("kind")}
+              <input
+                required
+                maxLength={255}
+                placeholder="Release, QAT, UAT…"
+                value={milestoneKind}
+                onChange={(event) => setMilestoneKind(event.target.value)}
+              />
+            </label>
+            <button disabled={locked}>
+              <Plus />
+              {c("addMilestone")}
             </button>
-          </li>
-        ))}
-      </ul>
-      <h3>{c("import")}</h3>
-      <p>{c("backup")}</p>
-      <label>
-        {c("import")}
-        <input
-          disabled={busy || blocked}
-          type="file"
-          accept="application/json,.json"
-          onChange={(event) => {
-            onImport(event.target.files?.[0]);
-            event.target.value = "";
-          }}
+          </form>
+          {!!plan.milestones.length && (
+            <ul className="cp-setting-list">
+              {[...plan.milestones]
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map((milestone) => (
+                  <li key={milestone.id}>
+                    <span>
+                      <strong>{milestone.name}</strong>
+                      <small>
+                        {milestone.kind} · {dateLabel(milestone.date, week)}
+                      </small>
+                    </span>
+                    <button
+                      type="button"
+                      className="icon"
+                      title={c("remove")}
+                      aria-label={`${c("remove")} · ${milestone.name}`}
+                      disabled={locked}
+                      onClick={() => onDelete("milestone", milestone.id)}
+                    >
+                      <Trash2 />
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+        <section>
+          <h3>{c("deliveredMapping")}</h3>
+          <p className="muted">
+            {c(
+              statusChoices.length
+                ? "deliveredConfigureHint"
+                : "deliveredNeedIssues",
+            )}
+          </p>
+          {!!statusChoices.length && (
+            <div
+              className="cp-row"
+              role="group"
+              aria-label={c("deliveredMapping")}
+            >
+              {statusChoices.map((status) => (
+                <label className="cp-checkbox" key={status}>
+                  <input
+                    type="checkbox"
+                    disabled={locked}
+                    checked={delivered.includes(status)}
+                    onChange={(event) =>
+                      onSave({
+                        ...plan,
+                        deliveredStatuses: event.target.checked
+                          ? [...delivered, status]
+                          : delivered.filter((item) => item !== status),
+                      })
+                    }
+                  />
+                  {status}
+                </label>
+              ))}
+            </div>
+          )}
+        </section>
+        <CapacityRoster
+          plan={plan}
+          user={user}
+          busy={busy}
+          blocked={blocked}
+          onError={onError}
+          onNotice={onNotice}
+          onSave={onSave}
         />
-      </label>
+        <CapacitySharedCalendar controls={shared} />
+        <section>
+          <h3>{c("backupTitle")}</h3>
+          <p className="muted">{c("backup")}</p>
+          <div className="cp-row">
+            <button type="button" onClick={onExport}>
+              <Download />
+              {c("export")}
+            </button>
+            {importField}
+          </div>
+        </section>
+      </div>
     </Modal>
   );
 }

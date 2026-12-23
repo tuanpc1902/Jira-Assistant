@@ -36,7 +36,7 @@ async function json(url: string, auth?: string, method = 'GET', data?: unknown) 
     };
     throw new Problem(res.status, errors[res.status] ?? 'errors:request');
   }
-  if (res.status === 204 || (method === 'PUT' && /\/properties\/jira-assistant\.capacity\.v1$/.test(url))) return null;
+  if (res.status === 204 || (method === 'PUT' && /\/properties\/jira-assistant\.capacity(?:-calendar)?\.v1$/.test(url))) return null;
   try {
     return (await res.json()) as any;
   } catch {

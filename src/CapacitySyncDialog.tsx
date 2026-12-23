@@ -1,5 +1,6 @@
 import { tr } from "./i18n";
 import type { Plan } from "../shared/capacity";
+import { hours } from "./capacityUi";
 import { Modal } from "./uiPrimitives";
 
 const c = (key: string) => tr("capacity:" + key);
@@ -23,6 +24,14 @@ export function CapacitySyncDialog({
   onSync: () => void;
   onClose: () => void;
 }) {
+  const planned = new Map<string, { count: number; minutes: number }>();
+  for (const { issue, minutes } of plan.allocations) {
+    const value = planned.get(issue) ?? { count: 0, minutes: 0 };
+    planned.set(issue, {
+      count: value.count + 1,
+      minutes: value.minutes + minutes,
+    });
+  }
   return (
     <Modal
       title={c("sync")}
@@ -37,9 +46,9 @@ export function CapacitySyncDialog({
           </p>
         )}
         <p>{c("syncIntro")}</p>
-        {plan.dirty.map((key) => (
-          <div className="cp-sync-row" key={key}>
-            <label className="cp-checkbox">
+        <div className="cp-sync-list">
+          {plan.dirty.map((key) => (
+            <label key={key}>
               <input
                 type="checkbox"
                 disabled={busy}
@@ -52,19 +61,21 @@ export function CapacitySyncDialog({
                   )
                 }
               />
-              {key} ·{" "}
-              {
-                plan.allocations.filter(
-                  (allocation) => allocation.issue === key,
-                ).length
-              }{" "}
-              {c("allocations")}
+              <strong>{key}</strong>
+              <span>
+                {planned.get(key)?.count ?? 0} {c("allocations")}
+              </span>
+              <span>{hours(planned.get(key)?.minutes ?? 0)}</span>
             </label>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
       <footer>
-        <button disabled={busy || blocked || !selected.length} onClick={onSync}>
+        <button
+          className="button-primary"
+          disabled={busy || blocked || !selected.length}
+          onClick={onSync}
+        >
           {busy ? c("loading") : c("confirm")}
         </button>
       </footer>

@@ -187,3 +187,31 @@ test("a damaged or foreign saved builder falls back to defaults field by field",
     { ...emptyIssueJqlFields, projects: ["WEB"], assignees: [{ id: "a2", name: "Binh" }], due: "week" },
   );
 });
+
+import { splitDevTeamFromJql } from "../src/jqlBuilder.ts";
+
+test("a loaded scope splits back into its JQL and Dev Team, or is left whole", () => {
+  const bases = [
+    "statusCategory = Done ORDER BY updated DESC",
+    'project = A OR summary ~ "a) AND (b ORDER BY x" ORDER BY priority DESC',
+    "(project = A) OR (project = B)",
+    "",
+  ];
+  const teams = [
+    { value: 'Payments "Core" \\ (VN)', fieldId: "10101", operator: "=" },
+    { value: "42", fieldId: "10101", operator: "=" },
+    { value: "Thanh toán + thẻ", fieldId: "", operator: "~" },
+    { value: "36885b3c-1bf0-4f85-a357-c5b858c31de4", fieldId: "10001", operator: "=" },
+  ] as const;
+  for (const jql of bases)
+    for (const devTeam of teams)
+      assert.deepEqual(splitDevTeamFromJql(addDevTeamToJql(jql, devTeam)), { jql, devTeam });
+  for (const whole of [
+    "",
+    "project = TEST",
+    "(project = A) OR (project = B) AND cf[10101] = 42",
+    "project = A AND cf[10101] = 42",
+    'cf[10101] = "X" AND project = A',
+  ])
+    assert.equal(splitDevTeamFromJql(whole), null, whole);
+});

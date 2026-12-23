@@ -1,6 +1,7 @@
 import {
   available,
   booked,
+  bookedLookup,
   dates,
   shift,
   suggestSchedule,
@@ -16,10 +17,17 @@ export function planningStart(week: string, today = "") {
   return today > week && today <= shift(week, 6) ? today : week;
 }
 
+type DateLimits = { notBefore?: string; start?: string; due?: string };
+
+function withinDates(date: string, limits: DateLimits) {
+  return !(limits.notBefore && date < limits.notBefore) &&
+    !(limits.start && date < limits.start) && !(limits.due && date > limits.due);
+}
+
 // Days a person can still be given work on a ticket: today or later, inside the ticket's dates, and a working day.
 export function weeklyPlanDays(member: Member, week: string, today: string, limits: { start?: string; due?: string } = {}) {
-  return dates(week, shift(week, 6)).filter((date) => date >= today &&
-    !(limits.start && date < limits.start) && !(limits.due && date > limits.due) && available(member, date) > 0);
+  return dates(week, shift(week, 6)).filter((date) =>
+    withinDates(date, { ...limits, notBefore: today }) && available(member, date) > 0);
 }
 
 export function weeklyPlanningSummary(
@@ -36,21 +44,29 @@ export function weeklyPlanningSummary(
     (member) => memberId ? member.id === memberId : !group || member.group === group,
   );
   const memberIds = new Set(members.map((member) => member.id));
-  const weekRows = plan.allocations.filter(
-    (row) => weekDays.includes(row.date) && memberIds.has(row.member),
-  );
-  const capacity = members.reduce(
-    (sum, member) =>
-      sum +
-      weekDays.reduce((daySum, date) => daySum + available(member, date), 0),
-    0,
-  );
-  const allocated = weekRows.reduce((sum, row) => sum + row.minutes, 0);
-  const overloaded = members.filter((member) =>
-    weekDays.some(
-      (date) => booked(weekRows, member.id, date) > available(member, date),
-    ),
-  );
+  const weekRows = plan.allocations.filter((row) => weekDays.includes(row.date) && memberIds.has(row.member));
+  const used = bookedLookup(weekRows);
+  const days = weekDays.map((date) => {
+    const loads = members.map((member) => {
+      const capacity = available(member, date);
+      const allocated = used(member.id, date);
+      return { member, capacity, allocated, gap: Math.max(0, capacity - allocated), excess: Math.max(0, allocated - capacity) };
+    });
+    // A teammate's free hours cannot compensate for someone else's overload.
+    const sum = (field: "capacity" | "allocated" | "gap" | "excess") => loads.reduce((n, row) => n + row[field], 0);
+    return { date, loads, rows: weekRows.filter((row) => row.date === date),
+      capacity: sum("capacity"), allocated: sum("allocated"), gap: sum("gap"), excess: sum("excess") };
+  });
+  const overloaded = members.filter((_, index) => days.some((day) => day.loads[index].excess > 0));
+  const assigned = new Set<string>();
+  const futureByIssue = new Map<string, Plan["allocations"]>();
+  for (const row of plan.allocations) {
+    if (memberIds.has(row.member)) assigned.add(row.issue);
+    if (row.date < from) continue;
+    const rows = futureByIssue.get(row.issue) ?? [];
+    rows.push(row);
+    futureByIssue.set(row.issue, rows);
+  }
   const issues = catalog.filter(
     (issue) =>
       issue.category !== "done" &&
@@ -58,15 +74,11 @@ export function weeklyPlanningSummary(
       (!(group || memberId) ||
         (!memberId && !issue.assignee) ||
         !!issue.assignee && memberIds.has(issue.assignee.id) ||
-        plan.allocations.some(
-          (row) => row.issue === issue.key && memberIds.has(row.member),
-        )),
+        assigned.has(issue.key)),
   );
   const work = issues
     .map((issue) => {
-      const future = plan.allocations.filter(
-        (row) => row.issue === issue.key && row.date >= from,
-      );
+      const future = futureByIssue.get(issue.key) ?? [];
       const scoped = group || memberId
         ? future.filter((row) => memberIds.has(row.member))
         : future;
@@ -93,23 +105,14 @@ export function weeklyPlanningSummary(
         ) ||
         a.issue.key.localeCompare(b.issue.key),
     );
-  const days = weekDays.map((date) => {
-      const capacity = members.reduce((sum, member) => sum + available(member, date), 0);
-      const rows = weekRows.filter((row) => row.date === date);
-      const allocated = rows.reduce((sum, row) => sum + row.minutes, 0);
-      // Sum per-person gaps: another person's overload must not hide free capacity.
-      const gap = members.reduce((sum, member) => sum + Math.max(0,
-        available(member, date) - booked(rows, member.id, date)), 0);
-      const excess = members.reduce((sum, member) => sum + Math.max(0,
-        booked(rows, member.id, date) - available(member, date)), 0);
-      return { date, capacity, allocated, gap, excess, rows };
-  });
   return {
     members,
-    capacity,
-    allocated,
-    // Free time per person per day, so one overloaded person does not cancel another's gap.
+    capacity: days.reduce((sum, day) => sum + day.capacity, 0),
+    allocated: days.reduce((sum, day) => sum + day.allocated, 0),
     gap: days.reduce((sum, day) => sum + day.gap, 0),
+    excess: days.reduce((sum, day) => sum + day.excess, 0),
+    // Keep the whole-week gap for comparison but only offer dates we can still plan.
+    openMinutes: days.reduce((sum, day) => sum + (day.date >= today ? day.gap : 0), 0),
     days,
     overloaded,
     work,
@@ -124,22 +127,31 @@ export function weeklyPlanningSummary(
   };
 }
 
-export function addWeeklyAllocation(
+export type WeeklySummary = ReturnType<typeof weeklyPlanningSummary>;
+export type WeeklyDay = WeeklySummary["days"][number];
+
+// A move has to fit in a single person's day, never in the sum of the team's free time.
+export function weeklySlots(days: WeeklyDay[], today: string, issue: DateLimits,
+  memberId?: string, moving?: { date: string; minutes: number }) {
+  const limits = { start: issue.start, due: issue.due, notBefore: today };
+  return days.flatMap((day) => {
+    if (day.date === moving?.date || !withinDates(day.date, limits)) return [];
+    return day.loads.filter((load) => (!memberId || load.member.id === memberId) && load.gap >= (moving?.minutes ?? 1))
+      .map(({ member, gap }) => ({ date: day.date, member, gap }));
+  });
+}
+
+function checkAllocation(
   plan: Plan,
   issue: string,
   memberId: string,
   date: string,
   minutes: number,
   week: string,
-  limits: { notBefore?: string; start?: string; due?: string } = {},
-): Plan {
+  limits: DateLimits,
+) {
   const member = plan.members.find((person) => person.id === memberId);
-  if (
-    (limits.notBefore && date < limits.notBefore) ||
-    (limits.start && date < limits.start) ||
-    (limits.due && date > limits.due)
-  )
-    throw Error("weekly:outsideDates");
+  if (!withinDates(date, limits)) throw Error("weekly:outsideDates");
   if (
     !/^[A-Z][A-Z0-9_]*-\d+$/.test(issue) ||
     !member ||
@@ -150,6 +162,32 @@ export function addWeeklyAllocation(
     booked(plan.allocations, memberId, date) + minutes > available(member, date)
   )
     throw Error("weekly:cannotFit");
+}
+
+export function moveWeeklyAllocation(plan: Plan, id: string, date: string, week: string, today: string, issue: CapacityIssue): Plan {
+  const current = plan.allocations.find((row) => row.id === id);
+  if (!current || current.issue !== issue.key || issue.category === "done" || current.date === date ||
+    current.date < today || current.date < week || current.date > shift(week, 6)) throw Error("weekly:cannotFit");
+  checkAllocation(plan, issue.key, current.member, date, current.minutes, week,
+    { notBefore: today, start: issue.start, due: issue.due });
+  return {
+    ...plan,
+    revision: crypto.randomUUID(),
+    allocations: plan.allocations.map((row) => row.id === id ? { ...row, date } : row),
+    dirty: [...new Set([...plan.dirty, issue.key])],
+  };
+}
+
+export function addWeeklyAllocation(
+  plan: Plan,
+  issue: string,
+  memberId: string,
+  date: string,
+  minutes: number,
+  week: string,
+  limits: DateLimits = {},
+): Plan {
+  checkAllocation(plan, issue, memberId, date, minutes, week, limits);
   return {
     ...plan,
     revision: crypto.randomUUID(),
@@ -181,12 +219,14 @@ export function weeklyCandidates(catalog: CapacityIssue[], memberId: string) {
 export function weeklySuggestions(plan: Plan, catalog: CapacityIssue[], week: string,
   memberId: string, selectedKeys: string[], today: string) {
   const selected = new Set(selectedKeys);
-  const issues = weeklyCandidates(catalog, memberId).filter((issue) => selected.has(issue.key));
-  const from = planningStart(week, today);
-  const queue = issues.map((issue) => ({ ...issue, remaining: issue.remaining === null ? null :
-    Math.max(0, issue.remaining - plan.allocations.filter((row) =>
-      row.issue === issue.key && row.date >= from).reduce((sum, row) => sum + row.minutes, 0)) }));
-  return suggestSchedule(plan, queue, [memberId], week, shift(week, 6), false,
+  const queue = prepRows(plan, catalog, week, memberId, today)
+    .filter(({ issue }) => selected.has(issue.key))
+    .map(({ issue, shortage }) => ({ ...issue, remaining: shortage }));
+  // prepRows has accounted for everyone's allocations, even in later weeks.
+  // Capacity checks only look up the selected member on these seven days.
+  const end = shift(week, 6);
+  const allocations = plan.allocations.filter((row) => row.member === memberId && row.date >= week && row.date <= end);
+  return suggestSchedule({ ...plan, allocations }, queue, [memberId], week, end, false,
     { notBefore: today, respectIssueDates: true });
 }
 
@@ -206,15 +246,17 @@ const prepOrder: WeeklyPrepReason[] = ["overdue", "dueThisWeek", "shortage", "no
 // Ranks the person's open leaf tickets for preparing the week with fixed rules. Remaining stays the
 // source of truth and is never reduced by logged hours; allocations from the planning start onward,
 // by anyone, count as already covering it (the same rule the schedule suggestions use).
-export function weeklyPrepQueue(plan: Plan, catalog: CapacityIssue[], week: string,
+function prepRows(plan: Plan, catalog: CapacityIssue[], week: string,
   memberId: string, today: string) {
   const from = planningStart(week, today);
   const weekEnd = shift(week, 6);
+  const totals = new Map<string, number>();
+  for (const row of plan.allocations) {
+    if (row.date >= from) totals.set(row.issue, (totals.get(row.issue) ?? 0) + row.minutes);
+  }
   return weeklyCandidates(catalog, memberId)
     .map((issue) => {
-      const planned = plan.allocations
-        .filter((row) => row.issue === issue.key && row.date >= from)
-        .reduce((sum, row) => sum + row.minutes, 0);
+      const planned = totals.get(issue.key) ?? 0;
       const shortage = issue.remaining === null ? null : Math.max(0, issue.remaining - planned);
       // A ticket whose remaining work is already fully planned needs no preparation, however soon it is due.
       const covered = shortage === 0;
@@ -223,7 +265,12 @@ export function weeklyPrepQueue(plan: Plan, catalog: CapacityIssue[], week: stri
         : reason === "shortage" ? !!shortage
         : issue.remaining === null);
       return { issue, planned, shortage, reasons };
-    })
+    });
+}
+
+export function weeklyPrepQueue(plan: Plan, catalog: CapacityIssue[], week: string,
+  memberId: string, today: string) {
+  return prepRows(plan, catalog, week, memberId, today)
     .sort((a, b) =>
       (a.reasons.length ? prepOrder.indexOf(a.reasons[0]) : prepOrder.length) -
         (b.reasons.length ? prepOrder.indexOf(b.reasons[0]) : prepOrder.length) ||

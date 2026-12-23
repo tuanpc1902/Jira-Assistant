@@ -1,152 +1,135 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { CalendarCheck } from "lucide-react";
 import type { CapacityIssue, Plan } from "../shared/capacity";
-import {
-  applyWeeklySuggestions,
-  weeklySuggestions,
-} from "../shared/weeklyPlanning";
-import { saveWeeklyPlan } from "./weeklyPlanningData";
+import { applyWeeklySuggestions, weeklySuggestions, type WeeklyDay } from "../shared/weeklyPlanning";
 import { tr } from "./i18n";
-import { fmt } from "./model";
+import { day } from "./model";
+import { fullDay, hours, useWeeklyPage, WeeklyModal } from "./weeklyUi";
+
+type Preview = {
+  raw: string | null;
+  catalogRaw: string | null;
+  today: string;
+  selected: string[];
+  result: ReturnType<typeof weeklySuggestions>;
+};
 
 export function WeeklySuggestions({
-  plan,
-  catalog,
-  week,
-  memberId,
-  today,
-  storageKey,
-  raw,
-  catalogRaw,
-  selected,
-  onApplied,
-  onSaved,
+  plan, catalog, days, week, memberId, today, raw, catalogRaw, selected, onSave,
 }: {
   plan: Plan;
   catalog: CapacityIssue[];
+  days: WeeklyDay[];
   week: string;
   memberId: string;
   today: string;
-  storageKey: string;
   raw: string | null;
   catalogRaw: string | null;
   selected: string[];
-  onApplied: () => void;
-  onSaved: (plan: Plan) => void;
+  onSave: (next: Plan) => void;
 }) {
-  // A preview belongs to the selection and the saved data it was made from; changing either hides it
-  // instead of leaving an Apply button that can only fail.
-  const sourceKey = JSON.stringify([selected, raw, catalogRaw, today]);
-  const [made, setMade] = useState<{
-    source: string;
-    result: ReturnType<typeof weeklySuggestions>;
-  } | null>(null);
-  const preview = made?.source === sourceKey ? made.result : null;
-  const [failure, setFailure] = useState<{ source: string; text: string } | null>(null);
-  const error = failure?.source === sourceKey ? failure.text : "";
-  const setError = (text: string) => setFailure(text ? { source: sourceKey, text } : null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [error, setError] = useState("");
+  const stale = preview && (preview.raw !== raw || preview.catalogRaw !== catalogRaw || preview.today !== today ||
+    preview.selected.length !== selected.length || preview.selected.some((key, index) => key !== selected[index]));
+
   function apply() {
-    if (!preview?.suggestions.length) return;
+    if (stale || !preview?.result.suggestions.length) return;
     try {
-      const current = weeklySuggestions(
-        plan,
-        catalog,
-        week,
-        memberId,
-        selected,
-        today,
-      );
-      if (JSON.stringify(current) !== JSON.stringify(preview))
-        throw Error("weekly:stale");
-      const next = applyWeeklySuggestions(plan, preview.suggestions, week);
-      saveWeeklyPlan(localStorage, storageKey, raw, next, catalogRaw);
-      setMade(null);
-      onApplied();
-      onSaved(next);
+      if (day(Date.now()) !== today) throw Error("weekly:stale");
+      const current = weeklySuggestions(plan, catalog, week, memberId, selected, today);
+      if (JSON.stringify(current) !== JSON.stringify(preview.result)) throw Error("weekly:stale");
+      onSave(applyWeeklySuggestions(plan, current.suggestions, week));
+      setPreview(null);
     } catch (reason) {
-      setMade(null);
-      setError(
-        tr(
-          reason instanceof Error && reason.message.startsWith("weekly:")
-            ? reason.message
-            : "weekly:saveFailed",
-        ),
-      );
+      setError(tr(reason instanceof Error && reason.message.startsWith("weekly:") ? reason.message : "weekly:saveFailed"));
     }
   }
-  const planned = new Set(preview ? [...preview.suggestions.map((row) => row.issue), ...preview.unfilled.map((row) => row.issue)] : []);
-  const skippedNoEstimate = preview ? selected.filter((key) => preview.noEstimate.includes(key)) : [];
-  const skippedCovered = preview ? selected.filter((key) => !planned.has(key) && !preview.noEstimate.includes(key)) : [];
+
+  return <>
+    <button type="button" className="button-primary" disabled={!selected.length} onClick={() => {
+      setPreview({ raw, catalogRaw, selected, today, result: weeklySuggestions(plan, catalog, week, memberId, selected, today) });
+      setError("");
+    }}>
+      <CalendarCheck aria-hidden="true" />{tr("weekly:preview")} ({selected.length})
+    </button>
+    {preview && (
+      <WeeklyModal title={tr("weekly:preview")} close={() => setPreview(null)}
+        footer={<>
+          <button type="button" onClick={() => setPreview(null)}>{tr("weekly:cancel")}</button>
+          <button type="button" className="button-primary" disabled={!!stale || !preview.result.suggestions.length}
+            onClick={apply}>{tr("weekly:applySuggestions")}</button>
+        </>}>
+        {stale ? <p role="alert" className="warn">{tr("weekly:stale")}</p> : <>
+          {error && <p className="warn" role="alert">{error}</p>}
+          <SchedulePreview preview={preview} days={days} catalog={catalog} />
+        </>}
+      </WeeklyModal>
+    )}
+  </>;
+}
+
+function PreviewRows<T>({ rows, children }: { rows: T[]; children: (row: T) => ReactNode }) {
+  const { shown, pages } = useWeeklyPage(rows, "");
+  return <><ul>{shown.map(children)}</ul>{pages}</>;
+}
+
+function SchedulePreview({ preview, days, catalog }: { preview: Preview; days: WeeklyDay[]; catalog: CapacityIssue[] }) {
+  const { suggestions, unfilled, noEstimate } = preview.result;
+  const planned = new Set([...suggestions, ...unfilled].map((row) => row.issue));
+  const skipped = preview.selected.filter((key) => !planned.has(key));
+  const unknown = new Set(noEstimate);
+  const firstDay = days.find((d) => d.date >= preview.today)?.date ?? preview.today;
+  const lastDay = days[days.length - 1].date;
+  const issues = new Map(catalog.map((issue) => [issue.key, issue]));
+  const total = (rows: { minutes: number }[]) => rows.reduce((sum, row) => sum + row.minutes, 0);
+
   return (
-    <div className="weekly-suggestions">
-      <div className="weekly-queue-actions">
-        <span role="status">{tr("weekly:selectedCount")}: {selected.length}</span>
-        <button
-          type="button"
-          className="button-primary"
-          disabled={!selected.length}
-          onClick={() => {
-            setMade({
-              source: sourceKey,
-              result: weeklySuggestions(plan, catalog, week, memberId, selected, today),
-            });
-            setError("");
-          }}
-        >
-          {tr("weekly:preview")}
-        </button>
-      </div>
-      <p className="muted">{tr("weekly:suggestHelp")}</p>
-      {error && (
-        <p className="warn" role="alert">
-          {error}
-        </p>
-      )}
-      {preview && (
-        <div className="weekly-preview" role="region" aria-label={tr("weekly:preview")}>
-          {!preview.suggestions.length && <p>{tr("weekly:noSuggestions")}</p>}
-          <ul>
-            {preview.suggestions.map((row, index) => (
-              <li key={index}>
-                {row.date} · {row.issue} · {fmt(row.minutes * 60)}
-              </li>
-            ))}
-          </ul>
-          {!!preview.unfilled.length && (
-            <>
-              <h3>{tr("weekly:unfilled")}</h3>
-              <ul>
-                {preview.unfilled.map((row) => (
-                  <li key={row.issue}>
-                    {row.issue} · {fmt(row.minutes * 60)}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {!!(skippedNoEstimate.length || skippedCovered.length) && (
-            <>
-              <h3>{tr("weekly:skippedTitle")}</h3>
-              <ul>
-                {skippedNoEstimate.map((key) => (
-                  <li key={key}>{key} · {tr("weekly:skippedNoEstimate")}</li>
-                ))}
-                {skippedCovered.map((key) => (
-                  <li key={key}>{key} · {tr("weekly:skippedCovered")}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          <p className="muted">{tr("weekly:previewHelp")}</p>
-          <div className="weekly-actions">
-            <button type="button" onClick={() => setMade(null)}>
-              {tr("weekly:cancel")}
-            </button>
-            <button type="button" className="button-primary" disabled={!preview.suggestions.length} onClick={apply}>
-              {tr("weekly:applySuggestions")}
-            </button>
+    <section className="weekly-preview">
+      <p className="weekly-preview-stats">
+        <span>{tr("weekly:selectedCount")} <b>{preview.selected.length}</b></span>
+        <span>{tr("weekly:willAdd")} <b>{hours(total(suggestions))}</b></span>
+        {!!unfilled.length && <span>{tr("weekly:stillUnfilled")} <b>{hours(total(unfilled))}</b></span>}
+        {!!skipped.length && <span>{tr("weekly:skipped")} <b>{skipped.length}</b></span>}
+      </p>
+      {!suggestions.length && <p>{tr("weekly:noSuggestions")}</p>}
+      {days.map((day) => {
+        const rows = suggestions.filter((row) => row.date === day.date);
+        if (!rows.length) return null;
+        const added = total(rows);
+        return (
+          <div className="weekly-preview-day" key={day.date}>
+            <h3>{fullDay(day.date)}</h3>
+            <small>{hours(day.allocated)} → {hours(day.allocated + added)} / {hours(day.capacity)}
+              {" · "}{tr("weekly:afterPlan").replace("{time}", hours(day.gap - added))}</small>
+            <PreviewRows rows={rows}>
+              {(row) => (
+                <li key={row.issue}><span><b>{row.issue}</b> {issues.get(row.issue)?.title}</span><b>{hours(row.minutes)}</b></li>
+              )}
+            </PreviewRows>
           </div>
+        );
+      })}
+      {!!unfilled.length && (
+        <div>
+          <h3>{tr("weekly:unfilled")} · {hours(total(unfilled))}</h3>
+          <PreviewRows rows={unfilled}>
+            {({ issue, minutes }) => {
+              const item = issues.get(issue);
+              const reason = item?.due && item.due < firstDay
+                ? "weekly:overdue" : item?.start && item.start > lastDay ? "weekly:startsLater" : "weekly:insufficientRoom";
+              return <li key={issue}><span>{issue} · {tr(reason)}</span><b>{hours(minutes)}</b></li>;
+            }}
+          </PreviewRows>
         </div>
       )}
-    </div>
+      {!!skipped.length && <div>
+        <h3>{tr("weekly:skippedTitle")}</h3>
+        <PreviewRows rows={skipped}>{(key) => (
+          <li key={key}>{key} · {tr(unknown.has(key) ? "weekly:skippedNoEstimate" : "weekly:skippedCovered")}</li>
+        )}</PreviewRows>
+      </div>}
+      <p className="muted">{tr("weekly:previewHelp")}</p>
+    </section>
   );
 }

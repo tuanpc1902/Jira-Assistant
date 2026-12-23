@@ -124,10 +124,10 @@ export function CapacityRoster({
   }
 
   return (
-    <section className="cp-jira-roster">
+    <section>
       <h3>{c("importJiraTeam")}</h3>
       <p className="muted">{c("jiraRosterHelp")}</p>
-      <div className="cp-roster-search">
+      <div className="cp-fields">
         <label>
           {c("jiraGroupSearch")}
           <input
@@ -145,7 +145,7 @@ export function CapacityRoster({
         </button>
       </div>
       {!!groups.length && (
-        <div className="cp-roster-pick">
+        <div className="cp-fields">
           <label>
             {c("jiraGroup")}
             <select
@@ -178,7 +178,7 @@ export function CapacityRoster({
       )}
       {!!people.length && (
         <>
-          <label className="cp-roster-team">
+          <label>
             {c("localTeam")}
             <input
               value={importTeam}
@@ -187,7 +187,7 @@ export function CapacityRoster({
             />
           </label>
           <p className="muted">
-            {groupName} · {people.length} {c("people")}
+            {groupName} · {people.length} {c("peopleCount")}
           </p>
           <div className="cp-roster-preview">
             {people.slice(0, 100).map((person) => (

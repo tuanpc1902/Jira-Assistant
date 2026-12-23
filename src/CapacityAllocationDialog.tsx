@@ -33,7 +33,7 @@ export function CapacityAllocationDialog({ draft, setDraft, plan, issues, busy, 
   return (
 
         <Modal
-          title={c(draft.id ? 'edit' : 'add')}
+          title={c(draft.id ? 'editAllocation' : 'add')}
           close={() => !busy && onClose()}
         >
           {errorNotice}
@@ -69,7 +69,7 @@ export function CapacityAllocationDialog({ draft, setDraft, plan, issues, busy, 
                   </select>
                 </label>
                 <label>
-                  {c('from')}
+                  {c(draft.id ? 'date' : 'from')}
                   <input
                     type="date"
                     required
@@ -101,7 +101,7 @@ export function CapacityAllocationDialog({ draft, setDraft, plan, issues, busy, 
                   </label>
                 )}
                 <label>
-                  {c('dailyHours')}
+                  {c(draft.id ? 'hours' : 'dailyHours')}
                   <input
                     type="number"
                     required

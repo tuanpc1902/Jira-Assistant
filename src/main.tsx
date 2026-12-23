@@ -6,10 +6,16 @@ import { WorklogWeek } from './WorklogWeek';
 import { WorklogReviewDialog } from './WorklogReviewDialog';
 import { WorklogDeleteDialog } from './WorklogDeleteDialog';
 import { WorklogDay } from './WorklogDay';
-import { DashboardSidebar } from './DashboardSidebar';
+import { QuickLogDialog } from './QuickLogDialog';
+import { CommandPalette, isPaletteShortcut, paletteShortcut } from './CommandPalette';
+import { workCommands } from './workCommands';
+import { addQuickLogLine, placeWorklogs } from './quickLog';
+import { DashboardSidebar, tabOrder } from './DashboardSidebar';
 import { AiProviderModal } from './AiProviderSettings';
 import { IssueSearchPage } from './IssueSearchPage';
 import { useIssueSearch } from './useIssueSearch';
+import { useReplyInbox } from './useReplyInbox';
+import type { AssistantRequest } from './assistantTools';
 import { CalendarRange, Monitor } from 'lucide-react';
 import { language, setLanguage } from './i18n';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
@@ -27,9 +33,12 @@ import {
   Download,
   FileCheck2,
   ListChecks,
+  ListPlus,
+  MessageSquareReply,
   Moon,
   Plus,
   RefreshCw,
+  Search,
   Sun,
   Users,
   ClipboardList,
@@ -51,6 +60,7 @@ import {
   api,
   errorText,
   label,
+  pad,
   defaults,
 } from './model';
 import { AccountAvatar, LoadingStatus, Modal } from './uiPrimitives';
@@ -64,6 +74,7 @@ import { isExtension } from './browserJira';
 import { validateWorklogPolicy } from './worklogPolicy';
 import { recordWorklogAction } from './worklogAudit';
 import { readWorkStore, submitWorklogDraft } from './worklogStorage';
+import { calendarPreferenceKey, calendarPreferences } from './calendarData';
 import { Problem } from '../shared/jira.ts';
 import { Plug, Settings } from 'lucide-react';
 import { useUIPreferences, WorkspaceSettings } from './WorkspaceSettings';
@@ -74,6 +85,7 @@ import './dashboard.css';
 const Calendar = lazy(() => import('./Calendar').then(module => ({ default: module.Calendar })));
 const DailyReview = lazy(() => import('./DailyReview').then(module => ({ default: module.DailyReview })));
 const WeeklyPlanning = lazy(() => import('./WeeklyPlanning').then(module => ({ default: module.WeeklyPlanning })));
+const ReplyInbox = lazy(() => import('./ReplyInbox').then(module => ({ default: module.ReplyInbox })));
 const Report = lazy(() => import('./Report').then(module => ({ default: module.Report })));
 const CapacityPlanner = lazy(() => import('./CapacityPlanner').then(module => ({ default: module.CapacityPlanner })));
 const AssistantReview = lazy(() => import('./AssistantReview').then(module => ({ default: module.AssistantReview })));
@@ -295,7 +307,7 @@ function readDashboardPage(key: string, legacyKey: string) {
   try {
     const saved = localStorage.getItem(key);
     const value = Number(saved);
-    if (saved !== null) return Number.isInteger(value) && value >= 0 && value <= 9 ? value : 0;
+    if (saved !== null) return Number.isInteger(value) && value >= 0 && value <= 10 ? value : 0;
     const legacy = Number(localStorage.getItem(legacyKey));
     if (!Number.isInteger(legacy) || legacy < 0 || legacy > 12) return 0;
     // Older versions stored Capacity's four views as separate dashboard pages.
@@ -323,8 +335,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     return () => scheme.removeEventListener('change', updateThemeIcon);
   }, [theme]);
   const darkTheme = document.documentElement.dataset.theme === 'dark';
-  const tabs = [tr('common:worklog'), tr('ticket:issues'), tr('common:sheet'), tr('common:calendar'), tr('report:title'), tr('capacity:title'), tr('dashboard:settings'), tr('assistant:title'), tr('daily:title'), tr('weekly:title')];
-  const tabIcons = [BookOpenCheck, ListChecks, CalendarDays, CalendarRange, ChartNoAxesCombined, Users, Settings, FileCheck2, ClipboardList, CalendarDays];
+  const tabs = [tr('common:worklog'), tr('ticket:issues'), tr('common:sheet'), tr('common:calendar'), tr('report:title'), tr('capacity:title'), tr('dashboard:settings'), tr('assistant:title'), tr('daily:title'), tr('weekly:title'), tr('inbox:title')];
+  const tabIcons = [BookOpenCheck, ListChecks, CalendarDays, CalendarRange, ChartNoAxesCombined, Users, Settings, FileCheck2, ClipboardList, CalendarDays, MessageSquareReply];
   const offline = !user && inCsvMode();
   const pageScope = user ? `${encodeURIComponent(user.site)}:${encodeURIComponent(user.id)}` : 'offline';
   const selectedPageKey = `ja-dashboard-page-v2:${pageScope}`;
@@ -336,8 +348,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   const [capacityView, setCapacityView] = useState<'people' | 'work' | 'heatmap' | 'schedule'>('people');
   const [focusCapacityComparison, setFocusCapacityComparison] = useState(false);
   const capacityViewHelp = tr(`capacity:${capacityView}Help`);
-  const guideScreen = tab === 5 ? ({ people: 5, work: 9, heatmap: 10, schedule: 11 } as const)[capacityView] : tab === 9 ? 12 : tab;
-  const descriptions = [tr('worklog:subtitle'), tr('ticket:subtitle'), tr('worklog:sheetIntro'), tr('calendar:subtitle'), tr('report:subtitle'), capacityViewHelp, tr('dashboard:settingsSubtitle'), tr('assistant:subtitle'), tr('daily:subtitle'), tr('weekly:subtitle')];
+  const guideScreen = tab === 5 ? ({ people: 5, work: 9, heatmap: 10, schedule: 11 } as const)[capacityView] : tab === 9 ? 12 : tab === 10 ? 13 : tab;
+  const descriptions = [tr('worklog:subtitle'), tr('ticket:subtitle'), tr('worklog:sheetIntro'), tr('calendar:subtitle'), tr('report:subtitle'), capacityViewHelp, tr('dashboard:settingsSubtitle'), tr('assistant:subtitle'), tr('daily:subtitle'), tr('weekly:subtitle'), tr('inbox:subtitle')];
   const [assistantVisited, setAssistantVisited] = useState(tab === 7);
   useEffect(() => { setGuideOpen(false); }, [tab]);
   useEffect(() => { if (tab !== 5) setFocusCapacityComparison(false); }, [tab]);
@@ -365,6 +377,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     [sessionEnded, endSession] = useState(false),
     [refresh, reload] = useState(0);
   const issueSearch = useIssueSearch(user, issues);
+  const inbox = useReplyInbox(user);
   const { queryError, hint, found, type, searching } = issueSearch;
   const [syncMode, setMode] = useState(() => {
     const saved = localStorage.getItem('ja-sync');
@@ -388,10 +401,28 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     [err, error] = useState('');
   const [chosen, choose] = useState<string[]>([]);
   const [ticket, viewTicket] = useState('');
+  const [quickText, setQuickText] = useState('');
+  const [assistantRequest, setAssistantRequest] = useState<AssistantRequest>();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (!isPaletteShortcut(event)) return;
+      event.preventDefault();
+      // Another dialog may hold unsaved text, so the palette does not open on top of it.
+      setPaletteOpen((open) => !open && !document.querySelector('dialog[open]'));
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
   const [timerIdle, setTimerIdle] = useState(false);
   function details(key: string) {
     viewTicket(key);
     show('ticket');
+  }
+  function openAssistant(request: AssistantRequest) {
+    setAssistantRequest(request);
+    close();
+    go(7);
   }
   const timer = store.timer;
   useEffect(() => {
@@ -526,7 +557,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
       setServer([]);
     }
   }
-  function pick(i: Issue) {
+  function pick(i: Pick<Issue, 'key' | 'title'>) {
     if (timer) {
       tell(tr('timer:stop'), { tone: 'warning' });
       return;
@@ -540,8 +571,18 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     go(0);
     changeDate(day(start));
   }
+  /** The start of the working day chosen in the calendar, "08:00" unless it was changed. */
+  function workStart() {
+    const { start } = calendarPreferences(localStorage.getItem(calendarPreferenceKey), 7);
+    return `${pad(Math.floor(start / 60))}:${pad(start % 60)}`;
+  }
+  function firstFreeStart(d: string, duration: number) {
+    const from = local(d, workStart());
+    const [start] = placeWorklogs([duration], rows(d), from);
+    return start + duration * 1000 <= local(add(d, 1)) ? start : from;
+  }
   function create(i?: Pick<Issue, 'key' | 'title'>, d = date, selectedStart?: number, duration = 3600, note = '') {
-    const start = d === day(Date.now()) ? Math.floor(Date.now() / 60000) * 60000 : local(d, '09:00');
+    const start = d === day(Date.now()) ? Math.floor(Date.now() / 60000) * 60000 : firstFreeStart(d, duration);
     edit({
       id: crypto.randomUUID(),
       key: i?.key || '',
@@ -671,6 +712,17 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
       });
     });
   }
+  function saveQuickLog(entries: Log[]) {
+    return perform(async () => {
+      save({ ...current.current, logs: [...current.current.logs, ...entries] });
+      setQuickText('');
+      go(0);
+      tell(tr('quickLog:saved').replace('{count}', String(entries.length)), {
+        tone: 'success',
+        action: { label: tr('quickLog:review'), onSelect: () => review(entries) },
+      });
+    });
+  }
   function review(list: Log[]) {
     choose(list.map((l) => l.id));
     show('review');
@@ -710,6 +762,41 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
+  function syncNow() {
+    reload(refresh + 1);
+    found(null);
+    type('');
+  }
+  function switchLanguage() {
+    changeLanguage(language === 'vi' ? 'en' : 'vi');
+    redraw(language);
+    tell('');
+  }
+  const paletteCommands = (text: string) => workCommands(text, {
+    screens: tabOrder.map((tab) => ({ tab, name: tabs[tab] })),
+    tickets: [...new Map([...issueSearch.results ?? [], ...issues, ...logs].map(({ key, title }) => [key, { key, title }])).values()],
+    drafts: readyState ? 0 : drafts.length,
+    timer: timer && {
+      running: !!timer.running,
+      toggle: () => save({ ...current.current, timer: timer.running ? { ...timer, elapsed: timePassed(timer), running: 0 } : { ...timer, running: Date.now() } }),
+      stop,
+    },
+    go,
+    openTicket: user ? details : undefined,
+    searchJira: user ? (text) => { go(1); type(text); void issueSearch.search(text); } : undefined,
+    sync: user && !loading ? syncNow : undefined,
+    logTime: (ticket) => create(ticket),
+    quickLog: (line) => { if (line) setQuickText(addQuickLogLine(quickText, line)); show('quick'); },
+    startTimer: (ticket) => ticket ? pick(ticket) : show('picker'),
+    reviewDrafts: () => review(drafts),
+    openTool: (tool, ticket) => openAssistant({ tool, ticket }),
+    darkTheme,
+    switchTheme: () => changeTheme(darkTheme ? 'light' : 'dark'),
+    switchLanguage,
+    aiConnection: () => setAiProviderOpen(true),
+    jiraAccount: () => show('connect'),
+    guide: () => setGuideOpen(true),
+  });
   const readyState = user && !ready;
   const loadingWeek = loading && !!readyState && !syncError;
   const dateIndex = days.indexOf(date);
@@ -728,18 +815,18 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
           </div>
           <div className="dashboard-header-actions">
             {tab === 2 && <button type="button" onClick={csv} disabled={!!readyState || !logs.length}><Download />{tr('csv:export')}</button>}
+            {tab < 4 && <button type="button" onClick={() => show('quick')}><ListPlus aria-hidden="true" />{tr('quickLog:title')}</button>}
             {tab < 4 && <button type="button" className="button-primary" onClick={() => create()}><Plus />{tr('worklog:add')}</button>}
             {offline && <button type="button" onClick={() => show('connect')}><Cloud />{tr('csv:device')}</button>}
           </div>
           <div className="row dashboard-account">
+            <button type="button" className="icon" title={tr('palette:open').replace('{keys}', paletteShortcut)} aria-label={tr('palette:open').replace('{keys}', paletteShortcut)}
+              aria-haspopup="dialog" onClick={() => setPaletteOpen(true)}><Search aria-hidden="true" /></button>
             <button type="button"
             className="icon dashboard-language"
             title={tr('dashboard:switchLanguage')}
             aria-label={tr('dashboard:switchLanguage')}
-            onClick={() => {
-              changeLanguage(language === 'vi' ? 'en' : 'vi');
-              redraw(language); tell('');
-              }}>
+            onClick={switchLanguage}>
                 <img src={language === 'vi' ? '/assets/flag-vn.svg' : '/assets/flag-us.svg'} alt="" />
                 </button>
             <button type="button" className="icon dashboard-theme-toggle" title={tr(darkTheme ? 'dashboard:themeLight' : 'dashboard:themeDark')} aria-label={tr(darkTheme ? 'dashboard:themeLight' : 'dashboard:themeDark')} aria-pressed={darkTheme} onClick={() => changeTheme(darkTheme ? 'light' : 'dark')}>
@@ -751,11 +838,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
                 title={tr('connect:sync')}
                 aria-label={tr('connect:sync')}
                 disabled={loading}
-                onClick={() => {
-                  reload(refresh + 1);
-                  found(null);
-                  type('');
-                }}
+                onClick={syncNow}
               >
                 <RefreshCw className={loading || searching ? 'spin' : ''} />
               </button>
@@ -819,7 +902,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
                   onClick={() => review(drafts)}
                 >
                   <CloudUpload />
-                  {tr('worklog:review')} ({drafts.length})
+                  {tr('worklog:review')}{drafts.length})
                 </button>
               </div>
             </Calendar>
@@ -848,12 +931,13 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         {tab === 4 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><Report user={user} drafts={store.logs} openIssue={details} recentIssues={issues} createDraft={(issue, start = Date.now(), seconds = 1800, note = '') => create(issue, day(start), start, seconds, note)}
           openDay={(date) => { changeDate(date); go(0); }}
           openCapacityComparison={() => { setFocusCapacityComparison(true); go(5); }} /></Suspense>}
-        {tab === 5 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><CapacityPlanner key={key} user={user} recentIssues={issues} openIssue={details} view={capacityView} onViewChange={setCapacityView} focusActualComparison={focusCapacityComparison} /></Suspense>}
+        {tab === 5 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><CapacityPlanner key={key} user={user} recentIssues={issues} openIssue={details} view={capacityView} onViewChange={setCapacityView} notify={(message, tone) => tell(message, { tone })} focusActualComparison={focusCapacityComparison} /></Suspense>}
         {tab === 8 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><DailyReview user={user} openIssue={details} drafts={store.logs} /></Suspense>}
         {tab === 9 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><WeeklyPlanning key={key} user={user} drafts={store.logs} openDay={(date) => { changeDate(date); go(0); }} openIssue={details} goToWork={() => { setCapacityView('work'); go(5); }} goToSchedule={() => { setCapacityView('schedule'); go(5); }} /></Suspense>}
+        {tab === 10 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><ReplyInbox user={user} inbox={inbox} openIssue={details} askAi={openAssistant} connect={() => show('connect')} /></Suspense>}
         {tab === 6 && <WorkspaceSettings {...ui} theme={theme} changeTheme={changeTheme} changeLanguage={(value) => { changeLanguage(value); redraw(value); tell(''); }} syncMode={syncMode} changeSyncMode={changeSyncMode} showSync={!!user} />}
         </ErrorBoundary>
-        {(tab === 7 || assistantVisited) && <div hidden={tab !== 7}><ErrorBoundary><Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><AssistantReview user={user} issues={issues} /></Suspense></ErrorBoundary></div>}
+        {(tab === 7 || assistantVisited) && <div hidden={tab !== 7}><ErrorBoundary><Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><AssistantReview user={user} issues={issues} request={assistantRequest} /></Suspense></ErrorBoundary></div>}
       </main>
       {aiProviderOpen && <AiProviderModal close={() => setAiProviderOpen(false)} />}
       {guideOpen && <Modal title={`${tr('guide:title')}: ${tabs[tab]}`} close={closeGuide}>
@@ -868,7 +952,9 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
           key={ticket}
           onNotice={(message, tone) => tell(message, { tone })}
           toast={toasts.length > 0 && <ToastRegion toasts={toasts} dismiss={dismissToast} />}
-          changed={(i) => {
+          askAi={(key) => openAssistant({ tool: 'ticket-question', ticket: key })}
+          changed={(i, comments) => {
+            if (comments) inbox.update(i, comments);
             const replace = (a: Issue[]) =>
               a.map((t) =>
                 t.key === i.key
@@ -908,6 +994,9 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         />
       )}
       {popup === 'picker' && <Picker user={user} issues={issues} select={pick} close={close} />}
+      {paletteOpen && <CommandPalette commands={paletteCommands} close={() => setPaletteOpen(false)} />}
+      {popup === 'quick' && <QuickLogDialog user={user} date={date} changeDate={changeDate} workStart={workStart()} text={quickText} setText={setQuickText}
+        logs={logs} hoursLoaded={!readyState} issues={issues} busy={busy} error={err} save={(entries) => void saveQuickLog(entries)} close={close} />}
       {popup === 'editor' && editing && (
         <Editor
           err={err}

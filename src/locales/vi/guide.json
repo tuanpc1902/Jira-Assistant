@@ -21,9 +21,9 @@
   "screen2Step2": "Bấm ngày ở đầu cột để mở nhật ký của ngày đó. Giờ nháp có nhãn riêng và không tính vào tổng giờ đã ghi.",
   "screen2Step3": "Dùng Xuất CSV trên thanh trên để tải bảng giờ của tuần đang xem.",
   "screen2Note": "Bảng giờ phân biệt nháp cục bộ và worklog đã ghi; CSV có cột trạng thái cho từng dòng.",
-  "screen3Step1": "Chọn ngày, tuần làm việc hoặc cả tuần. Bật Danh sách để đọc worklog theo ngày. Mở Bộ lọc để chọn ticket gợi ý, tìm theo mã, tiêu đề hay ghi chú, hoặc chọn trạng thái. Nút Bộ lọc hiện số điều kiện đang áp dụng khi đã thu gọn.",
+  "screen3Step1": "Chọn ngày, tuần làm việc hoặc cả tuần. Chọn Danh sách để đọc worklog theo ngày. Bấm vào ô tìm để chọn ticket đã ghi giờ trong tuần, hoặc gõ mã, tiêu đề hay ghi chú; ô bên cạnh lọc theo trạng thái.",
   "screen3Step2": "Mở Cài đặt lịch để đặt mục tiêu và giờ làm. Bật Chỉ giờ làm để thu gọn lịch. Tổng ngày tách giờ đã gửi và nháp, còn tổng theo bộ lọc chỉ tính các ngày đang xem.",
-  "screen3Step3": "Bấm Thêm worklog, kéo chọn giờ hoặc chọn một khoảng trống để mở trình sửa. Kiểm tra cảnh báo chồng giờ trước khi lưu nháp hoặc gửi lên Jira.",
+  "screen3Step3": "Bấm Ghi giờ, kéo chọn giờ hoặc chọn một khoảng trống để mở trình sửa. Kiểm tra cảnh báo chồng giờ trước khi lưu nháp hoặc gửi lên Jira.",
   "screen3Note": "Worklog qua nửa đêm được tính vào ngày bắt đầu. Đối chiếu Capacity dùng phân bổ của thành viên có ID khớp tài khoản Jira hiện tại.",
   "screen4Step1": "Trong Thời gian, chọn kỳ để xem tổng giờ, xu hướng, chi tiết worklog hoặc xuất CSV.",
   "screen4Step2": "Mở Rà soát để xem các mục cần kiểm tra, đối chiếu worklog Jira hoặc duyệt gói bảng giờ trong cùng kỳ.",
@@ -60,5 +60,9 @@
   "screen12Step1": "Chọn tuần và nhóm để xem giờ khả dụng, giờ đã phân bổ, người quá tải và ticket cần quyết định.",
   "screen12Step2": "Trong danh sách cần quyết định, bấm Xếp việc để chọn thành viên, ngày và số giờ. Kế hoạch lưu cục bộ và chờ đồng bộ.",
   "screen12Step3": "Ghi mục tiêu, quyết định và vướng mắc cho buổi họp. Mở Theo ticket hoặc Lịch phân bổ để chỉnh chi tiết.",
-  "screen12Note": "Danh sách quyết định dựa trên catalog Capacity đã lưu; nếu catalog bị giới hạn hoặc cũ, hãy tải lại phạm vi Jira trong Capacity."
+  "screen12Note": "Danh sách quyết định dựa trên catalog Capacity đã lưu; nếu catalog bị giới hạn hoặc cũ, hãy tải lại phạm vi Jira trong Capacity.",
+  "screen13Step1": "Chọn khoảng thời gian rồi bấm Tải bình luận. Ứng dụng đọc bình luận mới nhất của tối đa 40 ticket bạn được giao, đã tạo hoặc đang theo dõi.",
+  "screen13Step2": "Cột Đang chờ bạn liệt kê bình luận nhắc tên bạn, viết sau bình luận của bạn hoặc viết trên ticket được giao cho bạn. Cột Bạn đang chờ liệt kê điều bạn hỏi hoặc nhờ mà chưa có trả lời.",
+  "screen13Step3": "Mở ticket để trả lời, hoặc bấm Soạn phản hồi bằng AI để có bản nháp. Bấm Đã xử lý để ẩn ticket cho đến khi có bình luận mới.",
+  "screen13Note": "Kết quả dựa trên quy tắc cố định, không dùng AI. Ứng dụng chỉ xét 20 bình luận mới nhất của mỗi ticket, và bình luận chỉ nhắc tên người khác không tính là đang chờ bạn."
 }

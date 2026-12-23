@@ -1,5 +1,5 @@
 // Optional browser checks for the ticket modal and app-level failures. Every API request is mocked.
-// Run `npx playwright-core install chromium` once and start Vite on port 4318.
+// Run `npx playwright-core install chromium` once and start Vite on port 4318, or set UI_TEST_URL.
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 
@@ -58,7 +58,7 @@ async function open({ language = 'en', theme = 'light', viewport = { width: 1366
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('http://127.0.0.1:4318');
+  await page.goto(process.env.UI_TEST_URL || 'http://127.0.0.1:4318');
   return { context, page, calls, errors };
 }
 const reportLog = (start, seconds, key = 'TEST-1') => ({ id: `${key}-${start}`, key, title: `Ticket ${key}`, start, seconds, note: 'Work', synced: true });
@@ -178,8 +178,8 @@ const checks = {
   },
   async 'assistant tools are grouped by the job they help with'() {
     for (const [language, theme, width, groups] of [
-      ['en', 'light', 1366, { Technical: 2, Ticket: 5, Communication: 2 }],
-      ['vi', 'dark', 430, { 'Kỹ thuật': 2, Ticket: 5, 'Trao đổi': 2 }],
+      ['en', 'light', 1366, { Technical: 2, Ticket: 6, Communication: 2 }],
+      ['vi', 'dark', 430, { 'Kỹ thuật': 2, Ticket: 6, 'Trao đổi': 2 }],
     ]) {
       const { context, page, errors } = await open({ language, theme });
       await goTo(page, /^(AI Assistant|Trợ lý AI)$/);
@@ -362,6 +362,162 @@ const checks = {
     ended = false;
     await Promise.all([page.waitForEvent('load'), reload.click()]);
     await page.locator('#dashboard-navigation').waitFor();
+    await context.close();
+  },
+  async 'quick log turns typed lines into drafts and sends nothing to Jira'() {
+    for (const [language, theme, width] of [['en', 'light', 1366], ['vi', 'dark', 390]]) {
+      const { context, page, calls, errors } = await open({ language, theme, viewport: { width, height: 900 } });
+      await page.getByRole('button', { name: /^(Quick log|Ghi nhanh)$/ }).click();
+      const dialog = page.getByRole('dialog');
+      const save = dialog.locator('footer .button-primary');
+      await page.keyboard.type('TEST-1 1h30 fix the coupon\nTEST-2');
+      assert.ok(await save.isDisabled(), 'a line without a duration blocks saving');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: /^(Quick log|Ghi nhanh)$/ }).click();
+      await page.keyboard.type(' 45m');
+      await page.locator('.quick-log-day li').nth(1).waitFor();
+      assert.match(await page.locator('.quick-log-day').innerText(), /08:00 - 09:30[\s\S]*09:30 - 10:15/, 'entries follow each other from the start of the day');
+      assert.ok(await page.evaluate(() => { const box = document.querySelector('dialog[open]'); return box.scrollWidth <= box.clientWidth; }));
+      await page.screenshot({ path: `.local/shots/quick-log-${language}.png` });
+      await page.keyboard.press('Control+Enter');
+      await dialog.waitFor({ state: 'detached' });
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ja-v1-example.atlassian.net-u1')).logs);
+      assert.deepEqual(saved.map(({ key, seconds, note, synced }) => [key, seconds, note, synced]), [['TEST-1', 5400, 'fix the coupon', false], ['TEST-2', 2700, '', false]]);
+      assert.equal(calls.filter(({ path }) => path === 'worklog').length, 0);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  },
+  async 'the command palette opens, filters and runs from the keyboard'() {
+    const { context, page, errors } = await open({ language: 'vi' });
+    await page.locator('.issue-detail-link, .task').first().waitFor();
+    const palette = page.locator('.command-palette');
+    await page.keyboard.press('Control+k');
+    await palette.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'combobox');
+    await page.screenshot({ path: '.local/shots/palette-vi.png' });
+    await page.keyboard.type('bang gio');
+    assert.equal(await palette.locator('[aria-selected=true]').innerText(), 'Bảng giờ', 'found without accents');
+    await page.keyboard.press('Enter');
+    await palette.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('#dashboard-navigation .active').innerText(), 'Bảng giờ');
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('test-1');
+    assert.match(await palette.locator('[aria-selected=true]').innerText(), /Mở TEST-1/);
+    await page.screenshot({ path: '.local/shots/palette-ticket.png' });
+    const marked = await palette.locator('input').getAttribute('aria-activedescendant');
+    await page.keyboard.press('ArrowDown');
+    assert.notEqual(await palette.locator('input').getAttribute('aria-activedescendant'), marked);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await page.locator('.ticket-comment-form textarea').waitFor();
+    await page.keyboard.press('Control+k');
+    assert.equal(await palette.count(), 0, 'it never covers another dialog');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('TEST-2 30m họp');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.quick-log textarea').inputValue(), 'TEST-2 30m họp');
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'the reply inbox reads comments on request and hides what is handled'() {
+    const created = new Date(Date.now() - 3 * 3600_000).toISOString();
+    const mention = (id, name) => ({ type: 'mention', attrs: { id, text: `@${name}` } });
+    const body = (...content) => ({ type: 'doc', version: 1, content: [{ type: 'paragraph', content }] });
+    const comments = {
+      'TEST-1': [{ id: '31', author: 'Paul', authorId: 'u2', created, body: body(mention('u1', 'Tester'), text(' is the coupon fixed?')) }],
+      'TEST-2': [{ id: '32', author: 'Tester', authorId: 'u1', created, body: body(mention('u2', 'Paul'), text(' which format do you need?')) }],
+    };
+    for (const [language, theme, width] of [['en', 'light', 1366], ['vi', 'dark', 390]]) {
+      const { context, page, calls, errors } = await open({ language, theme, viewport: { width, height: 900 }, api: (path, request) =>
+        path === 'ticket' && request.action === 'comments' ? { json: { comments: comments[request.key], total: 1 } } : undefined });
+      await goTo(page, /^(Awaiting reply|Chờ phản hồi)$/);
+      const load = page.getByRole('button', { name: /^(Load comments|Tải bình luận)$/ });
+      await load.waitFor();
+      assert.equal(calls.filter(({ path }) => path === 'ticket').length, 0, 'nothing is read before it is asked for');
+      await load.click();
+      const mine = page.getByRole('region', { name: /^(Waiting for you|Đang chờ bạn)/ });
+      await mine.getByText('is the coupon fixed?').waitFor();
+      await page.getByRole('region', { name: /^(You are waiting for|Bạn đang chờ)/ }).getByText('which format do you need?').waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({ path: `.local/shots/inbox-${language}.png`, fullPage: true });
+      await mine.getByRole('button', { name: /TEST-1$/ }).last().click();
+      assert.equal(await mine.getByText('is the coupon fixed?').count(), 0);
+      await page.reload();
+      await goTo(page, /^(Awaiting reply|Chờ phản hồi)$/);
+      await load.click();
+      await page.getByText('which format do you need?').waitFor();
+      assert.equal(await mine.getByText('is the coupon fixed?').count(), 0, 'handled survives a reload');
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  },
+  async 'a reply posted while the inbox is loading is not overwritten by older comments'() {
+    const at = (hours) => new Date(Date.now() - hours * 3600_000).toISOString();
+    const asked = { id: '31', author: 'Paul', authorId: 'u2', created: at(3), body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'u1', text: '@Tester' } }, text(' is it fixed?')] }] } };
+    const reply = { id: '33', author: 'Tester', authorId: 'u1', created: at(0), body: { type: 'doc', version: 1, content: [paragraph('Yes, it is.')] } };
+    let posted = false, release;
+    const held = new Promise((done) => { release = done; });
+    const { context, page, errors } = await open({ api: async (path, body) => {
+      if (path !== 'ticket') return;
+      if (body.action === 'comments') { if (body.key === 'TEST-2') await held; return { json: { comments: body.key === 'TEST-1' ? [asked] : [], total: 1 } }; }
+      if (body.action === 'options') return { json: { fields: [], values: {}, moves: [], comments: posted ? [reply, asked] : [asked], totalComments: 1, unavailable: [] } };
+      posted = true;
+      return { json: { ok: true } };
+    } });
+    await goTo(page, /^Awaiting reply$/);
+    await page.getByRole('button', { name: 'Load comments' }).click();
+    await openTicket(page);
+    await page.locator('.ticket-comment-form textarea').fill('Yes, it is.');
+    await page.getByRole('dialog').locator('button[type=submit]').click();
+    await page.getByRole('dialog').locator('p', { hasText: 'Yes, it is.' }).waitFor();
+    assert.ok(posted);
+    await page.keyboard.press('Escape');
+    await goTo(page, /^Awaiting reply$/);
+    release();
+    await page.getByText('Nobody is waiting for your reply.').waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'a question about a ticket is confirmed first and answered with its sources'() {
+    const created = '2026-12-20T09:15:00.000+0700';
+    const comments = [{ id: '11', author: 'Paul', authorId: 'u2', created, body: { type: 'doc', version: 1, content: [paragraph('We changed the coupon limit to 3 because of fraud.')] } }];
+    const answer = { sections: [
+      { id: 'answer', items: [{ text: 'The coupon limit was changed to 3 because of fraud.', kind: 'fact', sources: ['comment-11'] }] },
+      { id: 'gaps', items: [{ text: 'No source states who approved the change.', kind: 'question', sources: [] }] },
+    ] };
+    const { context, page, calls, errors } = await open({ api: (path, body) => {
+      if (path === 'ticket' && body.action === 'comments') return { json: { comments, total: 1 } };
+      if (path === 'ai-provider/status') return { json: [{ id: 'gemini', configured: true, model: 'gemini-2.5-flash' }] };
+      if (path === 'ai-provider/text-workspace') return { json: { text: JSON.stringify(answer) } };
+    } });
+    await openTicket(page);
+    await page.getByRole('button', { name: 'Ask AI' }).click();
+    const question = page.locator('.ticket-workspace:visible textarea').first();
+    await question.waitFor();
+    await page.locator('.ticket-work-source summary').filter({ hasText: 'comment-11' }).waitFor();
+    assert.ok(await question.evaluate((field) => field === document.activeElement), 'the question can be typed at once');
+    await question.fill('Why was the coupon limit changed?');
+    await page.getByRole('button', { name: 'Preview request' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').selectOption('gemini');
+    await dialog.locator('.assistant-ai-dialog > button').click();
+    const sent = () => calls.filter(({ path }) => path === 'ai-provider/text-workspace');
+    assert.equal(sent().length, 0, 'nothing is sent before approval');
+    await dialog.locator('.ai-provider-confirm .button-primary').click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(sent()[0].body.task, 'ticket-question');
+    assert.doesNotMatch(JSON.stringify(sent()[0].body), /Paul/, 'names of authors are left out unless chosen');
+    const result = page.locator('.ticket-answer');
+    await result.getByText('The coupon limit was changed to 3 because of fraud.').waitFor();
+    await result.locator('summary').click();
+    assert.ok(await result.locator('blockquote').isVisible());
+    await page.setViewportSize({ width: 430, height: 900 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await result.screenshot({ path: '.local/shots/ticket-answer.png' });
+    assert.deepEqual(errors, []);
     await context.close();
   },
 };

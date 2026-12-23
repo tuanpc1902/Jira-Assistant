@@ -5,13 +5,15 @@ import { isBugTicket, ticketSearchJql } from './ticketSuggestions';
 import { TicketSearchInput, ticketSuggestions } from './IssuePicker';
 
 export function AssistantTicketPicker({
-  user, issues, value, onChange, onSelect, active = true, actionHint, bugsOnly = false,
+  user, issues, value, onChange, onSelect, chosen, active = true, actionHint, bugsOnly = false,
 }: {
   user: User | null;
   issues: Issue[];
   value: string;
   onChange: (value: string) => void;
   onSelect: (key: string) => void;
+  /** A ticket that was picked elsewhere, so there is nothing to search for. */
+  chosen?: string;
   active?: boolean;
   actionHint?: string;
   bugsOnly?: boolean;
@@ -23,6 +25,7 @@ export function AssistantTicketPicker({
   const request = useRef(0);
   const query = value.trim();
   const normalizedQuery = query.toLowerCase();
+  const picked = query !== '' && [selectedKey, chosen].includes(query.toUpperCase());
 
   useEffect(() => {
     if (selectedKey && selectedKey !== query.toUpperCase()) setSelectedKey('');
@@ -30,7 +33,7 @@ export function AssistantTicketPicker({
 
   useEffect(() => {
     const version = ++request.current;
-    if (!active || !user || (query.length > 0 && query.length < 2) || (query && selectedKey === query.toUpperCase())) {
+    if (!active || !user || (query.length > 0 && query.length < 2) || picked) {
       setLoadingQuery(null);
       setError('');
       return;
@@ -56,7 +59,7 @@ export function AssistantTicketPicker({
       window.clearTimeout(timer);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the scope identifies the session
-  }, [bugsOnly, active, normalizedQuery, query, selectedKey, user?.scope]);
+  }, [bugsOnly, active, normalizedQuery, query, picked, user?.scope]);
 
   const suggestions = useMemo(() => {
     const eligible = bugsOnly ? issues.filter(isBugTicket) : issues;
@@ -87,7 +90,7 @@ export function AssistantTicketPicker({
           ? tr('assistant:ticketSearchMin')
           : !query
             ? tr(suggestions.length ? 'assistant:ticketRecentHint' : 'assistant:ticketRecentEmpty')
-            : query && suggestions.length === 0
+            : query && suggestions.length === 0 && !picked
             ? tr('assistant:ticketSearchEmpty')
             : actionHint ?? tr('assistant:ticketGenerateHint');
 
@@ -104,7 +107,7 @@ export function AssistantTicketPicker({
         onChange(next);
       }}
       help={help}
-      suggestions={suggestions}
+      suggestions={picked ? [] : suggestions}
       onSelect={(key) => {
         setSelectedKey(key);
         onSelect(key);

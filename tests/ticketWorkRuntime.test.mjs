@@ -41,6 +41,7 @@ test("ticket tools render VI/EN forms and sourced results without sending reques
     const { TicketWorkResult } = await vite.ssrLoadModule(
       "/src/TicketWorkResult.tsx",
     );
+    const { TicketAnswer } = await vite.ssrLoadModule("/src/TicketAnswer.tsx");
     const { ticketAiTasks, ticketWorkSections } = await vite.ssrLoadModule(
       "/shared/aiTicketWork.ts",
     );
@@ -86,12 +87,23 @@ test("ticket tools render VI/EN forms and sourced results without sending reques
           })),
         });
         const result = renderToStaticMarkup(
-          createElement(TicketWorkResult, { task, text, input }),
+          task === "ticket-question"
+            ? createElement(TicketAnswer, { text, input })
+            : createElement(TicketWorkResult, { task, text, input }),
         );
         assert.ok(result.includes("APP-1"));
-        assert.ok(result.includes("[ticket]"));
+        assert.ok(result.includes(task !== "ticket-question" ? "[ticket]" : locale === "vi" ? "Mô tả ticket" : "Ticket description"));
         assert.doesNotMatch(result, /ticketWork:|invalidResponse/);
       }
+      const unanswered = renderToStaticMarkup(createElement(TicketAnswer, {
+        input,
+        text: JSON.stringify({ sections: [
+          { id: "answer", items: [] },
+          { id: "gaps", items: [{ text: "The release date is not stated.", kind: "question", sources: [] }] },
+        ] }),
+      }));
+      assert.ok(unanswered.includes(locale === "vi" ? "không trả lời được câu hỏi này" : "do not answer this question"));
+      assert.ok(unanswered.includes("The release date is not stated."));
       const daily = renderToStaticMarkup(createElement(DailyUpdateAssistant, {
         user: { scope: "test" }, date: "2026-12-21", drafts: [], planned: [],
         notes: { done: "", today: "", blockers: "" },
@@ -129,6 +141,42 @@ test("ticket tools render VI/EN forms and sourced results without sending reques
       );
     }
     assert.equal(network.mock.callCount(), 0);
+  } finally {
+    await vite.close();
+  }
+});
+
+test("older comments continue after the ones already read, and authors stay out of the source text", async (t) => {
+  for (const [key, value] of Object.entries({
+    localStorage: { getItem: () => null, setItem() {} },
+    document: { documentElement: { lang: "" } },
+    location: { protocol: "http:", hash: "" },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    sent.push(JSON.parse(options.body));
+    return Response.json({ total: 23, comments: [
+      { id: "3", author: "An", body: "Agreed on ISO dates", created: "2026-12-01" },
+      { id: "2", author: "Paul", body: "Internal", created: "2026-11-30", visibility: { type: "role", value: "QA" } },
+    ] });
+  });
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false, watch: null },
+    appType: "custom",
+    logLevel: "silent",
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  try {
+    const { loadOlderTicketComments } = await vite.ssrLoadModule("/src/assistantTicketSources.ts");
+    const page = await loadOlderTicketComments("APP-1", "web-scope", 20);
+    assert.deepEqual(sent, [{ key: "APP-1", scope: "web-scope", action: "comments", startAt: 20 }]);
+    assert.deepEqual(page.sources, [{ id: "comment-3", content: "Agreed on ISO dates", date: "2026-12-01" }]);
+    assert.equal(page.authors["comment-3"], "An");
+    assert.deepEqual([page.readComments, page.totalComments], [2, 23]);
   } finally {
     await vite.close();
   }

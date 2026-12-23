@@ -17,7 +17,7 @@ export type IssueJqlFields = {
 
 export type IssueJqlPreset = { id: string; name: string; jql: string };
 
-const quoted = (value: string) =>
+export const quoted = (value: string) =>
   `"${value.trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 // Value for a `~` text search. Jira's text search treats + - & | ! ( ) { } [ ] ^ ~ * ? \ : as
@@ -84,6 +84,32 @@ export function addDevTeamToJql(jql: string, filter: DevTeamFilter) {
   return `${conditions ? `(${conditions}) AND ` : ""}${clause}${sort}`;
 }
 
+function balanced(text: string) {
+  let depth = 0;
+  for (const char of text.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "")) {
+    if (char === "(") depth++;
+    if (char === ")" && --depth < 0) return false;
+  }
+  return depth === 0;
+}
+
+// Undoes addDevTeamToJql. Returns null unless joining the two parts again gives exactly the same JQL.
+export function splitDevTeamFromJql(query: string): { jql: string; devTeam: DevTeamFilter } | null {
+  const order = [
+    ...query.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\border\s+by\b/gi),
+  ].find((match) => /^order/i.test(match[0]));
+  const conditions = query.slice(0, order?.index ?? query.length).trim();
+  const sort = order ? query.slice(order.index).trim() : "";
+  const match = conditions.match(
+    /^(?:\(([^]*)\) AND )?(?:cf\[(\d{1,20})\]|"Dev Team") (=|~) ("(?:\\.|[^"\\])*"|[\w-]+)$/,
+  );
+  if (!match || !balanced(match[1] ?? "")) return null;
+  const jql = [match[1] ?? "", sort].filter(Boolean).join(" ");
+  const value = match[4].startsWith('"') ? match[4].slice(1, -1).replace(/\\([^])/g, "$1") : match[4];
+  const devTeam: DevTeamFilter = { value, fieldId: match[2] ?? "", operator: match[3] as "=" | "~" };
+  return addDevTeamToJql(jql, devTeam) === query ? { jql, devTeam } : null;
+}
+
 export const emptyIssueJqlFields: IssueJqlFields = {
   projects: [], assignee: "current", assignees: [], devTeam: { value: "", fieldId: "", operator: "=" },
   statuses: [], issueTypes: [], priorities: [], labels: [], summary: "", includeDone: false,
@@ -91,7 +117,7 @@ export const emptyIssueJqlFields: IssueJqlFields = {
 };
 
 // One value is `field = "v"`; several are `field in ("a", "b")`, like Jira's multi-select filters.
-function listClause(field: string, values: string[]) {
+export function listClause(field: string, values: string[]) {
   const picked = [...new Set(values.map((value) => value.trim()).filter(Boolean))];
   if (!picked.length) return "";
   return picked.length === 1 ? `${field} = ${quoted(picked[0])}` : `${field} in (${picked.map(quoted).join(", ")})`;

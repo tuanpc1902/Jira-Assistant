@@ -1,6 +1,6 @@
 import { aiModelError, type AiProvider } from './aiProviderProbe.ts';
 
-export const aiTaskIds = ['config-name', 'comment-review', 'bug-triage', 'summary', 'tests', 'jql', 'handoff', 'release', 'ticket-analysis', 'ticket-plan', 'ticket-reply', 'day-prep', 'deadline-review', 'day-update', 'application-log'] as const;
+export const aiTaskIds = ['config-name', 'comment-review', 'bug-triage', 'summary', 'tests', 'jql', 'handoff', 'release', 'ticket-question', 'ticket-analysis', 'ticket-plan', 'ticket-reply', 'day-prep', 'deadline-review', 'day-update', 'application-log'] as const;
 export type AiTaskId = typeof aiTaskIds[number];
 export type AiTaskChoice = { id: AiProvider; model: string };
 export type AiProviderChoice = AiTaskChoice & { configuredModel?: string };

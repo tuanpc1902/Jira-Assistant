@@ -1,7 +1,6 @@
 {
   "jqlDevTeam": "Dev Team",
   "jqlDevTeamHint": "Nhập tên team hoặc giá trị Jira hiển thị trong JQL. Với trường Team chuẩn của Jira, hãy dùng UUID của team.",
-  "jqlAtlassianTeamIdHint": "Chọn gợi ý hoặc nhập UUID Team của Jira. Chỉ nhập tên có thể không lọc chính xác.",
   "jqlDevTeamMatch": "Cách lọc Dev Team",
   "jqlDevTeamExact": "Khớp chính xác (=)",
   "jqlDevTeamContains": "Có chứa (~, cho trường văn bản)",
@@ -134,6 +133,7 @@
   "filterLoading": "Đang tải từ Jira…",
   "filterUnavailable": "Jira không trả về danh sách này cho tài khoản của bạn. Bạn vẫn có thể nhập giá trị và thêm vào.",
   "filterNoOptions": "Chưa có giá trị. Hãy nhập rồi thêm vào.",
+  "filterNoMatch": "Không có kết quả khớp.",
   "filterAdd": "Thêm",
   "filterClear": "Bỏ chọn",
   "filterRemove": "Bỏ",
@@ -172,5 +172,6 @@
   "savedNotRefreshed": "Jira đã lưu thay đổi, nhưng chưa tải lại được ticket. Thông tin bên dưới có thể đã cũ, không cần gửi lại.",
   "taskDone": "Đã xong",
   "taskOpen": "Chưa xong",
-  "attachmentInJira": "Tệp đính kèm, xem trong Jira"
+  "attachmentInJira": "Tệp đính kèm, xem trong Jira",
+  "askAi": "Hỏi AI"
 }

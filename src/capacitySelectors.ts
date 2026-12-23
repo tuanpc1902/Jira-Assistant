@@ -1,4 +1,4 @@
-import { available, bookedLookup, issueInMemberScope, shift, type Allocation, type CapacityIssue, type Member, type Plan } from '../shared/capacity.ts';
+import { available, bookedLookup, dates, issueInMemberScope, level, shift, type Allocation, type CapacityIssue, type Member, type Plan } from '../shared/capacity.ts';
 
 export type ActualComparison = {
   week: string;
@@ -12,6 +12,38 @@ export function planningRange(week: string, today: string) {
   const from = today > week && today <= shift(week, 6) ? today : week;
   const friday = shift(week, 4);
   return { from, to: friday < from ? from : friday };
+}
+
+// Default day for a new allocation: the first remaining day of the week on which the person works.
+export function allocationStart(member: Member | undefined, week: string, today: string) {
+  const { from } = planningRange(week, today);
+  if (!member) return from;
+  return dates(from, shift(week, 6)).find((date) => available(member, date) > 0) ?? from;
+}
+
+// How one day looks for one person. A full day off has its own state unless work is planned on it:
+// a day over capacity always counts as overloaded. `reduced` is any exception below the usual hours.
+export function dayLoad(member: Member, date: string, used: number) {
+  const capacity = available(member, date);
+  const exception = member.exceptions[date];
+  const reduced = !!exception && exception.minutes < member.week[new Date(date + 'T12:00:00Z').getUTCDay()];
+  const load = level(used, capacity);
+  return { capacity, reduced, state: load === 'off' && reduced ? ('leave' as const) : load };
+}
+
+export type IssueAttention = 'plannedLate' | 'overDay' | 'unknown' | 'needsAllocation' | 'unassigned';
+// Reasons an issue needs a planning decision, most urgent first. `future` holds its allocations
+// from the selected week on.
+export function issueAttention(issue: CapacityIssue, future: Allocation[], overloaded: boolean): IssueAttention[] {
+  if (issue.category === 'done') return [];
+  const planned = future.reduce((sum, row) => sum + row.minutes, 0);
+  const reasons: IssueAttention[] = [];
+  if (issue.due && future.some((row) => row.date > issue.due)) reasons.push('plannedLate');
+  if (overloaded) reasons.push('overDay');
+  if (issue.remaining === null) reasons.push('unknown');
+  else if (issue.remaining > planned) reasons.push('needsAllocation');
+  if (!issue.assignee) reasons.push('unassigned');
+  return reasons;
 }
 
 export type CapacitySelectionInput = {
@@ -95,6 +127,11 @@ export function selectCapacityData({
   const memberFilterActive = !!group || !!search.trim() || overOnly;
   const visibleIssues = issues.filter((issue) => matchesIssue(issue.key) &&
     issueInMemberScope(issue, memberIds, issueAllocations(issue.key), memberFilterActive, includeUnassigned));
+  // Unassigned issues that a people filter leaves out unless the user asks to include them.
+  const unassignedOutside = memberFilterActive
+    ? issues.filter((issue) => !issue.assignee && matchesIssue(issue.key) &&
+        !issueAllocations(issue.key).some((row) => memberIds.has(row.member))).length
+    : 0;
   const visibleIssueKeys = new Set(visibleIssues.map((issue) => issue.key));
   const scopeRows = allWeekRows.filter((a) =>
     matchesIssue(a.issue) && (!loadedQuery || visibleIssueKeys.has(a.issue)));
@@ -136,18 +173,19 @@ export function selectCapacityData({
   const overs = members.filter(overbookedOnSomeDay);
   const firstMemberById = new Map<string, Member>();
   for (const m of plan.members) if (!firstMemberById.has(m.id)) firstMemberById.set(m.id, m);
-  const risks = new Set(
+  // Issues planned on a day when one of the people shown is over capacity.
+  const overloaded = new Set(
     fullMemberRows
-      .filter((a) => {
-        const i = issueMap.get(a.issue);
-        const m = firstMemberById.get(a.member)!;
-        return (
-          (i?.due && a.date > i.due) ||
-          bookedDay(m.id, a.date) > available(m, a.date)
-        );
-      })
+      .filter((a) => bookedDay(a.member, a.date) > available(firstMemberById.get(a.member)!, a.date))
       .map((a) => a.issue),
   );
+  const risks = new Set(overloaded);
+  for (const a of fullMemberRows) {
+    const due = issueMap.get(a.issue)?.due;
+    if (due && a.date > due) risks.add(a.issue);
+  }
+  // Days on which none of the people shown works or has planned time, such as a normal weekend.
+  const idleDays = new Set(weekDays.filter((d) => members.every((m) => !available(m, d) && !bookedDay(m.id, d))));
   const unplanned = visibleIssues
     .filter(
       (i) =>
@@ -172,5 +210,5 @@ export function selectCapacityData({
   const groups = [
     ...new Set(plan.members.map((m) => m.group).filter(Boolean)),
   ].sort();
-  return { issueMap, members, memberFilterActive, visibleIssues, rows, comparisonCandidates, actualKeys, currentActual, fullMemberRows, deliveredOptions, actualRows, totalCapacity, totalBooked, visibleBooked, overs, risks, unplanned, latePlanned, groups };
+  return { issueMap, members, memberFilterActive, visibleIssues, unassignedOutside, rows, comparisonCandidates, actualKeys, currentActual, fullMemberRows, deliveredOptions, actualRows, totalCapacity, totalBooked, visibleBooked, overs, overloaded, risks, idleDays, unplanned, latePlanned, groups };
 }

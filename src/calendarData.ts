@@ -28,6 +28,10 @@ export function calendarPreferences(raw: string | null, defaultView: CalendarVie
   }
 }
 
+// The page language is set by i18n before any screen is shown.
+export const calendarDayName = (date: string) =>
+  new Date(`${date}T00:00`).toLocaleDateString(document.documentElement.lang, { weekday: 'long', day: '2-digit', month: '2-digit' });
+
 export function calendarFilter(logs: Log[], query: string, status: CalendarStatus, exactTicket = false) {
   const term = query.trim().toLowerCase();
   return logs.filter((log) => {

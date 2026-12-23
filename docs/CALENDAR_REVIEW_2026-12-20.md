@@ -64,3 +64,7 @@ TypeScript, test Calendar, khóa locale Calendar/Guide VI–EN và diff check đ
 ## Chiều cao Calendar
 
 Calendar dùng phần chiều cao còn lại của dashboard. Toolbar, bộ lọc, tóm tắt và footer giữ chiều cao theo nội dung, còn timeline hoặc Danh sách giãn và cuộn trong card. Chiều cao tối thiểu 200px dành cho vùng lịch giúp dashboard vẫn cuộn được khi viewport thấp hoặc biểu mẫu đã mở. Bỏ giới hạn 720px và phép trừ chiều cao viewport cố định của timeline. Chỉ thay CSS, diff check đạt. Chưa xác minh trực quan vì thiếu trình duyệt.
+
+## Rà lại bộ lọc và bố cục - 2026-12-24
+
+Thay cho hai mục thu gọn bộ lọc và chiều cao ở trên: ô tìm và trạng thái luôn hiện, chỉ Cài đặt lịch còn thu gọn. Khi vùng nội dung từ 630px trở xuống, vùng lịch cao tối thiểu 440px và trang cuộn. Mỗi ngày rộng tối thiểu 96px. Một khối chỉ chiếm làn riêng khi thực sự phủ lên khối khác, tính tối thiểu 15 phút. Đã xem trực quan bằng Chromium; kiểm tra tự động ở `tests/calendar-ui.mjs`.

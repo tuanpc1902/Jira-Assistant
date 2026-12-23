@@ -30,6 +30,9 @@ export type Move = {
 export type Comment = {
   id: string;
   author: string;
+  authorId?: string;
+  /** Written by an app or automation rather than a person. */
+  app?: boolean;
   created: string;
   body: unknown;
   visibility?: { type: "group" | "role"; value: string };
@@ -230,6 +233,23 @@ function encode(f: Field, v: unknown) {
   }
   return v;
 }
+function commentPage(r: any): CommentPage {
+  return {
+    comments: r.comments.map((c: any) => ({
+      id: c.id,
+      author: c.author?.displayName || "",
+      authorId: c.author?.accountId,
+      app: c.author?.accountType === "app" || undefined,
+      created: c.created,
+      body: c.body,
+      visibility:
+        c.visibility?.type && c.visibility?.value
+          ? { type: c.visibility.type, value: c.visibility.value }
+          : undefined,
+    })),
+    total: Number(r.total) || 0,
+  };
+}
 export async function ticketAction(s: JiraConnection, b: any) {
   const { key, action } = b;
   requireValue(
@@ -246,19 +266,7 @@ export async function ticketAction(s: JiraConnection, b: any) {
       .request(
         path + `/comment?orderBy=-created&maxResults=20&startAt=${b.startAt}`,
       )
-      .then((r): CommentPage => ({
-        comments: r.comments.map((c: any) => ({
-          id: c.id,
-          author: c.author?.displayName || "",
-          created: c.created,
-          body: c.body,
-          visibility:
-            c.visibility?.type && c.visibility?.value
-              ? { type: c.visibility.type, value: c.visibility.value }
-              : undefined,
-        })),
-        total: Number(r.total) || 0,
-      }));
+      .then(commentPage);
   }
   if (action === "options") {
     const unavailable: string[] = [];
@@ -276,19 +284,7 @@ export async function ticketAction(s: JiraConnection, b: any) {
       partial(
         s
           .request(path + "/comment?orderBy=-created&maxResults=20")
-          .then((r) => ({
-            comments: r.comments.map((c: any) => ({
-              id: c.id,
-              author: c.author?.displayName || "",
-              created: c.created,
-              body: c.body,
-              visibility:
-                c.visibility?.type && c.visibility?.value
-                  ? { type: c.visibility.type, value: c.visibility.value }
-                  : undefined,
-            })),
-            total: Number(r.total) || 0,
-          })),
+          .then(commentPage),
         "comments",
         { comments: [], total: 0 },
       ),
