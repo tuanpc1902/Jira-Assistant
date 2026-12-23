@@ -60,6 +60,7 @@ export function WeeklyDays({
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the scope identifies the session
   }, [identity, user?.scope, mine, reload, week]);
   const logs =
     actual?.identity === identity && !loading && !error ? actual.logs : null;

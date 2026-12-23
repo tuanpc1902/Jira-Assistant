@@ -84,6 +84,7 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
         .catch(() => { /* Generate reports lookup failures; local metadata remains usable. */ });
     }, 300);
     return () => { active = false; window.clearTimeout(timer); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the scope identifies the session
   }, [issueKey, user?.scope]);
 
   function validation(code: string) {

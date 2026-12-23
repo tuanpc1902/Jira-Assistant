@@ -106,6 +106,7 @@ export function DailyReview({
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the scope identifies the session
   }, [user?.scope, date, appliedScope, reload]);
   const capacityKey = user ? `ja-capacity-v1:${user.site}:${user.id}` : "";
   const { allocations, planned, invalid: capacityInvalid } = readDailyCapacity(

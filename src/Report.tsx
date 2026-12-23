@@ -100,6 +100,7 @@ export function Report({ user, drafts, openIssue, openDay, recentIssues, createD
 
   useEffect(() => {
     if (user && sprintId && sprintKeys === null) void loadSprint(sprintId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- restores the saved sprint once; later loads are started by the form
   }, [user, sprintId]);
 
   useEffect(() => {

@@ -10,6 +10,7 @@ export function useCopyFeedback(value: string) {
     clearTimeout(timer.current);
     setStatus('idle');
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- a request counter, not a DOM node
       generation.current++;
       clearTimeout(timer.current);
     };

@@ -31,7 +31,7 @@ async function findMyDevTeams(s: JiraConnection): Promise<CapacityDevTeams | nul
   const values = new Map<string, Map<string, string>>(matches.map(field => [field.id, new Map()]));
   let nextPageToken: string | undefined;
   let count = 0;
-  let truncated = false;
+  let truncated: boolean;
   do {
     const page = await s.request('/search/jql', 'POST', {
       jql: 'assignee = currentUser() ORDER BY updated DESC',
@@ -84,7 +84,7 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
     requireValue(typeof b.groupId === 'string' && b.groupId.length > 0 && b.groupId.length <= 255, 'errors:value');
     const members: Array<{ id: string; name: string; avatarUrl?: string }> = [];
     let startAt = 0;
-    let total = 0;
+    let total: number;
     do {
       const page = await s.request(`/group/member?groupId=${encodeURIComponent(b.groupId)}&includeInactiveUsers=false&startAt=${startAt}&maxResults=100`);
       total = Number(page.total) || 0;

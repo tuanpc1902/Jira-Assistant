@@ -45,7 +45,6 @@ import {
   add,
   monday,
   local,
-  fmt,
   total,
   weekdays,
   clock,
@@ -336,7 +335,6 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     [tab, go] = useState(() => readDashboardPage(selectedPageKey, legacySelectedPageKey));
   const [capacityView, setCapacityView] = useState<'people' | 'work' | 'heatmap' | 'schedule'>('people');
   const [focusCapacityComparison, setFocusCapacityComparison] = useState(false);
-  const capacityViews = ['people', 'work', 'heatmap', 'schedule'] as const;
   const capacityViewHelp = tr(`capacity:${capacityView}Help`);
   const guideScreen = tab === 5 ? ({ people: 5, work: 9, heatmap: 10, schedule: 11 } as const)[capacityView] : tab === 9 ? 12 : tab;
   const descriptions = [tr('worklog:subtitle'), tr('ticket:subtitle'), tr('worklog:sheetIntro'), tr('calendar:subtitle'), tr('report:subtitle'), capacityViewHelp, tr('dashboard:settingsSubtitle'), tr('assistant:subtitle'), tr('daily:subtitle'), tr('weekly:subtitle')];
@@ -500,6 +498,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     return () => {
       active = false;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `next` follows `first`; `hint` only sets state
   }, [first, user, refresh]);
   useEffect(() => {
     const delay = Number(syncMode);
@@ -663,7 +662,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
             logs: [...state.logs.filter((r) => r.id !== l.id), ...(user ? [] : [saved])],
           });
         } catch (e) {
-          throw new Error(errorText(e) + ' ' + tr('worklog:partial'));
+          throw new Error(errorText(e) + ' ' + tr('worklog:partial'), { cause: e });
         }
       }
       tell(user ? tr('worklog:sent') : tr('csv:saved'), {

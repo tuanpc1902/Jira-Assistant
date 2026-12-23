@@ -70,6 +70,7 @@ export function SprintHealthPanel({ user, sprintId, sprint, issues, sprintError 
       .catch((reason) => { if (active) setActualError(errorText(reason)); })
       .finally(() => { if (active) setActualLoading(false); });
     return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the scope identifies the session
   }, [user?.scope, sprintId, sprint?.startDate, sprint?.endDate, sprint?.completeDate, sprint?.state, issues, sampleStart, observedThrough, observedEnd]);
 
   const completed = issues.filter((issue) => issue.category?.toLowerCase() === 'done').length;

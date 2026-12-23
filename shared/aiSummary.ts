@@ -19,7 +19,7 @@ export const summarySections = ['currentState', 'timeline', 'decisions', 'blocke
 export type SummaryEntry = { text: string; sources: string[]; date?: string };
 export type SummaryDraft = Record<typeof summarySections[number], SummaryEntry[]> & { unknowns: string[] };
 export function exportSummaryMarkdown(draft: SummaryDraft, labels: Record<typeof summarySections[number] | 'unknowns', string>): string {
-  const escape = (value: string) => value.replace(/[\\`*_{}\[\]<>#!|]/g, '\\$&').replace(/\r?\n/g, ' ');
+  const escape = (value: string) => value.replace(/[\\`*_{}[\]<>#!|]/g, '\\$&').replace(/\r?\n/g, ' ');
   return [...summarySections.map(section => `## ${escape(labels[section])}\n\n${draft[section].map(entry => `- ${entry.date ? `${escape(entry.date)}: ` : ''}${escape(entry.text)} ${entry.sources.map(id => `[${escape(id)}]`).join(' ')}`).join('\n')}`), `## ${escape(labels.unknowns)}\n\n${draft.unknowns.map(item => `- ${escape(item)}`).join('\n')}`].join('\n\n');
 }
 export function parseSummarySources(input: string): SummarySource[] | null {

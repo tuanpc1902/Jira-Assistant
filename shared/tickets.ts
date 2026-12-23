@@ -1,4 +1,4 @@
-import { requireValue, text, type JiraConnection } from "./jira.ts";
+import { requireValue, type JiraConnection } from "./jira.ts";
 
 export type Field = {
   id: string;

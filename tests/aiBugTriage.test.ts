@@ -29,7 +29,7 @@ test('rejects malformed, reordered, fabricated and incomplete evidence', () => {
   items[0].evidence = 'Invented confirmation';
   assert.equal(parseAiTriage(JSON.stringify({ assessments: items }), content), undefined);
   items[0].evidence = 'QA confirmed duplicate of APP-10.';
-  assert.equal(parseAiTriage('\`\`\`json\n' + JSON.stringify({ assessments: items }) + '\n\`\`\`', content)?.suggested, 'notBug');
+  assert.equal(parseAiTriage('```json\n' + JSON.stringify({ assessments: items }) + '\n```', content)?.suggested, 'notBug');
 });
 
 test('sends redacted data only to the selected provider and rejects invalid output', async (t) => {

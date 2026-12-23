@@ -83,6 +83,7 @@ export function useTicketSession({
     return () => {
       cancelled = true;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- loads once per ticket; the callbacks are new on every render
   }, [ticket, user]);
 
   const ready = !!data && !!options;

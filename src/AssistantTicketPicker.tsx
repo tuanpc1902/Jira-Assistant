@@ -51,9 +51,11 @@ export function AssistantTicketPicker({
         });
     }, 300);
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- a request counter, not a DOM node
       request.current++;
       window.clearTimeout(timer);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the scope identifies the session
   }, [bugsOnly, active, normalizedQuery, query, selectedKey, user?.scope]);
 
   const suggestions = useMemo(() => {
@@ -72,6 +74,7 @@ export function AssistantTicketPicker({
       title: issue.title,
       prefix: issue.key,
     }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the account ID is read
   }, [bugsOnly, issues, normalizedQuery, query, remote, user?.id]);
 
   const help = !user

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { tr } from './i18n';
 import { api, defaults, errorText, type Issue, type User } from './model';
 import { buildIssueJql, emptyIssueJqlFields, quickSearchJql, readIssueJqlFields, readIssueJqlPresets, setJqlOrder, type IssueJqlFields, type IssueJqlPreset } from './jqlBuilder';
 

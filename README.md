@@ -284,6 +284,8 @@ Quy tắc mốc thời gian: trong tuần hiện tại, giờ đã phân bổ, t
 ## Kiểm tra mã nguồn
 
 ```bash
+npm run lint:install                       # một lần, cài ESLint vào tools/lint
+npm run lint
 ./node_modules/.bin/tsc --noEmit
 node --test tests/*.test.ts tests/*.test.mjs
 ```

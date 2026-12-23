@@ -18,6 +18,6 @@ export function parseHandoverDraft(text: string, sources: HandoverSource[]): Han
   } catch { return; }
 }
 export function exportHandoverMarkdown(draft: HandoverDraft): string {
-  const escape = (text: string) => text.replace(/[\\`*_{}\[\]<>#!|]/g, '\\$&').replace(/\r?\n/g, ' ');
+  const escape = (text: string) => text.replace(/[\\`*_{}[\]<>#!|]/g, '\\$&').replace(/\r?\n/g, ' ');
   return draft.sections.map(section => `## ${escape(section.title)}\n\n${section.items.map(item => `- (${item.kind}) ${escape(item.text)}${item.sources.map(id => ` [${escape(id)}]`).join('')}`).join('\n')}`).join('\n\n');
 }

@@ -40,6 +40,7 @@ export function AssistantAiDialog({ task, draft, close, apply }: {
       setChoices(items); setProvider(selected); setDefaultUnavailable(unavailable);
     }).catch(() => { if (current) setError('aiProvider:loadError'); });
     return () => { current = false; active.current = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the task never changes while the dialog is open
   }, []);
 
   async function confirm(approved: Review) {

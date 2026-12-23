@@ -23,14 +23,14 @@ test('Feature Flag is selected by default and changing type clears stale value o
   assert.equal(input.valueType, 'number');
   const result = suggestConfig(input);
   assert.ok('suggestion' in result);
-  assert.match(result.suggestion.files[0].contents, /\n  30,/);
+  assert.match(result.suggestion.files[0].contents, /\n {2}30,/);
 });
 test('explicit string type applies to an inferred value without a manual value', () => {
   const input = resolve({ ...newConfigDraft(defaults, ticket.key, 'config'), valueType: 'string' });
   assert.equal(input.valueType, 'string');
   const result = suggestConfig(input);
   assert.ok('suggestion' in result);
-  assert.match(result.suggestion.files[0].contents, /\n  '30',/);
+  assert.match(result.suggestion.files[0].contents, /\n {2}'30',/);
 });
 test('explicit NULL remains supported in an effective Config', () => {
   assert.equal(resolve({ ...newConfigDraft(defaults, ticket.key, 'config'), valueType: 'null' }).valueType, 'null');
@@ -66,7 +66,7 @@ test('manual zero, boolean false and explicit number are preserved', () => {
   const input = resolve({ ...newConfigDraft(defaults, ticket.key, 'config'), value: 'false', valueType: 'boolean' });
   const result = suggestConfig(input);
   assert.ok('suggestion' in result);
-  assert.match(result.suggestion.files[0].contents, /\n  FALSE,/);
+  assert.match(result.suggestion.files[0].contents, /\n {2}FALSE,/);
 });
 test('blank manual name falls back to ticket and Dev Team supplies missing scope', () => {
   assert.equal(resolve({ ...newConfigDraft(defaults, ticket.key, 'config'), name: '   ' }).name, 'config.payment.request-timeout');

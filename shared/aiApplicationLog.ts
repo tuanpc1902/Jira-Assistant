@@ -7,7 +7,7 @@ const prefix = `(?<![\\w-])(["']?${sensitiveName}["']?[ \\t]*[:=][ \\t]*)`;
 const sensitiveField = new RegExp(prefix, 'gi');
 const sensitiveFieldLabel = new RegExp(prefix + String.raw`["']?(?:\[REDACTED\]|\[HOST\]|\[EMAIL\]|\[USER\])["']?`, 'gi');
 const bareValue = /[^\s,&;{}"']+/y;
-const continuedValue = /(?:\r\n|\n|\r)(?:[ \t]*(?:\r\n|\n|\r))*(?:[ \t]+|(?=["'{\[]))/y;
+const continuedValue = /(?:\r\n|\n|\r)(?:[ \t]*(?:\r\n|\n|\r))*(?:[ \t]+|(?=["'{[]))/y;
 const sensitiveLine = /^([ \t]*(?:(?:proxy-)?authorization|set-cookie|cookie)[ \t]*:[ \t]*)[^\r\n]*(?:\r?\n[ \t]+[^\r\n]+)*/gim;
 const embeddedCredential = new RegExp(String.raw`^[^\r\n]*\\["']` + sensitiveName + String.raw`\\["'][ \t]*:[^\r\n]*`, 'gim');
 const inlineHeader = /(?<![\w"'-])((?:(?:proxy-)?authorization|set-cookie|cookie)[ \t]*[:=][ \t]*)[^"'\r\n][^\r\n]*/gi;

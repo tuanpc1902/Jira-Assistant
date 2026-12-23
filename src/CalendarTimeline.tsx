@@ -64,6 +64,7 @@ export function CalendarTimeline({ date, days, visible, logs, now, select, creat
     drag.current = null;
     preview(null);
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- compares the shown days by value
   useLayoutEffect(() => { cancelDrag(); }, [zoom, start, end, visible.join()]);
   function pointerY(element: HTMLDivElement, clientY: number) {
     const box = element.getBoundingClientRect();

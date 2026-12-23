@@ -117,9 +117,9 @@ test('builds one CONFIG file with a typed value and normalizes the version befor
   assert.equal(key, 'config.partner.format-api-cancel-wager-v4-url');
   assert.equal(files.length, 1);
   assert.equal(files[0].path, 'ticket/ISSUE-KEY_configure_wager_url.sql');
-  assert.match(files[0].contents, /'CONFIG',\n  'config\./);
+  assert.match(files[0].contents, /'CONFIG',\n {2}'config\./);
   assert.match(files[0].contents, /'https:\/\/example\.test\/cancel',/);
-  assert.match(files[0].contents, /'IW,PSG',\n  NULL/);
+  assert.match(files[0].contents, /'IW,PSG',\n {2}NULL/);
 });
 
 test('escapes text values, validates descriptions and preserves boolean/numeric types', () => {

@@ -172,7 +172,7 @@ export function ticketWorkMarkdown(
   labels: Record<string, string>,
 ) {
   const escape = (value: string) =>
-    value.replace(/[\\`*_{}\[\]<>#!|]/g, "\\$&").replace(/\r?\n/g, " ");
+    value.replace(/[\\`*_{}[\]<>#!|]/g, "\\$&").replace(/\r?\n/g, " ");
   return draft.sections
     .map(
       (section) =>

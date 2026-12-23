@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { tr } from "./i18n";
 import {
-  dates,
-  shift,
   type Member,
   type Plan,
 } from "../shared/capacity";

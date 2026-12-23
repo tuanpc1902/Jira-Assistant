@@ -63,7 +63,6 @@ export function WorklogReminders({ missingWorklog, unsubmittedDrafts }: WorklogR
       return;
     }
 
-    let timer: number | undefined;
     const check = () => {
       const now = new Date();
       const [hours, minutes] = settings.time.split(':').map(Number);
@@ -96,8 +95,8 @@ export function WorklogReminders({ missingWorklog, unsubmittedDrafts }: WorklogR
     };
 
     check();
-    timer = window.setInterval(check, 30_000);
-    return () => { if (timer !== undefined) window.clearInterval(timer); };
+    const timer = window.setInterval(check, 30_000);
+    return () => window.clearInterval(timer);
   }, [settings.enabled, settings.time, missingWorklog, unsubmittedDrafts]);
 
   async function enableNotifications() {

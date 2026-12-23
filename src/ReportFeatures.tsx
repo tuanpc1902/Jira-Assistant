@@ -18,7 +18,6 @@ const labels: Record<string, Record<string, string>> = {
 };
 const weekdays = [1, 2, 3, 4, 5, 6, 0] as const;
 const weekdayNames: Record<number, keyof typeof labels.en> = { 1: 'monday', 2: 'tuesday', 3: 'wednesday', 4: 'thursday', 5: 'friday', 6: 'saturday', 0: 'sunday' };
-const fallbackTargets = (): WorkdayTargets => structuredClone(defaultTargets);
 
 function readValue<T>(key: string, fallback: T): T {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback; }

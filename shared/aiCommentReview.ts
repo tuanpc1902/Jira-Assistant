@@ -81,7 +81,7 @@ export function isCommentReviewOptions(value: unknown): value is CommentReviewOp
 // Conservative guard for common credential formats. This is not a comprehensive secret scanner.
 export function containsCommentSecret(value: string): boolean {
   const scanned = value.replace(/\[REDACTED\]|\[SECRET\]|<redacted>|\*{4,}/gi, 'x');
-  return /-----BEGIN [^-\r\n]*PRIVATE KEY-----|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{12,}|\bBearer\s+[\w.+\/-]{12,}|\b(?:password|passwd|secret(?:[_ -]?key)?|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|authorization)\s*[:=]\s*["']?[^\s"'\x60]{4,}|[?&](?:token|key|secret|password|signature|access_token|x-amz-signature)=[^\s&#]+|\b[a-z][a-z\d+.-]*:\/\/[^\s/?#]+:[^\s/?#]+@/i.test(scanned);
+  return /-----BEGIN [^-\r\n]*PRIVATE KEY-----|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{12,}|\bBearer\s+[\w.+/-]{12,}|\b(?:password|passwd|secret(?:[_ -]?key)?|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|authorization)\s*[:=]\s*["']?[^\s"'\x60]{4,}|[?&](?:token|key|secret|password|signature|access_token|x-amz-signature)=[^\s&#]+|\b[a-z][a-z\d+.-]*:\/\/[^\s/?#]+:[^\s/?#]+@/i.test(scanned);
 }
 export function prepareCommentReview(context: unknown, content: unknown, options: unknown = defaultCommentReviewOptions): CommentReviewRequest | { error: string } {
   if (!isAiCommentContext(context) || !boundedString(content, aiConfigContentLimit) || !isCommentReviewOptions(options)) {
