@@ -1,4 +1,4 @@
-import { groupBoardIssues, recentAssignedIssuesJql } from "../src/issueBoard.ts";
+import { groupBoardIssues, recentAssignedIssuesJql } from "../src/issueBoardData.ts";
 import { quickSearchJql } from "../src/jqlBuilder.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";

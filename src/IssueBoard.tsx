@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { tr } from './i18n';
 import type { Issue } from './model';
-import { groupBoardIssues } from './issueBoard';
+import { groupBoardIssues } from './issueBoardData';
 import './issue-board.css';
 
 export function IssueBoard({ issues, openIssue, link }: {

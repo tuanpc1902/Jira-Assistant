@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayWrapUp } from "../src/worklogWrapUp.ts";
+import { dayWrapUp } from "../src/worklogWrapUpData.ts";
 
 const hour = 3600;
 const base = {
@@ -89,7 +89,7 @@ test("a day after today has nothing to wrap up", () => {
   assert.deepEqual(result.suggestions, []);
 });
 
-import { myDayPlan } from "../src/worklogWrapUp.ts";
+import { myDayPlan } from "../src/worklogWrapUpData.ts";
 
 const plan = {
   version: 1,

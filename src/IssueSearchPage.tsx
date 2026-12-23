@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { IssueBoard } from './IssueBoard';
-import { recentAssignedIssuesJql } from './issueBoard';
+import { recentAssignedIssuesJql } from './issueBoardData';
 import { ExternalLink, Play, Plus } from 'lucide-react';
 import { tr } from './i18n';
 import { fmt, type Issue, type User } from './model';

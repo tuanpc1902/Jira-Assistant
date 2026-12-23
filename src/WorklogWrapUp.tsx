@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { tr } from "./i18n";
 import { fmt, type Log, type Timer, type User } from "./model";
-import { dayWrapUp, myDayPlan } from "./worklogWrapUp";
+import { dayWrapUp, myDayPlan } from "./worklogWrapUpData";
 import "./worklog-wrapup.css";
 
 // Shown beside the day's worklogs: how much of the day is unlogged and which planned work still has
