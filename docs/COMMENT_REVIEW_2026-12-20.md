@@ -54,3 +54,11 @@ Tính năng vẫn nằm trong app Jira-Assistant (web và Chrome extension), dù
 
 - Node 24, 51 test nghiệp vụ review, provider, local checklist và regression liên quan đạt bằng `node --test tests/aiCommentReview.test.ts tests/commentReview.test.ts tests/assistantChecks.test.ts tests/aiProviders.test.ts tests/aiConfigName.test.ts tests/aiTaskDefaults.test.ts tests/aiTextWorkspace.test.ts tests/aiProviderErrors.test.ts tests/aiBugTriage.test.ts`.
 - Kiểm tra khóa locale VI/EN và scoped `git diff --check`. Không chạy `tsc --noEmit` do workspace chỉ materialize source liên quan từ GitHub và thiếu node_modules/compiler; không cài thêm dependency. Chưa xác minh browser/extension đóng gói, AI provider thật hoặc Jira thật. Không build extension.
+
+### Hotfix xác thực Review Comment và TicketDetails — 2026-12-21
+
+- Payload Slack có identifier `STEP_CONFIGURE_NICKNAME` là hợp lệ. Validator trước đây từ chối toàn bộ phản hồi nếu JSON được bọc code fence, AI đánh giá `correct` nhưng tự thêm backtick, biến thể trùng lặp hoặc phần tùy chọn không hợp lệ. Không có response thô của lần lỗi thực tế nên chưa kết luận nhánh nào đã kích hoạt lỗi.
+- Chấp nhận một code fence JSON bao quanh toàn bộ object, không trích JSON tùy ý từ prose. Chỉ chấp nhận một bản recommended hợp lệ; không cho Apply khi lỗi format, primary, ngôn ngữ hoặc mất identifier/fragment bắt buộc. Nếu status correct nhưng AI viết khác, giữ nguyên bản gốc, không áp dụng bản viết lại; không giữ bản dịch gắn với nội dung đã đổi nghĩa.
+- Biến thể trùng/không hợp lệ, finding không trích từ nguồn, bản dịch thiếu/sai được bỏ riêng với cảnh báo VI/EN; kết quả chính hợp lệ vẫn có thể sử dụng. Bảo toàn chính xác identifier uppercase snake-case, chấp nhận Markdown escape underscore khi so sánh. Cảnh báo và mã lỗi riêng giúp phân biệt lỗi của AI khỏi input của người dùng. Không thay đổi consent, quyền Jira, tự đăng hay ghi log response thô.
+- Sửa key của TicketComments: prop `ticket: string` nên dùng `key={ticket}`, không phải `ticket.key`.
+- 55 Node tests liên quan đạt, gồm 4 regression mới và test response mô phỏng với chính payload Slack. Locale VI/EN và diff check đạt. Chưa chạy tsc vì workspace thiếu node_modules/compiler; chưa thử provider thật/Jira thật, browser hoặc build.
