@@ -55,6 +55,7 @@ import {
   defaults,
 } from './model';
 import { AccountAvatar, LoadingStatus, Modal } from './uiPrimitives';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Connection } from './Connection';
 import { Picker } from './IssuePicker';
 import { Editor } from './WorklogEditor';
@@ -363,6 +364,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
   const [loading, load] = useState(!!user),
     [ready, mark] = useState(!user),
     [syncError, fail] = useState(''),
+    [sessionEnded, endSession] = useState(false),
     [refresh, reload] = useState(0);
   const issueSearch = useIssueSearch(user, issues);
   const { queryError, hint, found, type, searching } = issueSearch;
@@ -463,6 +465,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     stopPolling(false);
     load(true);
     fail('');
+    endSession(false);
     const req = { scope: user.scope, start: local(first), end: local(next) };
     const weekRequest = api<Log[]>('week', req)
       .then((items) => {
@@ -474,6 +477,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
       .catch((e) => {
         if (active) {
           fail(errorText(e));
+          endSession(e instanceof Problem && e.message === 'errors:changedSession');
           mark(false);
           stopPolling(true);
         }
@@ -779,9 +783,13 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         )}
         {syncError && (
           <div className="warning">
-            {syncError} <button onClick={() => reload(refresh + 1)}>{tr('common:retry')}</button>
+            {syncError}{' '}
+            {sessionEnded
+              ? <button type="button" onClick={() => location.reload()}>{tr('common:reloadPage')}</button>
+              : <button type="button" onClick={() => reload(refresh + 1)}>{tr('common:retry')}</button>}
           </div>
         )}
+        <ErrorBoundary resetKey={tab}>
         {tab === 3 && (
           <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}>
             <Calendar
@@ -845,7 +853,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         {tab === 8 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><DailyReview user={user} openIssue={details} drafts={store.logs} /></Suspense>}
         {tab === 9 && <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><WeeklyPlanning key={key} user={user} drafts={store.logs} openDay={(date) => { changeDate(date); go(0); }} openIssue={details} goToWork={() => { setCapacityView('work'); go(5); }} goToSchedule={() => { setCapacityView('schedule'); go(5); }} /></Suspense>}
         {tab === 6 && <WorkspaceSettings {...ui} theme={theme} changeTheme={changeTheme} changeLanguage={(value) => { changeLanguage(value); redraw(value); tell(''); }} syncMode={syncMode} changeSyncMode={changeSyncMode} showSync={!!user} />}
-        {(tab === 7 || assistantVisited) && <div hidden={tab !== 7}><Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><AssistantReview user={user} issues={issues} /></Suspense></div>}
+        </ErrorBoundary>
+        {(tab === 7 || assistantVisited) && <div hidden={tab !== 7}><ErrorBoundary><Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="dashboard" />}><AssistantReview user={user} issues={issues} /></Suspense></ErrorBoundary></div>}
       </main>
       {aiProviderOpen && <AiProviderModal close={() => setAiProviderOpen(false)} />}
       {guideOpen && <Modal title={`${tr('guide:title')}: ${tabs[tab]}`} close={closeGuide}>
@@ -856,7 +865,8 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
         </div>
       </Modal>}
       {popup === 'ticket' && user && (
-        <Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="detail" />}><TicketDetails
+        <ErrorBoundary close={close}><Suspense fallback={<LoadingStatus label={tr('common:opening')} skeleton="detail" />}><TicketDetails
+          key={ticket}
           onNotice={(message, tone) => tell(message, { tone })}
           toast={toasts.length > 0 && <ToastRegion toasts={toasts} dismiss={dismissToast} />}
           changed={(i) => {
@@ -880,7 +890,7 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
             close();
             pick(i);
           }}
-        /></Suspense>
+        /></Suspense></ErrorBoundary>
       )}
       {popup === 'connect' && (
         <Connection
@@ -925,4 +935,4 @@ function Work({ user, setUser, ui, theme, changeTheme, changeLanguage }: {
     </div>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<ErrorBoundary><App /></ErrorBoundary>);

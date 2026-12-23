@@ -104,8 +104,10 @@ Header modal dùng mã ticket ngắn; phần nội dung đặt trạng thái, pr
 - **Trường dữ liệu** lấy các trường có thao tác `set` từ metadata Jira của ticket, gồm summary, người phụ trách/báo cáo, labels, ngày/giờ, số, văn bản, boolean và lựa chọn đơn/nhiều. Trường người dùng tìm theo tên qua Jira khi nhập ít nhất hai ký tự. Lựa chọn đơn và boolean là dropdown đổi là lưu ngay; ngày chọn từ lịch lưu ngay, gõ tay lưu khi Enter hoặc rời ô; Esc hủy. Trường người dùng hiện tên đang chọn; lựa chọn nhiều là danh sách checkbox. Mô tả hiển thị ADF và sửa bằng văn bản thường tại chỗ (dòng trống = đoạn mới). Mô tả có định dạng (đậm, danh sách, code…) chỉ đọc kèm liên kết **Sửa trong Jira** để không mất định dạng. Các kiểu cấu trúc khác vẫn có editor JSON giữ nguyên cấu trúc. Khi lưu, metadata và giá trị hiện tại được đọc lại để kiểm tra quyền và phát hiện thay đổi đồng thời.
 - Kết quả lưu thành công/thất bại của Ticket Detail hiện bằng toast phía trên modal. Vùng trạng thái Review Comment chỉ chiếm chỗ khi có nội dung thông báo.
 
-- **Sao chép nhanh** dưới tiêu đề ticket: mã ticket, tên nhánh Git (`feature/KEY-tieu-de`, hoặc `fix/` khi loại ticket là Bug/Defect/Lỗi; bỏ dấu tiếng Việt, tối đa 50 ký tự phần tiêu đề), thông điệp commit `KEY: tiêu đề` và link Markdown tới trang Jira của ticket (chỉ khi đã kết nối site). Quy ước tên nhánh là mặc định chung, chưa cấu hình theo từng nhóm.
-- **Git** (cuối cột thông tin): gợi ý tên branch dạng `bugfix/APP-123-tieu-de` (Bug) hoặc `feature/APP-123-tieu-de` (loại khác), lệnh `git checkout -b ...` và nội dung commit `APP-123: Tiêu đề` (tối đa 72 ký tự). Tiêu đề bỏ dấu tiếng Việt, tên branch tối đa khoảng 50 ký tự phần tiêu đề. Chỉ sao chép; ứng dụng không chạy git và không ghi Jira. Mã ticket không hợp lệ thì ẩn phần này.
+- **Sao chép nhanh** dưới tiêu đề ticket: mã ticket, tên nhánh và thông điệp commit (cùng quy tắc với mục **Git** bên dưới), link Markdown tới trang Jira và **Prompt lập trình**. Prompt là đề bài cho Claude Code hoặc Codex, gồm tiêu đề, mô tả, link và tên nhánh; không gọi AI, không kèm bình luận (chỉ ghi số lượng). Xem lại thông tin nhạy cảm trước khi dán.
+- Bình luận chưa gửi được giữ khi đóng ticket hoặc chuyển sang ghi giờ, đến khi đóng hoặc tải lại trang. Nội dung này không được lưu vào thiết bị.
+- Nếu Jira đã lưu nhưng ứng dụng chưa tải lại được ticket, cảnh báo sẽ nói rõ là đã lưu và không cần gửi lại.
+- **Git** (cuối cột thông tin): gợi ý tên branch dạng `bugfix/APP-123-tieu-de` (Bug, Defect, Lỗi) hoặc `feature/APP-123-tieu-de` (loại khác), lệnh `git checkout -b ...` và nội dung commit `APP-123: Tiêu đề` (tối đa 72 ký tự). Tiêu đề bỏ dấu tiếng Việt, tên branch tối đa khoảng 50 ký tự phần tiêu đề. Chỉ sao chép; ứng dụng không chạy git và không ghi Jira. Mã ticket không hợp lệ thì ẩn phần này.
 - **Git ngay trong Jira (chỉ extension):** sau khi **Kết nối Jira**, trang issue của site đã cấp quyền (`/browse/KEY`, `/jira/...?selectedIssue=KEY`, `/issues/...`) có nút **Git** nổi ở góc dưới bên phải; bấm để xem và sao chép tên branch, lệnh checkout và nội dung commit. Panel chỉ đọc mã, tiêu đề và loại ticket bằng một GET cùng origin (phiên Jira của bạn), không ghi Jira. **Ngắt kết nối** gỡ panel. Ngôn ngữ panel theo ngôn ngữ trình duyệt (VI/EN), không theo cài đặt trong app. Cần build lại extension và **Reload**; extension nay có thêm quyền `scripting`, Chrome có thể yêu cầu xác nhận khi cập nhật.
 - **Trạng thái** hiển thị các bước chuyển Jira cung cấp và hỗ trợ trường bắt buộc dạng ngày, ngày giờ, số, văn bản, văn bản nhiều dòng và lựa chọn đơn. Với kiểu Jira khác chưa hỗ trợ, chọn **Mở trong Jira**. Xem [API ticket và workflow](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/).
 - **Bình luận** tải theo từng trang 20 mục và hiển thị phạm vi hạn chế nếu Jira trả về. Bình luận mới có thể dùng quyền mặc định, giới hạn theo nhóm Jira hoặc vai trò dự án; nhập đúng tên nhóm/vai trò như cấu hình trên Jira. Xem [API bình luận](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/).
@@ -130,6 +132,8 @@ Trong tab **Công việc**, mở **Dựng bộ lọc JQL** để ghép điều k
 Danh sách kết quả hiển thị thêm project, người được giao và avatar, nhãn, hạn xử lý, lần cập nhật gần nhất cùng số liệu dự kiến/đã ghi/còn lại khi Jira trả về. Các input và select của bộ lọc dùng cùng kiểu viền, kích thước và focus state với phần còn lại của ứng dụng.
 
 ## Trợ lý AI (AI Assistant)
+
+Menu chia theo việc cần làm: **Kỹ thuật** (Flag / Config, Đọc log ứng dụng), **Ticket** (Tóm tắt và timeline, Phân tích yêu cầu, Kế hoạch thực hiện, Test case, Phân loại lỗi) và **Trao đổi** (Phản hồi theo ngữ cảnh, Rà soát bình luận). Soạn JQL, Bàn giao và Release notes đã có mã nguồn nhưng đang ẩn khỏi menu.
 
 **Đọc log ứng dụng** cho phép dán đoạn log và nhập bối cảnh. Công cụ che các mẫu dữ liệu nhạy cảm ngay khi dán, kiểm tra lại trước khi gửi và giữ số dòng trong phần xem trước. Kết quả gồm dấu hiệu quan sát được, giả thuyết, kiểm tra tiếp theo và thông tin còn thiếu. Bấm số dòng để đối chiếu đoạn log đã che. Có thể sao chép bản phân tích. Cần duyệt payload trước khi gửi vì dữ liệu nhạy cảm ngoài các mẫu nhận diện vẫn có thể còn trong log.
 
@@ -276,6 +280,15 @@ Màn **Weekly Planning** dùng kế hoạch Capacity và catalog ticket đang l�
 Quy tắc mốc thời gian: trong tuần hiện tại, giờ đã phân bổ, thiếu giờ và trạng thái quá hạn chỉ tính từ hôm nay; tuần tương lai tính từ thứ Hai, tuần đã qua hiển thị như lúc đó. Vì vậy phân bổ ở ngày đã qua không che phần remaining còn thiếu, và bản xem trước gợi ý dùng cùng quy tắc. Ô **Giờ trống** cộng khoảng trống của từng người theo ngày nên không bị người quá tải bù trừ. **Xếp việc** chỉ cho chọn ngày từ hôm nay, trong khoảng bắt đầu/hạn của ticket và là ngày làm việc của người đó. Khi tài khoản chưa khớp thành viên roster, số mục cần quyết định hiện `–` thay vì `0`.
 
 **Chuẩn bị tuần (chế độ Của tôi):** danh sách các ticket đang mở được giao cho bạn (không tính ticket cha và ticket đã Done), xếp bằng luật cố định, không cần nhà cung cấp AI: quá hạn, đến hạn trong tuần, còn giờ chưa lên kế hoạch, rồi chưa có estimate; đồng hạng theo hạn rồi mã ticket. Mỗi ticket ghi rõ lý do và số giờ còn thiếu. Remaining của Jira được dùng nguyên trạng, giờ đã ghi không bị trừ; phân bổ tính từ mốc lập kế hoạch như phần thiếu giờ và gợi ý lịch. Khi thiếu kế hoạch, catalog, catalog hỏng hoặc tài khoản chưa khớp roster, danh sách hiện thông báo riêng thay vì rỗng; thời điểm, nguồn catalog và cảnh báo giới hạn hiện ngay trên danh sách. Tick ticket trong danh sách rồi bấm **Xem trước** để xem lịch đề xuất; chỉ khi bấm áp dụng thì kế hoạch cục bộ mới được lưu. Hàng đợi chủ động không dùng AI: sau khi đánh giá trên catalog thật (4–5 trên top 5 ticket hữu ích), phần AI giải thích đã được quyết định không thực hiện.
+
+## Kiểm tra mã nguồn
+
+```bash
+./node_modules/.bin/tsc --noEmit
+node --test tests/*.test.ts tests/*.test.mjs
+```
+
+Kiểm tra giao diện dùng API giả lập, không chạm Jira thật. Cài Chromium một lần bằng `npx playwright-core install chromium`, chạy `./node_modules/.bin/vite --host 127.0.0.1 --port 4318`, rồi `node tests/ticket-ui.mjs` và `node tests/capacity-ui.mjs`.
 
 ## Kích thước bundle
 

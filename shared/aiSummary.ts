@@ -3,7 +3,7 @@ import type { Comment } from './tickets.ts';
 import { isGroundedInSources } from './aiGrounding.ts';
 export type SummarySource = { id: string; content: string; date?: string };
 export function summarySources(issue: { key: string; title: string; status: string; description?: unknown }, comments: Comment[]): SummarySource[] {
-  return [{ id: 'ticket', content: `${issue.key}: ${issue.title}\nCurrent status: ${issue.status}\n${text(issue.description)}` }, ...comments.filter(c => !c.visibility).map(c => ({ id: `comment-${c.id}`, content: text(c.body), date: c.created }))];
+  return [{ id: 'ticket', content: `${issue.key}: ${issue.title}\nCurrent status: ${issue.status}\n${text(issue.description)}` }, ...comments.filter(c => !c.visibility).map(c => ({ id: `comment-${c.id}`, content: text(c.body), date: c.created })).filter(source => source.content.trim())];
 }
 export const summaryInstruction = 'Return JSON only: {currentState: entries, timeline: entries, decisions: entries, blockers: entries, nextActions: entries, unknowns: string[]}. Each entry is {text:string, sources:string[], date?:string}. Every entry must reference supplied source IDs. Timeline dates must exactly match a supplied source date; never infer transitions or events from updated timestamps. Distinguish statements from confirmed facts, preserve uncertainty. Never invent evidence. Missing information belongs in unknowns.';
 export function validateSummary(output: string, input: string): boolean {

@@ -91,12 +91,18 @@ export const overlaps = (a: Log, b: Log) =>
   a.id !== b.id && a.start < b.start + b.seconds * 1000 && b.start < a.start + a.seconds * 1000;
 export async function api<T>(route: string, payload: unknown = {}): Promise<T> {
   if (isExtension) return browserApi(route, payload) as Promise<T>;
-  const res = await fetch('/api/' + route, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const result = await res.json();
+  let res: Response, result: any;
+  try {
+    res = await fetch('/api/' + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    result = await res.json();
+  } catch {
+    // The local server stopped, or something else answered with a page instead of JSON.
+    throw new Problem(0, 'errors:localServer');
+  }
   if (!res.ok) throw new Problem(res.status, result.error || tr('errors:connection'));
   return result;
 }

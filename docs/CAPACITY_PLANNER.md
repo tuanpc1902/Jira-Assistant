@@ -118,7 +118,7 @@ Tham khảo API: [Jira issue properties](https://developer.atlassian.com/cloud/j
 - `src/browserJira.ts`, `server/index.ts`: route `capacity` và danh sách endpoint được phép của extension.
 - `src/locales/{vi,en}/capacity.json`: chuỗi giao diện.
 - `tests/capacity.test.ts`: kiểm tra nghiệp vụ và giao thức Jira bằng mock.
-- `tests/capacity-ui.mjs`: luồng trình duyệt dùng API mock, kéo chuyển, fit, persistence và chặn ghi tab cũ. Công cụ tùy chọn: cài `playwright-core` dưới `.local/tools`, cài browser Playwright tương ứng hoặc đặt `CAPACITY_BROWSER_PATH`. Chạy Vite dev trên cổng 4318 rồi `node tests/capacity-ui.mjs`.
+- `tests/capacity-ui.mjs`: luồng trình duyệt dùng API mock, kéo chuyển, fit, persistence và chặn ghi tab cũ. Cài Chromium một lần bằng `npx playwright-core install chromium` hoặc đặt `CAPACITY_BROWSER_PATH`. Chạy Vite dev trên cổng 4318 rồi `node tests/capacity-ui.mjs`.
 
 ## Kiểm tra và phát hành
 

@@ -1,0 +1,318 @@
+// Optional browser checks for the ticket modal and app-level failures. Every API request is mocked.
+// Run `npx playwright-core install chromium` once and start Vite on port 4318.
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+
+const browser = await chromium.launch({
+  executablePath: process.env.CAPACITY_BROWSER_PATH || chromium.executablePath(),
+  headless: true,
+});
+const user = { id: 'u1', name: 'Tester', site: 'example.atlassian.net', scope: 'test', method: 'token' };
+const text = (value) => ({ type: 'text', text: value });
+const paragraph = (value) => ({ type: 'paragraph', content: [text(value)] });
+const ticketIssue = (key) => ({
+  key, title: `[Shop] Checkout fails with coupon ${key}`, project: 'TEST', status: 'In progress',
+  category: 'indeterminate', kind: 'Bug', priority: 'High', updated: '2026-12-20',
+});
+const plainDescription = { type: 'doc', version: 1, content: [paragraph('Steps to reproduce the problem.')] };
+const richDescription = {
+  type: 'doc', version: 1, content: [
+    { type: 'taskList', content: [
+      { type: 'taskItem', attrs: { state: 'DONE' }, content: [text('Coupon is applied')] },
+      { type: 'taskItem', attrs: { state: 'TODO' }, content: [text('Gift card is applied')] },
+    ] },
+    { type: 'expand', attrs: { title: 'Server details' }, content: [paragraph('Hidden log line')] },
+    { type: 'paragraph', content: [{ type: 'status', attrs: { text: 'READY FOR QA' } }, { type: 'emoji', attrs: { shortName: ':tada:', text: '🎉' } }] },
+  ],
+};
+
+async function open({ language = 'en', theme = 'light', viewport = { width: 1366, height: 900 }, description = plainDescription, storage = {}, api = () => undefined } = {}) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript((entries) => {
+    for (const [key, value] of Object.entries(entries)) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+  }, { 'ja-language': language, 'ja-theme': theme, ...storage });
+  const calls = [];
+  await context.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.split('/api/')[1];
+    const body = route.request().postDataJSON() ?? {};
+    calls.push({ path, body });
+    const custom = await api(path, body, calls);
+    if (custom === 'abort') return route.abort();
+    if (custom) return route.fulfill(custom);
+    const issue = ticketIssue(body.key ?? 'TEST-1');
+    if (path === 'session') return route.fulfill({ json: user });
+    if (path === 'week') return route.fulfill({ json: [] });
+    if (path === 'issues') return route.fulfill({ json: { items: [ticketIssue('TEST-1'), ticketIssue('TEST-2')], more: false } });
+    if (path === 'detail') return route.fulfill({ json: { ...issue, assignee: 'Andrew', reporter: 'Paul', labels: [], components: [], created: '2026-12-01', description } });
+    if (path === 'ticket' && body.action === 'options') return route.fulfill({ json: {
+      fields: [
+        { id: 'summary', name: 'Summary', kind: 'string', required: true },
+        { id: 'description', name: 'Description', kind: 'json', required: false },
+      ],
+      values: { summary: issue.title, description: JSON.stringify(description) },
+      moves: [], comments: [], totalComments: 0, unavailable: [],
+    } });
+    return route.fulfill({ json: {} });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('http://127.0.0.1:4318');
+  return { context, page, calls, errors };
+}
+const goTo = (page, name) => page.locator('#dashboard-navigation button, #dashboard-navigation a').filter({ hasText: name }).first().click();
+async function openTicket(page, index = 0) {
+  if (!(await page.locator('.issue-detail-link').count())) await goTo(page, /^(Issues|Công việc)$/);
+  await page.locator('.issue-detail-link').nth(index).click();
+  await page.locator('.ticket-comment-form textarea').waitFor();
+}
+
+const checks = {
+  async 'an unsent comment survives closing the ticket and logging time, and stays on its own ticket'() {
+    const { context, page, errors } = await open();
+    await openTicket(page);
+    const comment = page.locator('.ticket-comment-form textarea').first();
+    await comment.fill('Half-written answer for the reporter');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await openTicket(page);
+    assert.equal(await comment.inputValue(), 'Half-written answer for the reporter');
+    await page.getByRole('dialog').getByRole('button', { name: 'Log work' }).click();
+    await page.locator('.ticket-comment-form').waitFor({ state: 'detached' });
+    await page.keyboard.press('Escape');
+    await openTicket(page, 1);
+    assert.equal(await comment.inputValue(), '', 'another ticket starts empty');
+    await page.keyboard.press('Escape');
+    await openTicket(page);
+    assert.equal(await comment.inputValue(), 'Half-written answer for the reporter');
+    await page.getByRole('dialog').getByRole('button', { name: 'Post comment' }).click();
+    await page.waitForFunction(() => document.querySelector('.ticket-comment-form textarea')?.value === '');
+    await page.keyboard.press('Escape');
+    await openTicket(page);
+    assert.equal(await comment.inputValue(), '', 'a posted comment is not offered again');
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'a saved change is not reported as failed when only the refresh fails'() {
+    let written = false;
+    const { context, page, calls } = await open({ api: (path, body) => {
+      if (path === 'ticket' && body.action === 'comment') { written = true; return { json: {} }; }
+      if (written && path === 'detail') return { status: 502, json: { error: 'Jira unavailable' } };
+    } });
+    await openTicket(page);
+    await page.locator('.ticket-comment-form textarea').first().fill('Done');
+    await page.getByRole('dialog').getByRole('button', { name: 'Post comment' }).click();
+    await page.locator('.toast').first().waitFor();
+    await page.waitForTimeout(400);
+    assert.equal(calls.filter(({ path, body }) => path === 'ticket' && body.action === 'comment').length, 1);
+    assert.equal(await page.locator('.toast--error, .toast-queued').count(), 0, 'no failure message for a saved comment');
+    assert.match(await page.locator('.ticket-refresh-failed').innerText(), /saved/i);
+    written = false;
+    await page.locator('.ticket-refresh-failed button').click();
+    await page.locator('.ticket-refresh-failed').waitFor({ state: 'detached' });
+    await context.close();
+  },
+  async 'selecting description text does not open the editor, a plain click does'() {
+    const { context, page } = await open();
+    await openTicket(page);
+    const content = page.locator('.ticket-inline-description .jira-content p');
+    const box = await content.boundingBox();
+    await page.mouse.move(box.x + 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 6 });
+    await page.mouse.up();
+    assert.equal(await page.locator('.ticket-inline-description textarea').count(), 0);
+    assert.ok((await page.evaluate(() => String(getSelection()))).length > 3);
+    await page.mouse.click(box.x + 300, box.y + box.height / 2);
+    await page.mouse.click(box.x + 20, box.y + box.height / 2);
+    await page.locator('.ticket-inline-description textarea').waitFor();
+    await context.close();
+  },
+  async 'checklists, expand titles, status and emoji are readable in a description'() {
+    for (const [language, theme, viewport] of [['en', 'light', { width: 1366, height: 900 }], ['vi', 'dark', { width: 430, height: 900 }]]) {
+      const { context, page } = await open({ language, theme, viewport, description: richDescription });
+      await openTicket(page);
+      const content = page.locator('.ticket-inline-description .jira-content');
+      assert.equal(await content.locator('input[type=checkbox]').count(), 2);
+      assert.equal(await content.locator('input[type=checkbox]:checked').count(), 1);
+      for (const part of ['Server details', 'READY FOR QA', '🎉']) assert.ok((await content.innerText()).includes(part), part);
+      await content.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `.local/shots/ticket-rich-${language}.png` });
+      await context.close();
+    }
+  },
+  async 'the ticket modal suggests one branch name and one commit message'() {
+    const { context, page } = await open();
+    await openTicket(page);
+    const branch = await page.locator('.ticket-git dd').first().innerText();
+    assert.equal(await page.getByRole('button', { name: 'Branch name' }).getAttribute('title'), branch.trim());
+    const commit = await page.locator('.ticket-git dd').last().innerText();
+    assert.equal(await page.getByRole('button', { name: 'Commit message' }).getAttribute('title'), commit.trim());
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Coding prompt' }).click();
+    await page.locator('.ticket-copy-button[data-copy-state="copied"]').waitFor();
+    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    assert.ok(prompt.includes('Steps to reproduce the problem.') && prompt.includes(branch.trim()));
+    await context.close();
+  },
+  async 'a screen that fails to load keeps the app usable'() {
+    for (const [language, theme, width] of [['en', 'light', 1366], ['vi', 'dark', 430]]) {
+      const { context, page } = await open({ language, theme, viewport: { width: 1366, height: 900 } });
+      await context.route('**/src/Report.tsx*', (route) => route.abort());
+      await goTo(page, /^(Reports?|Báo cáo)$/);
+      await page.locator('.app-error').waitFor();
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({ path: `.local/shots/app-error-${language}.png` });
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await goTo(page, /^(Issues|Công việc)$/);
+      await page.locator('.issue-detail-link').first().waitFor();
+      assert.equal(await page.locator('.app-error').count(), 0, 'the error stays on its own screen');
+      await context.close();
+    }
+  },
+  async 'assistant tools are grouped by the job they help with'() {
+    for (const [language, theme, width, groups] of [
+      ['en', 'light', 1366, { Technical: 2, Ticket: 5, Communication: 2 }],
+      ['vi', 'dark', 430, { 'Kỹ thuật': 2, Ticket: 5, 'Trao đổi': 2 }],
+    ]) {
+      const { context, page, errors } = await open({ language, theme });
+      await goTo(page, /^(AI Assistant|Trợ lý AI)$/);
+      await page.locator('.assistant-menu').waitFor();
+      await page.setViewportSize({ width, height: 900 });
+      for (const [name, count] of Object.entries(groups))
+        assert.equal(await page.getByRole('group', { name, exact: true }).getByRole('button').count(), count, name);
+      const pressed = page.locator('.assistant-menu button[aria-pressed=true]');
+      assert.equal(await pressed.innerText(), 'Flag / Config', 'the first tool is unchanged');
+      const last = page.locator('.assistant-menu button').last();
+      await last.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await pressed.count(), 1);
+      assert.equal(await last.getAttribute('aria-pressed'), 'true');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({ path: `.local/shots/assistant-menu-${language}.png` });
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  },
+  async 'a ticket summary is sent only after approval and shows its sources'() {
+    const created = '2026-12-20T10:00:00.000+0000';
+    const comments = [
+      { id: '11', author: 'Paul', created, body: { type: 'doc', version: 1, content: [paragraph('Coupon SAVE10 is rejected at checkout.')] } },
+      { id: '12', author: 'Paul', created, body: { type: 'doc', version: 1, content: [{ type: 'mediaSingle', content: [{ type: 'media', attrs: { id: 'a', type: 'file' } }] }] } },
+    ];
+    const summary = {
+      currentState: [{ text: 'Coupon SAVE10 is rejected.', sources: ['comment-11'] }],
+      timeline: [{ text: 'The rejection was reported.', sources: ['comment-11'], date: created }],
+      decisions: [], blockers: [], nextActions: [], unknowns: ['Affected browsers'],
+    };
+    const { context, page, calls, errors } = await open({ api: (path, body) => {
+      if (path === 'ticket' && body.action === 'comments') return { json: { comments, total: 2, startAt: 0 } };
+      if (path === 'ai-provider/status') return { json: [{ id: 'gemini', configured: true, model: 'gemini-2.5-flash' }] };
+      if (path === 'ai-provider/text-workspace') return { json: { text: JSON.stringify(summary) } };
+    } });
+    await goTo(page, /^AI Assistant$/);
+    await page.getByRole('button', { name: 'Summary and timeline', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Ticket', exact: true }).fill('test-1');
+    await page.getByRole('button', { name: 'Load selected ticket and recent comments' }).click();
+    await page.getByRole('group', { name: /comment-11/ }).waitFor();
+    await page.getByRole('button', { name: 'Preview request' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').selectOption('gemini');
+    await dialog.getByRole('button', { name: 'Preview request' }).click();
+    const sent = () => calls.filter(({ path }) => path === 'ai-provider/text-workspace');
+    assert.equal(sent().length, 0, 'nothing is sent before approval');
+    await dialog.getByRole('button', { name: 'Allow sending' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(sent().length, 1);
+    assert.equal(sent()[0].body.task, 'summary');
+    const result = page.locator('.assistant-result:visible');
+    assert.equal(await result.locator('textarea').first().inputValue(), 'Coupon SAVE10 is rejected.');
+    await page.screenshot({ path: '.local/shots/assistant-summary.png', fullPage: true });
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'test cases are drafted from requirements and show uncovered criteria'() {
+    const draft = {
+      cases: [{ id: 'TC1', source: 'AC1', priority: 'P1', preconditions: 'Cart has one item', steps: 'Apply SAVE10', expected: 'Total drops by 10%', category: 'happy' }],
+      assumptions: [], questions: ['Can coupons be combined?'],
+    };
+    const { context, page, calls, errors } = await open({ language: 'vi', theme: 'dark', api: (path) => {
+      if (path === 'ai-provider/status') return { json: [{ id: 'gemini', configured: true, model: 'gemini-2.5-flash' }] };
+      if (path === 'ai-provider/text-workspace') return { json: { text: JSON.stringify(draft) } };
+    } });
+    await goTo(page, /^Trợ lý AI$/);
+    await page.setViewportSize({ width: 430, height: 900 });
+    await page.getByRole('group', { name: 'Ticket', exact: true }).getByRole('button', { name: /Test case/i }).click();
+    await page.locator('.ai-workspace-form:visible textarea').first().fill('AC1 Coupon lowers the total\nAC2 Expired coupon is rejected');
+    await page.getByRole('button', { name: 'Xem trước và tạo' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').selectOption('gemini');
+    await dialog.locator('.assistant-ai-dialog > button').click();
+    const sent = () => calls.filter(({ path }) => path === 'ai-provider/text-workspace');
+    assert.equal(sent().length, 0, 'nothing is sent before approval');
+    await dialog.locator('.ai-provider-confirm .button-primary').click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(sent()[0].body.task, 'tests');
+    const result = page.locator('.assistant-result:visible');
+    assert.match(await result.innerText(), /: AC2/, 'AC2 has no test case yet');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: '.local/shots/assistant-tests.png', fullPage: true });
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'damaged CSV data does not stop the app from opening'() {
+    const { context, page, errors } = await open({
+      storage: { 'ja-csv-active': 'yes', 'ja-csv-issues-v1': '{broken' },
+      api: (path) => path === 'session' ? { json: null } : undefined,
+    });
+    await page.locator('#dashboard-navigation').waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'a stopped local server is explained in the chosen language'() {
+    let down = false;
+    const { context, page } = await open({ language: 'vi', api: () => down ? 'abort' : undefined });
+    await page.locator('#dashboard-navigation').waitFor();
+    await page.waitForTimeout(500);
+    down = true;
+    await page.getByRole('button', { name: 'Đồng bộ Jira' }).click();
+    const warning = page.locator('.dashboard-main > .warning').first();
+    await warning.waitFor();
+    assert.doesNotMatch(await warning.innerText(), /Failed to fetch/);
+    await context.close();
+  },
+  async 'an ended Jira session offers a page reload instead of a retry that cannot work'() {
+    let ended = false;
+    const { context, page } = await open({ api: (path) => ended && path !== 'session'
+      ? { status: 409, json: { error: 'errors:changedSession' } } : undefined });
+    await page.locator('#dashboard-navigation').waitFor();
+    await page.waitForTimeout(500);
+    ended = true;
+    await page.getByRole('button', { name: /sync/i }).first().click();
+    const reload = page.locator('.dashboard-main > .warning').first().getByRole('button', { name: 'Reload page' });
+    await reload.waitFor();
+    ended = false;
+    await Promise.all([page.waitForEvent('load'), reload.click()]);
+    await page.locator('#dashboard-navigation').waitFor();
+    await context.close();
+  },
+};
+
+const only = process.argv[2];
+let failed = 0;
+try {
+  for (const [name, run] of Object.entries(checks)) {
+    if (only && !name.includes(only)) continue;
+    try {
+      await run();
+      console.log(`PASS  ${name}`);
+    } catch (error) {
+      failed++;
+      console.log(`FAIL  ${name}\n      ${String(error.message).split('\n').slice(0, 4).join('\n      ')}`);
+    }
+  }
+} finally {
+  await browser.close();
+}
+process.exitCode = failed ? 1 : 0;

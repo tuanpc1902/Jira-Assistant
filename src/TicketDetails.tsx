@@ -79,6 +79,14 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed, on
           )
         ) : (
           <>
+            {session.outdated && (
+              <div className="warning ticket-refresh-failed" role="alert">
+                <span>{tr("ticket:savedNotRefreshed")}</span>{" "}
+                <button type="button" disabled={busy} onClick={session.reload}>
+                  {tr("common:reload")}
+                </button>
+              </div>
+            )}
             <header className="ticket-detail-header">
               <div className="ticket-detail-context">
                 <select
@@ -123,7 +131,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed, on
               ) : (
                 <h1>{data.title}</h1>
               )}
-              <TicketCopyActions ticket={data} site={user.site} />
+              <TicketCopyActions ticket={data} site={user.site} comments={options.totalComments} />
             </header>
             {options.unavailable.includes("moves") && <p className="warn">{tr("ticket:unavailable")}</p>}
             {showTransition && transition.move && (

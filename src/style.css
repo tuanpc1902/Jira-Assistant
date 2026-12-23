@@ -2290,6 +2290,17 @@ dialog:has(.ticket-detail-layout) .modalhead h2 {
 .jira-content th, .jira-content td { min-width: 90px; padding: 7px 9px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
 .jira-content a { color: var(--link); overflow-wrap: anywhere; }
 .jira-mention { padding: 1px 5px; border-radius: 5px; background: var(--accent-soft); }
+.jira-status { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; font-size: 0.85em; font-weight: 600; }
+.jira-media { margin-right: 8px; color: var(--text-muted); font-style: italic; }
+.jira-content .jira-expand { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid var(--border); }
+.jira-content .jira-expand > strong { display: block; margin-bottom: 6px; }
+.jira-content .jira-tasks { padding-left: 0; list-style: none; }
+.jira-content .jira-tasks .jira-tasks { padding-left: 24px; }
+.jira-content .jira-tasks > li { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+.jira-content .jira-tasks input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 3px 0 0; }
+.app-error { display: grid; justify-items: start; gap: 12px; max-width: 640px; padding: 24px; }
+.app-error h2, .app-error p { margin: 0; }
+.app-error pre { max-width: 100%; margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 dialog:has(.detail-nav) { width: min(1000px, calc(var(--ui-viewport-width, 100vw) - 32px)); }
 dialog:has(.detail-nav) .modal-content { flex: 1 1 auto; min-height: 0; overflow-x: hidden; }
 .detail-nav { display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); overflow-x: auto; }

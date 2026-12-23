@@ -39,7 +39,7 @@
   "screen6Note": "Resetting the layout does not delete worklog drafts or Capacity plans.",
   "screen7Step1": "In Flag / Config, choose Feature flag or Configuration beside Jira ticket; Feature flag is the default. Search by issue key or title, or clear the field to see recently assigned work.",
   "screen7Step2": "Set default environments, procedure, and Dev Team scope mappings. Open Optional adjustments for overrides. Reopen or delete saved proposals in History.",
-  "screen7Step3": "In Review Comment, enter a draft and run the check. Apply formatting to update the draft. Use Bug Triage to review suggested causes.",
+  "screen7Step3": "In Review Comment, enter a draft and run the check. Apply formatting to update the draft. Use Bug Triage to review suggested causes. Summary and timeline and Test cases draft with AI only after you approve the request.",
   "screen7Note": "Local rules produce suggestions. Check them against the issue and your team’s requirements before use.",
   "screen8Step1": "Choose the review date and team JQL, then load recently updated issues.",
   "screen8Step2": "Review Completed, Planned today, and Needs attention. Open an issue for details.",

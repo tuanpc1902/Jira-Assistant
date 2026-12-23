@@ -1,6 +1,6 @@
 import { ApplicationLogWorkspace } from './ApplicationLogWorkspace';
 import { TicketWorkWorkspace } from './TicketWorkWorkspace';
-import { isTicketAiTask, ticketAiTasks } from '../shared/aiTicketWork';
+import { isTicketAiTask } from '../shared/aiTicketWork';
 import { SummaryWorkspace } from './SummaryWorkspace';
 import { AiTextWorkspace } from './AiTextWorkspace';
 import { assistantTextTasks } from '../shared/aiTextWorkspace';
@@ -333,21 +333,39 @@ function ConfigGenerator({ user, issues }: { user: User | null; issues: Issue[] 
   );
 }
 
+type AssistantTool = 'config' | 'comment' | 'triage' | 'application-log' | typeof assistantTextTasks[number];
+// The menu, by the job each tool helps with. Tools that are not listed (jql, handoff,
+// release) are built but hidden on purpose.
+const toolGroups: { id: string; tools: AssistantTool[] }[] = [
+  { id: 'technical', tools: ['config', 'application-log'] },
+  { id: 'ticket', tools: ['summary', 'ticket-analysis', 'ticket-plan', 'tests', 'triage'] },
+  { id: 'communication', tools: ['ticket-reply', 'comment'] },
+];
+const toolLabels: Partial<Record<AssistantTool, string>> = {
+  config: 'assistant:configTitle', comment: 'assistant:commentTitle', triage: 'triage:title',
+};
+
 export function AssistantReview({ user, issues }: { user: User | null; issues: Issue[] }) {
   const draftId = useId();
   const commentEditor = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<'config' | 'comment' | 'triage' | 'application-log' | typeof assistantTextTasks[number]>('config');
+  const menuId = useId();
+  const [mode, setMode] = useState<AssistantTool>('config');
   const [draft, setDraft] = useState('');
   return (
     <section className="workspace-card assistant-review">
       <h1>{tr('assistant:title')}</h1>
       <p className="muted">{tr('assistant:localOnly')}</p>
-      <div className="assistant-controls">
-        <button type="button" aria-pressed={mode === 'config'} onClick={() => setMode('config')}>{tr('assistant:configTitle')}</button>
-        <button type="button" aria-pressed={mode === 'comment'} onClick={() => setMode('comment')}>{tr('assistant:commentTitle')}</button>
-        <button type="button" aria-pressed={mode === 'triage'} onClick={() => setMode('triage')}>{tr('triage:title')}</button>
-        <button type="button" aria-pressed={mode === 'application-log'} onClick={() => setMode('application-log')}>{tr('assistant:task_application-log')}</button>
-        {ticketAiTasks.map(task => <button key={task} type="button" aria-pressed={mode === task} onClick={() => setMode(task)}>{tr(`assistant:task_${task}`)}</button>)}
+      <div className="assistant-menu">
+        {toolGroups.map(({ id, tools }) => (
+          <div key={id} role="group" aria-labelledby={`${menuId}-${id}`}>
+            <span id={`${menuId}-${id}`} className="assistant-menu-label">{tr(`assistant:group_${id}`)}</span>
+            <div className="assistant-controls">
+              {tools.map((tool) => (
+                <button key={tool} type="button" aria-pressed={mode === tool} onClick={() => setMode(tool)}>{tr(toolLabels[tool] ?? `assistant:task_${tool}`)}</button>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
       {assistantTextTasks.map((task) => <div key={`${task}:${user?.site || 'offline'}:${user?.id || 'local'}`} hidden={mode !== task}>{task === 'summary' ? <SummaryWorkspace user={user} /> : isTicketAiTask(task) ? <TicketWorkWorkspace task={task} user={user} issues={issues} active={mode === task} /> : <AiTextWorkspace task={task} />}</div>)}
       {mode === 'application-log' && <ApplicationLogWorkspace key={user?.scope ?? 'offline'} />}

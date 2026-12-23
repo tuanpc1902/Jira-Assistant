@@ -155,5 +155,8 @@
   "task_day-prep": "Soạn ưu tiên hôm nay bằng AI",
   "task_deadline-review": "Giải thích rủi ro bằng AI",
   "task_day-update": "Soạn cập nhật bằng AI",
-  "task_application-log": "Đọc log ứng dụng"
+  "task_application-log": "Đọc log ứng dụng",
+  "group_technical": "Kỹ thuật",
+  "group_ticket": "Ticket",
+  "group_communication": "Trao đổi"
 }

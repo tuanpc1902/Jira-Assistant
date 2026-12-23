@@ -8,6 +8,18 @@ test('branch name uses the ticket type, key and a readable slug', () => {
   assert.equal(gitBranchName({ key: 'APP-9', title: 'Add export' }), 'feature/APP-9-add-export');
 });
 
+test('localized and renamed bug types also use bugfix/, lookalike names do not', () => {
+  for (const kind of ['bug', 'Defect', 'Lỗi', 'Lỗi'.normalize('NFD'), 'Production Bug', 'Sub-bug'])
+    assert.equal(gitBranchName({ key: 'APP-1', title: 'x', kind }), 'bugfix/APP-1-x', kind);
+  for (const kind of ['Debug task', 'Task', ''])
+    assert.equal(gitBranchName({ key: 'APP-1', title: 'x', kind }), 'feature/APP-1-x', kind);
+});
+
+test('punctuation-only and accented titles keep a plain ASCII slug', () => {
+  assert.equal(gitBranchName({ key: 'APP-11', title: '!!! ???', kind: 'Task' }), 'feature/APP-11');
+  assert.equal(gitBranchName({ key: 'APP-9', title: 'API: v2 /users (beta)!  ', kind: 'Task' }), 'feature/APP-9-api-v2-users-beta');
+});
+
 test('Vietnamese titles lose diacritics and the d-bar', () => {
   assert.equal(gitSlug('Sửa lỗi đăng nhập không được'), 'sua-loi-dang-nhap-khong-duoc');
   assert.equal(gitSlug('  Đơn hàng!! (mới) '), 'don-hang-moi');

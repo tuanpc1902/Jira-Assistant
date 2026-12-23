@@ -1,5 +1,5 @@
-// Optional browser checks: install playwright-core under .local/tools and start Vite on port 4318.
-import { chromium } from '../.local/tools/node_modules/playwright-core/index.mjs';
+// Optional browser checks: run `npx playwright-core install chromium` once and start Vite on port 4318.
+import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 const browser = await chromium.launch({
   executablePath:
@@ -67,10 +67,10 @@ try {
           more: false,
           warnings: [],
         };
-      else {
+      else if (b.action === 'sync') {
         writes.push(b);
         body = b.value;
-      }
+      } else body = null; // Dev Team lookup: this fixture has no such field.
     }
     await route.fulfill({ json: body });
   });
@@ -79,10 +79,11 @@ try {
   page.setDefaultTimeout(6000);
   await page.goto('http://127.0.0.1:4318');
   await page
-    .getByRole('button', { name: 'Capacity planner', exact: true })
+    .getByRole('button', { name: 'Capacity Plan', exact: true })
     .click();
   await page
-    .getByRole('button', { name: 'Reload from Jira', exact: true })
+    .getByRole('button', { name: 'Load Jira scope', exact: true })
+    .first()
     .click();
   await page.locator('.cp-person').first().waitFor();
   await page.getByLabel('Week starting', { exact: true }).fill('2026-12-14');
@@ -182,7 +183,7 @@ try {
     .first()
     .click();
   dialog = page.getByRole('dialog').last();
-  await dialog.getByLabel('Group', { exact: true }).fill('Partner Service');
+  await dialog.getByLabel('Team', { exact: true }).fill('Partner Service');
   await dialog.getByLabel('From', { exact: true }).fill('2026-12-15');
   await dialog.getByLabel('To', { exact: true }).fill('2026-12-15');
   await dialog
@@ -212,8 +213,9 @@ try {
   }
   await page.reload();
   await page
-    .getByRole('button', { name: 'Capacity planner', exact: true })
+    .getByRole('button', { name: 'Capacity Plan', exact: true })
     .click();
+  await page.locator('.cp-person').first().waitFor();
   assert.equal(await page.locator('.cp-person').count(), 2);
   assert.match(
     await page.locator('.cp-person').first().innerText(),

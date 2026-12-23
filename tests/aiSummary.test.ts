@@ -1,3 +1,4 @@
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { exportSummaryMarkdown, fitSummarySources, parseSummaryDraft, parseSummarySources, summarySources, validateSummary } from '../shared/aiSummary.ts';
 const sources = summarySources({key:'A-1',title:'Title',status:'Open'}, [{id:'1',author:'A',created:'2026-12-21',body:'hello'}, {id:'2',author:'B',created:'2026-12-20',body:'secret',visibility:{type:'group',value:'private'}}]);
@@ -24,3 +25,9 @@ assert.ok(validDraft);
 const markdown = exportSummaryMarkdown(validDraft,{currentState:'State',timeline:'Timeline',decisions:'Decisions',blockers:'Blockers',nextActions:'Next',unknowns:'Unknown'});
 assert.ok(markdown.includes('\\<script\\>'));
 assert.ok(markdown.includes('[ticket]'));
+test('a comment without text does not block the other sources', () => {
+  const image = { type: 'doc', content: [{ type: 'mediaSingle', content: [{ type: 'media', attrs: { id: 'a' } }] }] };
+  const loaded = summarySources({ key: 'A-1', title: 'Title', status: 'Open' }, [{ id: '1', author: 'A', created: '2026-12-21', body: image }, { id: '2', author: 'B', created: '2026-12-20', body: 'hello' }]);
+  assert.deepEqual(loaded.map(source => source.id), ['ticket', 'comment-2']);
+  assert.ok(parseSummarySources(JSON.stringify(loaded)));
+});

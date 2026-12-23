@@ -4,12 +4,12 @@ import type { CommentPage, Field, Options } from "../shared/tickets";
 import { type Issue, type User, api, errorText } from "./model";
 import { bugRootCauseField, causeFromJiraOption, containsFsLink, fsLink, fsRequired, type CauseKey } from "./bugTriage";
 import { fsComment } from "./BugTriagePanel";
+import { keepCommentDraft, readCommentDraft, type CommentVisibility } from "./commentDrafts";
 import { initial } from "./ticketFields";
 import type { Detail } from "./ticketTypes";
 import { type FieldUpdate, type TicketWriteAction, moveBlocked, movesImmediately, ticketWriteValues } from "./ticketWrite";
 
 type Loaded = { info: Detail; options: Options };
-export type CommentVisibility = "" | "group" | "role";
 
 /**
  * Everything the ticket detail modal knows and can do: loaded Jira data, the three
@@ -31,6 +31,8 @@ export function useTicketSession({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingComments, setLoadingComments] = useState(false);
+  /** Jira accepted the last change but the ticket could not be read again, so the view is outdated. */
+  const [outdated, setOutdated] = useState(false);
   const saving = useRef(false);
   const payload = { scope: user?.scope, key: ticket };
 
@@ -40,9 +42,13 @@ export function useTicketSession({
   const [fsReference, setFsReference] = useState("");
   const [confirmedFsLink, setConfirmedFsLink] = useState("");
 
-  const [body, setBody] = useState("");
-  const [visibilityType, setVisibilityType] = useState<CommentVisibility>("");
-  const [visibilityValue, setVisibilityValue] = useState("");
+  const [savedDraft] = useState(() => readCommentDraft(user, ticket));
+  const [body, setBody] = useState(savedDraft.body);
+  const [visibilityType, setVisibilityType] = useState<CommentVisibility>(savedDraft.visibilityType);
+  const [visibilityValue, setVisibilityValue] = useState(savedDraft.visibilityValue);
+  useEffect(() => {
+    keepCommentDraft(user, ticket, { body, visibilityType, visibilityValue });
+  }, [user, ticket, body, visibilityType, visibilityValue]);
 
   function fail(message: string) {
     setError(message);
@@ -59,9 +65,15 @@ export function useTicketSession({
     setData(value.info);
     setOptions(value.options);
   }
+  async function refreshAfterWrite() {
+    const loaded = await load();
+    show(loaded);
+    setOutdated(false);
+    changed(loaded.info);
+  }
   function reload() {
     fail("");
-    load().then(show).catch((reason) => fail(errorText(reason)));
+    (outdated ? refreshAfterWrite() : load().then(show)).catch((reason) => fail(errorText(reason)));
   }
   useEffect(() => {
     let cancelled = false;
@@ -155,9 +167,8 @@ export function useTicketSession({
         setVisibilityValue("");
       }
       if (action === "move") resetMove();
-      const loaded = await load();
-      show(loaded);
-      changed(loaded.info);
+      // The write is done: a failed refresh must not look like a failed write, or it gets sent twice.
+      await refreshAfterWrite().catch(() => setOutdated(true));
       return true;
     } catch (reason) {
       fail(errorText(reason));
@@ -196,6 +207,7 @@ export function useTicketSession({
     ready,
     error,
     busy,
+    outdated,
     reload,
     saveField: (field: Field, value: string) => save("fields", { field, value }),
     original: (field: Field) => initial(field, options?.values[field.id]),

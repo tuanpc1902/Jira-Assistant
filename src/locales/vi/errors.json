@@ -60,5 +60,9 @@
   "transition": "Hãy chuyển trạng thái này trực tiếp trong Jira.",
   "modified": "Trường đã thay đổi. Hãy mở lại ticket.",
   "field": "Không được sửa trường này.",
-  "jiraProduct": "Không tìm thấy API hồ sơ Jira trên site này. Kiểm tra Jira nằm trên site nào và tài khoản có quyền truy cập Jira ở đó."
+  "jiraProduct": "Không tìm thấy API hồ sơ Jira trên site này. Kiểm tra Jira nằm trên site nào và tài khoản có quyền truy cập Jira ở đó.",
+  "localServer": "Không nhận được phản hồi từ ứng dụng trên máy. Kiểm tra Jira Assistant còn đang chạy, rồi đồng bộ lại trước khi gửi thêm.",
+  "screenTitle": "Không mở được phần này",
+  "screenHelp": "Tải lại trang để thử lại, hoặc chọn mục khác trong menu. Bản nháp giờ làm và kế hoạch đã lưu vẫn còn trên thiết bị.",
+  "screenDetails": "Chi tiết kỹ thuật"
 }

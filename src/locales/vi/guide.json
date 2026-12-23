@@ -39,7 +39,7 @@
   "screen6Note": "Đặt lại bố cục không xóa nháp worklog hoặc kế hoạch Capacity.",
   "screen7Step1": "Trong Flag / Config, chọn Feature Flag hoặc Cấu hình cạnh ô Jira ticket; mặc định là Feature Flag. Tìm ticket theo mã hoặc tiêu đề, hoặc xóa ô tìm kiếm để xem các việc gần đây đang được giao cho bạn.",
   "screen7Step2": "Dùng Cài đặt mặc định để đặt môi trường, procedure và ánh xạ Dev Team sang scope. Mở Điều chỉnh tùy chọn khi cần ghi đè. Có thể mở lại hoặc xóa đề xuất trong Lịch sử.",
-  "screen7Step3": "Trong Rà soát bình luận, nhập bản nháp rồi bấm rà soát. Áp dụng định dạng để sửa bản nháp. Dùng Phân loại lỗi để xem gợi ý nguyên nhân.",
+  "screen7Step3": "Trong Rà soát bình luận, nhập bản nháp rồi bấm rà soát. Áp dụng định dạng để sửa bản nháp. Dùng Phân loại lỗi để xem gợi ý nguyên nhân. Tóm tắt và timeline, Test case chỉ soạn bằng AI sau khi bạn xác nhận gửi.",
   "screen7Note": "Đề xuất dựa trên quy tắc cục bộ. Đối chiếu với ticket và yêu cầu của team trước khi dùng.",
   "screen8Step1": "Chọn ngày review và JQL của team, rồi tải danh sách ticket cập nhật gần đây.",
   "screen8Step2": "Xem các nhóm Đã hoàn thành, Dự kiến hôm nay và Cần chú ý; mở ticket để kiểm tra chi tiết.",

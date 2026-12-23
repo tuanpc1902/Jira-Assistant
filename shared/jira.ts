@@ -193,25 +193,34 @@ export async function detail(s: JiraConnection, key: string, includeDevTeam = fa
     ...(includeDevTeam ? { devTeams: [...new Set(devTeams)] } : {}),
   };
 }
+// Containers whose children are blocks: each child reads as its own line.
+const lineContainers = new Set([
+  'doc', 'bulletList', 'orderedList', 'listItem', 'table', 'tableCell', 'tableHeader', 'taskList', 'decisionList',
+  'panel', 'blockquote', 'expand', 'nestedExpand', 'layoutSection', 'layoutColumn',
+]);
+export function dateNodeText(node: any) {
+  const date = new Date(Number(node.attrs?.timestamp));
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : '';
+}
+/** Readable text of a Jira document (ADF). The only converter: AI sources, worklog notes and triage share it. */
 export function text(node: any): string {
   if (!node) return '';
   if (typeof node === 'string') return node;
-  if (node.type === 'hardBreak') return '\n';
-  if (node.type === 'mention') return node.attrs?.text || '';
-  if (node.type === 'inlineCard') return node.attrs?.url || '';
-  return (
-    node.text ??
-    node.content
-      ?.map(text)
-      .join(
-        node.type === 'tableRow'
-          ? ' | '
-          : ['doc', 'bulletList', 'orderedList', 'listItem', 'table'].includes(node.type)
-            ? '\n'
-            : '',
-      ) ??
-    ''
-  );
+  switch (node.type) {
+    case 'hardBreak': return '\n';
+    case 'mention':
+    case 'status': return node.attrs?.text || '';
+    case 'emoji': return node.attrs?.text || node.attrs?.shortName || '';
+    case 'date': return dateNodeText(node);
+    case 'inlineCard':
+    case 'blockCard':
+    case 'embedCard': return node.attrs?.url || '';
+  }
+  const body = node.text ?? node.content?.map(text)
+    .join(node.type === 'tableRow' ? ' | ' : lineContainers.has(node.type) ? '\n' : '') ?? '';
+  if (node.type === 'taskItem') return `[${node.attrs?.state === 'DONE' ? 'x' : ' '}] ${body}`;
+  if (node.attrs?.title && ['expand', 'nestedExpand'].includes(node.type)) return `${node.attrs.title}\n${body}`;
+  return body;
 }
 export function log(w: any, t: any) {
   return {

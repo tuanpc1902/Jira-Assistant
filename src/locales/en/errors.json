@@ -60,5 +60,9 @@
   "transition": "Complete this transition in Jira.",
   "modified": "The field changed. Reopen the issue.",
   "field": "You cannot edit this field.",
-  "jiraProduct": "Jira’s profile API was not found on this site. Check which site hosts Jira and whether your account has Jira access there."
+  "jiraProduct": "Jira’s profile API was not found on this site. Check which site hosts Jira and whether your account has Jira access there.",
+  "localServer": "No response from the app on this computer. Check that Jira Assistant is still running, then sync before sending again.",
+  "screenTitle": "This part could not be opened",
+  "screenHelp": "Reload the page to try again, or choose another item in the menu. Saved worklog drafts and plans are still on this device.",
+  "screenDetails": "Technical details"
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { TicketUserInput } from "./TicketUserInput";
 import type { ReactNode } from "react";
 import type { Field } from "../shared/tickets";
+import { dateNodeText } from "../shared/jira";
 import { tr } from "./i18n";
 import { day, clock } from "./model";
 
@@ -57,8 +58,34 @@ export function JiraContent({ value }: { value: unknown }) {
         tableRow: "tr",
         tableCell: "td",
         tableHeader: "th",
+        decisionList: "ul",
+        decisionItem: "li",
+        mediaSingle: "p",
+        mediaGroup: "p",
       } as Record<string, any>
     )[node.type];
+    if (node.type === "taskList") return <ul key={key} className="jira-tasks">{children}</ul>;
+    if (node.type === "taskItem") {
+      const done = node.attrs?.state === "DONE";
+      return (
+        <li key={key}>
+          <input type="checkbox" checked={done} disabled readOnly aria-label={tr(done ? "ticket:taskDone" : "ticket:taskOpen")} />
+          <span>{children}</span>
+        </li>
+      );
+    }
+    if (node.type === "expand" || node.type === "nestedExpand")
+      return (
+        <section key={key} className="jira-expand">
+          {node.attrs?.title && <strong>{node.attrs.title}</strong>}
+          {children}
+        </section>
+      );
+    if (node.type === "status") return <span key={key} className="jira-status">{node.attrs?.text || ""}</span>;
+    if (node.type === "emoji") return node.attrs?.text || node.attrs?.shortName || "";
+    if (node.type === "date") return dateNodeText(node);
+    if (node.type === "media" || node.type === "mediaInline")
+      return <span key={key} className="jira-media">{tr("ticket:attachmentInJira")}{node.attrs?.alt ? `: ${node.attrs.alt}` : ""}</span>;
     if (node.type === "hardBreak") return <br key={key} />;
     if (node.type === "rule") return <hr key={key} />;
     if (node.type === "mention")

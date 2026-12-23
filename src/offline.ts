@@ -10,7 +10,12 @@ export function setCsvMode(issues?: Issue[]) {
   localStorage.setItem(modeKey, issues ? 'yes' : 'no');
 }
 export function savedIssues(): Issue[] {
-  return JSON.parse(localStorage.getItem(csvKey) ?? '[]');
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(csvKey) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((issue) => issue && typeof issue.key === 'string' && typeof issue.title === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 export async function readCsv(file: File) {
   if (file.size > 10 * 1024 * 1024) throw Error(tr('csv:size'));

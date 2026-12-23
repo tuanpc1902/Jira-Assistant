@@ -226,6 +226,10 @@ export function TicketInlineField({
             onClick={(event) => {
               if (richDescription && (event.target as HTMLElement).closest("a"))
                 return;
+              // Selecting text to copy it is not a request to edit.
+              const selection = getSelection();
+              if (richDescription && selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode))
+                return;
               openEditor();
             }}
             onKeyDown={(event) => {

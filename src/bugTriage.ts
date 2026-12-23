@@ -1,5 +1,6 @@
 import { hasUncertainContext } from '../shared/bugEvidence.ts';
 import { bugRules as rules } from '../shared/bugClassificationRules.ts';
+import { text } from '../shared/jira.ts';
 
 const tentative = /\?|\b(?:maybe|possibly|suspect(?:ed)?|unconfirmed|not (?:yet |a )?confirmed|not a duplicate|no evidence|ruled out|co the|nghi ngo|chua xac nhan|khong phai)\b/;
 
@@ -14,15 +15,9 @@ function normalized(value: string) {
 
 type JiraText = { type?: string; text?: string; attrs?: { url?: string }; marks?: { type?: string; attrs?: { href?: string } }[]; content?: unknown[] };
 
+/** Text of a ticket description or comment, read with the same rules as every other Jira document. */
 export function ticketText(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (!value || typeof value !== 'object') return '';
-  const node = value as JiraText;
-  if (node.type === 'hardBreak') return '\n';
-  if (node.type === 'text') return node.text ?? '';
-  if (node.type === 'blockCard' || node.type === 'inlineCard') return node.attrs?.url ?? '';
-  const inline = ['paragraph', 'heading', 'codeBlock'].includes(node.type ?? '');
-  return Array.isArray(node.content) ? node.content.map(ticketText).join(inline ? '' : '\n') : '';
+  return typeof value === 'string' || (value && typeof value === 'object') ? text(value) : '';
 }
 
 export function analyzeBug(ticket: BugTicket, extra: string, answers: Partial<Record<CauseKey, TriageAnswer>> = {}) {

@@ -4,6 +4,7 @@ export type GitTicket = { key: string; title: string; kind?: string };
 const keyPattern = /^[A-Z][A-Z0-9_]*-\d+$/;
 const slugLimit = 50;
 const subjectLimit = 72;
+const bugKind = /(?<![\p{L}\p{N}])(?:bug|defect|lỗi)(?![\p{L}\p{N}])/iu;
 
 /** Drops leading `[Tag]` labels and a trailing `- Ref #KEY`, which only waste the length budget. */
 export function gitTitle(title: string) {
@@ -30,9 +31,13 @@ export function gitSlug(title: string, limit = slugLimit) {
   return (boundary >= limit / 2 ? cut.slice(0, boundary) : cut).replace(/-+$/, "");
 }
 
+export function isBugKind(kind = "") {
+  return bugKind.test(kind.normalize("NFC"));
+}
+
 export function gitBranchName(ticket: GitTicket) {
   if (!keyPattern.test(ticket.key)) return "";
-  const type = ticket.kind === "Bug" ? "bugfix" : "feature";
+  const type = isBugKind(ticket.kind) ? "bugfix" : "feature";
   const slug = gitSlug(ticket.title);
   return `${type}/${ticket.key}${slug ? "-" + slug : ""}`;
 }

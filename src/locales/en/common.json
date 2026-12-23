@@ -37,5 +37,6 @@
   "times": "times",
   "notificationsWaiting": "notifications waiting",
   "viewTimesheet": "View timesheet",
-  "copy": "Copy"
+  "copy": "Copy",
+  "reloadPage": "Reload page"
 }

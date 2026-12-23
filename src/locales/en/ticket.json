@@ -86,11 +86,9 @@
   "savedFilters": "Saved filters",
   "chooseSavedFilter": "Choose a filter",
   "runSavedFilter": "Run",
-  "assignee": "Assignee",
   "assigneeMe": "Me",
   "unassigned": "Unassigned",
   "anyAssignee": "Any",
-  "status": "Status",
   "issueType": "Issue type",
   "summaryContains": "Summary contains",
   "includeDone": "Include completed issues",
@@ -112,6 +110,8 @@
   "copyBranch": "Branch name",
   "copyCommit": "Commit message",
   "copyMarkdown": "Markdown link",
+  "copyPrompt": "Coding prompt",
+  "copyPromptHint": "Copy a task prompt for Claude Code or Codex with the ticket title, description and link. Comments are left out. Check for sensitive data before you paste it.",
   "gitTitle": "Git",
   "gitBranch": "Branch name",
   "gitCheckout": "Create branch",
@@ -168,5 +168,9 @@
   "board_new": "To do",
   "board_indeterminate": "In progress",
   "board_done": "Done",
-  "board_other": "Unknown status category"
+  "board_other": "Unknown status category",
+  "savedNotRefreshed": "Jira saved your change, but the ticket could not be reloaded. The details below may be outdated; do not send it again.",
+  "taskDone": "Done",
+  "taskOpen": "Not done",
+  "attachmentInJira": "Attachment, view in Jira"
 }

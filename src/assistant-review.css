@@ -15,6 +15,9 @@
   align-items: center;
   gap: 10px;
 }
+.assistant-menu { display: flex; flex-wrap: wrap; gap: 14px 28px; min-width: 0; }
+.assistant-menu > div { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.assistant-menu-label { color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .assistant-controls > button[aria-pressed='true'] {
   border-color: var(--accent-strong);
   background: var(--accent-soft);

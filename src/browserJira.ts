@@ -94,7 +94,8 @@ async function jiraRequest(
   const filters = method === 'GET' && (
     ['/status', '/issuetype', '/priority', '/label?maxResults=1000', '/filter/favourite?expand=jql'].includes(path) ||
     /^\/project\/search\?maxResults=100&startAt=\d+&orderBy=name$/.test(path) ||
-    /^\/user\/search\?query=[^&#?]*&maxResults=20$/.test(path)
+    /^\/user\/search\?query=[^&#?]*&maxResults=20$/.test(path) ||
+    /^\/user\/assignable\/search\?issueKey=[A-Z][A-Z0-9_]*-\d+&query=[^&#?]*&maxResults=20$/.test(path)
   );
   if (!read && !query && !write && !issue && !extra && !planner && !sprint && !filters) return { status: 400 };
   const options: RequestInit = {

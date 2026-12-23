@@ -155,5 +155,8 @@
   "task_day-prep": "Draft daily priorities with AI",
   "task_deadline-review": "Explain deadline risks with AI",
   "task_day-update": "Draft daily update with AI",
-  "task_application-log": "Application log analysis"
+  "task_application-log": "Application log analysis",
+  "group_technical": "Technical",
+  "group_ticket": "Ticket",
+  "group_communication": "Communication"
 }
