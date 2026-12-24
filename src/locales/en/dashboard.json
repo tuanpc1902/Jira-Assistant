@@ -32,5 +32,6 @@
   "storageError": "Your browser could not save these preferences. Changes apply to this tab for now.",
   "collapse": "Collapse navigation",
   "expand": "Expand navigation",
-  "skip": "Skip to workspace"
+  "skip": "Skip to workspace",
+  "build": "Build"
 }

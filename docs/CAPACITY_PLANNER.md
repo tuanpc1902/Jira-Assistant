@@ -27,7 +27,7 @@ Rà UI theo `UI-incorrect.png`: cụm bộ lọc Dev Team không dùng lưới `
 
 **Dev Team (Jira):** có hai kiểu trường cần phân biệt. Custom field do công ty tạo có thể tên `Dev Team`; Team field chuẩn của Jira thường tên `Team` và có schema `com.atlassian.teams:rm-teams-custom-field-team`. Extension gọi Jira `GET /field` để nhận diện trường, rồi `POST /search/jql` để đọc ID/tên giá trị từ tối đa 500 ticket được giao cho tài khoản hiện tại, kể cả ticket đã hoàn thành. Nút **Tải lại danh sách** gọi lại hai nguồn này và danh sách dự án, trạng thái; nó không cập nhật trường Team trên ticket.
 
-Danh sách gợi ý là các giá trị tìm thấy trên ticket của bạn, **không phải danh bạ đầy đủ của tổ chức**. Team chưa xuất hiện trên ticket được giao cho bạn sẽ không có trong danh sách; khi cần, thêm điều kiện đó vào **JQL nâng cao**. Người dùng chỉ chọn tên team; ứng dụng tự dùng đúng field ID và toán tử (`~` cho trường dạng text, còn lại `=`). Nếu nhiều trường có team, tên trường hiện cạnh tên team. Nếu có nhiều team, ứng dụng không tự đoán. Ô **Nhóm thành viên** cạnh bộ lọc tuần vẫn là nhóm người trong roster Capacity cục bộ, độc lập với Jira Team field.
+Danh sách gợi ý là các giá trị tìm thấy trên ticket của bạn, **không phải danh bạ đầy đủ của tổ chức**. Team chưa xuất hiện trên ticket được giao cho bạn sẽ không có trong danh sách; khi cần, thêm điều kiện đó vào **JQL nâng cao**. Người dùng chỉ chọn tên team; ứng dụng tự dùng đúng field ID và toán tử (`~` cho trường dạng text, còn lại `=`). Nếu nhiều trường có team, tên trường hiện cạnh tên team. Nếu có nhiều team, ứng dụng không tự đoán. Ô **Nhóm thành viên** cạnh bộ lọc tuần vẫn là nhóm người trong roster Capacity cục bộ, độc lập với Jira Team field. Từ 2026-12-24, khi tải với một Team đã chọn, người được giao chưa có nhóm nhận tên Team đó làm nhóm, nên ô Nhóm thành viên liệt kê được Team; nhóm đã đặt tay không bị đổi. Chưa có nhóm nào thì ô ghi rõ cách tạo. Ô **Tìm người** gợi ý tên trong roster (theo nhóm đang chọn).
 
 Jira Team field là custom field một lựa chọn; REST trả object gồm ID và tên. JQL của trường chuẩn dùng Team ID/UUID. Muốn đồng bộ toàn bộ danh bạ team cần endpoint Teams riêng cùng thông tin organization/site phù hợp; Capacity hiện chỉ dùng Jira issue API và không giả định người dùng có quyền quản trị tổ chức. Tham khảo [Team field REST](https://developer.atlassian.com/platform/teams/components/team-field-in-jira-rest-api/) và [Teams public REST API](https://developer.atlassian.com/platform/teams/components/team-public-rest-api/).
 
@@ -41,7 +41,7 @@ Capacity hiện là một trang trong sidebar với bốn tab nội bộ People,
 
 1. Mở tab **Kế hoạch nguồn lực / Capacity planner**.
 2. Kết nối Jira, mở **Nguồn Jira**, chọn dự án/team cần quản lý rồi bấm **Tải phạm vi Jira**. Phạm vi mặc định là các ticket chưa hoàn thành, kể cả chưa có assignee; tối đa 1.000 ticket mỗi lần tải. Mỗi assignee được thêm thành viên theo accountId. Người chưa có ticket có thể được thêm trong **Thành viên & giờ làm**.
-3. Đặt nhóm, giờ làm theo thứ và ngày nghỉ/ngoại lệ cho từng người. Mặc định là 8 giờ từ thứ Hai đến thứ Sáu. Nhóm là cách tổ chức cục bộ, không tự lấy từ Atlassian Teams.
+3. Đặt nhóm, giờ làm theo thứ và ngày nghỉ/ngoại lệ cho từng người. Mặc định là 8 giờ từ thứ Hai đến thứ Sáu. Nhóm là cách tổ chức cục bộ. Nó không tự lấy từ Atlassian Teams; chỉ người chưa có nhóm mới nhận tên Team trên Jira đã dùng để tải.
 4. Chọn tuần, thêm phân bổ và xem cùng dữ liệu ở People, Heatmap hoặc Schedule.
 5. Chọn **Đồng bộ kế hoạch**, kiểm tra danh sách ticket rồi xác nhận. Chỉ các ticket được chọn được ghi lên Jira.
 6. Xuất bản sao JSON định kỳ. Bản sao giữ cả thành viên, lịch nghỉ, mốc và metadata ticket; web và extension lưu trên hai origin riêng.
@@ -198,7 +198,7 @@ Kiểm tra source: `node tests/capacity.test.ts` đạt 12/12; `node tests/jqlBu
 ### Hoàn thiện các mục review còn thiếu - 2026-12-19
 
 - Bộ lọc hiển thị được gắn nhãn nhóm Thời gian và người, Nguồn Jira, Bộ lọc ticket; việc của tôi: chọn **Người được giao → Tôi**. Khi form nguồn chưa được tải đầy đủ, các phần phụ thuộc ticket có viền nét đứt và banner tải lại rõ ràng.
-- Unplanned phân biệt ticket thiếu allocation và ticket có allocation sau hạn; một ticket có thể thuộc cả hai nhóm. Trên màn hình đủ rộng, Unplanned nằm cạnh Schedule để xem và sửa lịch trong buổi họp.
+- Unplanned phân biệt ticket thiếu allocation và ticket có allocation sau hạn; một ticket có thể thuộc cả hai nhóm. Trên màn hình đủ rộng, Unplanned nằm cạnh Schedule để xem và sửa lịch trong buổi họp; thu gọn thì còn một dải dọc bên phải và Schedule lấy phần rộng còn lại. Trạng thái mở/đóng được giữ khi đổi view trong phiên, không lưu sau khi tải lại trang.
 - Các đề xuất cần dữ liệu vai trò/kỹ năng và phát hiện worklog trên ticket ngoài catalog chưa được tự suy luận hoặc triển khai; cần contract nguồn dữ liệu và xác minh quyền/JQL Jira thật.
 
 Kiểm tra: `node tests/capacity.test.ts` 12/12 đạt; `git diff --check` đạt. Chưa chạy build/type-check hoặc kiểm tra Chrome/Jira thật trong môi trường hiện tại.

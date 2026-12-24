@@ -255,5 +255,6 @@
   "jiraMissingTitle": "{{count}} ticket chưa đặt được trên lịch Jira",
   "jiraMissing_start": "Thiếu Start date",
   "jiraMissing_manDays": "Thiếu Man days",
-  "jiraMissing_devDue": "Thiếu Dev Due Date"
+  "jiraMissing_devDue": "Thiếu Dev Due Date",
+  "noGroupsYet": "Chưa có nhóm — tải theo Team trên Jira hoặc đặt trong Thành viên & giờ làm"
 }

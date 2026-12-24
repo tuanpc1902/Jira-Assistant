@@ -540,6 +540,13 @@ html[data-ui-density='compact'] :is(.cp-person, .cp-scope) { padding-block: 7px;
   .capacity-page:has(> .cp-schedule) { grid-template-columns: minmax(0, 1fr) 350px; align-items: start; }
   .capacity-page:has(> .cp-schedule) > :not(.cp-schedule, .cp-unplanned) { grid-column: 1 / -1; }
   .capacity-page:has(> .cp-schedule) .cp-unplanned-list { max-height: min(calc(var(--ui-viewport-height, 100dvh) * .6), 700px); }
+  /* Closed, the panel becomes a strip on the right and Schedule takes the width. */
+  .capacity-page:has(> .cp-schedule):has(> .cp-unplanned:not([open])) { grid-template-columns: minmax(0, 1fr) 46px; }
+  .capacity-page:has(> .cp-schedule) > .cp-unplanned:not([open]) { align-self: stretch; }
+  .capacity-page:has(> .cp-schedule) > .cp-unplanned:not([open]) > summary { justify-content: flex-start; height: 100%; min-height: 180px; padding: 14px 0; writing-mode: vertical-rl; }
+  .capacity-page:has(> .cp-schedule) > .cp-unplanned:not([open]) > summary > .cp-flag { padding: 6px 2px; }
+  .capacity-page:has(> .cp-schedule) > .cp-unplanned > summary > .dropdown-chevron { order: -1; margin: 0; transform: rotate(-90deg); }
+  .capacity-page:has(> .cp-schedule) > .cp-unplanned:not([open]) > summary > .dropdown-chevron { transform: rotate(90deg); }
 }
 @container workspace ((min-width: 991px) and (max-width: 1140px)) or ((min-width: 561px) and (max-width: 760px)) {
   /* The settings button keeps its icon and name so the actions stay on one line. */

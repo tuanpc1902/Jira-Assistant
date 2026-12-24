@@ -525,13 +525,21 @@ export function CapacityPlanner({
         jql: teamQuery,
       });
       const next = structuredClone(latest.current);
+      // Loading one Dev Team names the group of its assignees who have none yet, so the group
+      // filter lists the team. A group set by hand is kept.
+      const teamGroup = teamConfigured ? (teams.find((row) => row.value === teamKey(devTeam))?.label ?? devTeam.value).trim() : '';
       for (const i of result.issues) {
         if (!i.assignee) continue;
         const index = next.members.findIndex((m) => m.id === i.assignee!.id);
         if (index < 0)
-          next.members.push(member(i.assignee.id, i.assignee.name, i.assignee.avatarUrl));
-        else if (i.assignee.avatarUrl && next.members[index].avatarUrl !== i.assignee.avatarUrl)
-          next.members[index] = { ...next.members[index], avatarUrl: i.assignee.avatarUrl };
+          next.members.push({ ...member(i.assignee.id, i.assignee.name, i.assignee.avatarUrl), group: teamGroup });
+        else {
+          const current = next.members[index];
+          const avatarUrl = i.assignee.avatarUrl || current.avatarUrl;
+          const group = current.group || teamGroup;
+          if (avatarUrl !== current.avatarUrl || group !== current.group)
+            next.members[index] = { ...current, ...(avatarUrl ? { avatarUrl } : {}), group };
+        }
       }
       for (const [key, remote] of Object.entries(result.plans)) {
         if (next.dirty.includes(key)) continue;
@@ -919,14 +927,18 @@ export function CapacityPlanner({
               {c('group')}
               <select aria-label={c('group')} value={group} onChange={(e) => setGroup(e.target.value)}>
                 <FilterOptions items={groups} current={group} />
+                {!groups.length && <option disabled value="-">{c('noGroupsYet')}</option>}
               </select>
             </label>
             <label>
               {c('search')}
               <span className="inputicon search">
                 <Search aria-hidden="true" />
-                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input type="search" list={`${panelId}-people`} value={search} onChange={(e) => setSearch(e.target.value)} />
               </span>
+              <datalist id={`${panelId}-people`}>
+                {plan.members.filter((m) => !group || m.group === group).map((m) => <option key={m.id} value={m.name} />)}
+              </datalist>
             </label>
             <label className="cp-checkbox">
               <input type="checkbox" checked={overOnly} onChange={(e) => setOverOnly(e.target.checked)} />

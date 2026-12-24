@@ -255,5 +255,6 @@
   "jiraMissingTitle": "{{count}} tickets cannot be placed on the Jira schedule",
   "jiraMissing_start": "No Start date",
   "jiraMissing_manDays": "No Man days",
-  "jiraMissing_devDue": "No Dev Due Date"
+  "jiraMissing_devDue": "No Dev Due Date",
+  "noGroupsYet": "No groups yet — load a Jira Team or set them in People & availability"
 }

@@ -2,6 +2,15 @@
 
 Cập nhật lần cuối: 2026-12-24
 
+### Capacity: ảnh Gravatar, panel Chưa lên lịch, gợi ý nhóm/người, phiên bản build — 2026-12-24
+
+- **Ảnh avatar:** CSP của extension (`extension/manifest.json`) và web (`server/index.ts`) cho phép `https://secure.gravatar.com`; trước đó ảnh avatar Jira lấy từ Gravatar bị chặn.
+- **Chưa lên lịch:** ở vùng nội dung từ 1480px, thu gọn panel cạnh Schedule chỉ còn dải dọc 46px bên phải; trạng thái giữ khi đổi view trong phiên.
+- **Nhóm thành viên / Tìm người:** nhóm là roster cục bộ, không phải Dev Team. Tải theo Team trên Jira nay gán tên Team cho người được giao chưa có nhóm (nhóm đặt tay được giữ), nên bộ lọc nhóm có Team. Chưa có nhóm thì ô ghi cách tạo. Ô Tìm người gợi ý tên trong roster.
+- **Phiên bản:** cuối sidebar ghi `v<version> · <ngày giờ build>` (Vite `define` trong `vite.config.mjs`, `src/buildInfo.ts`). Dev server ghi giờ khởi động. Version vẫn lấy từ `package.json`, chưa tự tăng.
+- **Kiểm tra:** `tsc --noEmit`, `npm run lint` đạt; `node --test tests/*.test.ts tests/*.test.mjs` 341/341; `node tests/capacity-ui.mjs` đạt, thêm kiểm tra nhóm theo Team và gợi ý tên. Đã xem ảnh Chromium 1920px: panel mở/thu gọn và ghi chú build ở sidebar (API giả lập).
+- **Chưa kiểm tra:** ảnh Gravatar thật trong extension đã cài, Jira thật, build, trình đọc màn hình.
+
 ### Capacity Schedule: chế độ Theo Jira — 2026-12-24
 
 - **Mới:** công tắc **Kế hoạch / Theo Jira** trong Schedule, theo cách theo dõi của công cụ TMS người dùng đang dùng. Ticket Open/Dev To Do/In Progress kéo dài từ Start date theo Man days; từ Code Review trở đi nằm ở Dev Due Date. Tải ngày/tuần tính từ các thanh này. Quy tắc và giới hạn ở [docs/CAPACITY_PLANNER.md](docs/CAPACITY_PLANNER.md).
