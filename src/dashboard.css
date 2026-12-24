@@ -229,6 +229,14 @@ body {
   color: var(--text-muted);
   font-size: 11px;
 }
+.dashboard-sidebar-note .status-dot { flex: none; }
+.dashboard-build {
+  display: block;
+  margin-block-start: 1px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: .85;
+}
 .dashboard-shell[data-nav='icon'] .dashboard-brand {
   justify-content: center;
   padding: 2px 0 4px;

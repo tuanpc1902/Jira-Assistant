@@ -32,5 +32,6 @@
   "storageError": "Trình duyệt chưa lưu được tùy chọn. Thay đổi hiện chỉ áp dụng trong tab này.",
   "collapse": "Thu gọn điều hướng",
   "expand": "Mở rộng điều hướng",
-  "skip": "Đến nội dung làm việc"
+  "skip": "Đến nội dung làm việc",
+  "build": "Bản build"
 }

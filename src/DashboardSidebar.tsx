@@ -1,6 +1,7 @@
 import { PanelLeftClose, Plug, type LucideIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import { tr } from './i18n';
+import { buildLabel } from './buildInfo';
 import type { useUIPreferences } from './WorkspaceSettings';
 
 /** The order screens are listed in; the number of a screen is stored, so it never changes. */
@@ -59,7 +60,13 @@ export function DashboardSidebar({ ui, tabs, tabIcons, tab, go, offline, openAiP
               );
             })}
           </nav>
-          <div className="dashboard-sidebar-note"><span className="status-dot" /><span className="dashboard-nav-label">{offline ? tr('csv:device') : tr('dashboard:workspace')}</span></div>
+          <div className="dashboard-sidebar-note" title={`${tr('dashboard:build')}: ${buildLabel()}`}>
+            <span className="status-dot" />
+            <span className="dashboard-nav-label">
+              {offline ? tr('csv:device') : tr('dashboard:workspace')}
+              {buildLabel() && <small className="dashboard-build">{buildLabel()}</small>}
+            </span>
+          </div>
       </div>
   );
 }

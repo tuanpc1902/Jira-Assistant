@@ -1,10 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { chunkBudget } from './scripts/chunkBudget.mjs';
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 const lucideClientModules = /\/node_modules\/lucide-react\/dist\/esm\/(?:Icon|context)\.mjs$/;
 const clientDirective = /^((?:["']use strict["'];\r?\n)?)(["']use client["'];)(?=\r?\n|$)/;
 
 export default defineConfig({
+  // Shown at the foot of the sidebar, so a rebuilt extension can be told apart from the one before.
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
+  },
   build: {
     rolldownOptions: {
       output: {

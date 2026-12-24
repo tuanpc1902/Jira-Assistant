@@ -352,6 +352,9 @@ try {
   await page.getByRole('checkbox', { name: 'Completed', exact: true }).check();
   await page.keyboard.press('Escape');
   await loadScope();
+  // Assignees without a group take the loaded Dev Team, so the group filter offers it.
+  assert.ok((await page.getByLabel('Member group', { exact: true }).locator('option').allInnerTexts()).includes(team.label));
+  assert.ok(await page.locator('datalist option[value="Andrew"]').count());
   await reopen();
   await openSource();
   assert.equal(await page.locator('.cp-scope-pending').count(), 0);

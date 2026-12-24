@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { tr } from './i18n';
 import type { User } from './model';
@@ -20,9 +21,18 @@ export function CapacityUnplanned({ unplanned, latePlanned, week, busy, blocked,
   openIssue: (key: string) => void;
 }) {
   const locked = busy || blocked || !memberCount;
+  // Open beside Schedule and closed under the other views, until the person toggles it. Beside
+  // Schedule on a wide page, closing it leaves a narrow strip on the right so the days get the room.
+  const [scheduleOpen, setScheduleOpen] = useState(true);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const schedule = view === 'schedule';
   return (
-    <details className="workspace-card cp-unplanned" open={view === 'schedule'}>
-      <summary>
+    <details
+      className="workspace-card cp-unplanned"
+      open={schedule ? scheduleOpen : otherOpen}
+      onToggle={(event) => (schedule ? setScheduleOpen : setOtherOpen)(event.currentTarget.open)}
+    >
+      <summary title={c('unplanned')}>
         {c('unplanned')} ({unplanned.length})
         {!!latePlanned.length && <span className="cp-flag cp-over">{c('plannedLate')} ({latePlanned.length})</span>}
         <ChevronDown className="dropdown-chevron" aria-hidden="true" />
