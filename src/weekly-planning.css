@@ -1,0 +1,20 @@
+.weekly-planning { display: grid; gap: 16px; }
+.weekly-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.weekly-toolbar label { display: grid; gap: 6px; flex: 1 1 180px; }
+.weekly-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.weekly-kpis article { display: grid; gap: 6px; }
+.weekly-kpis strong { font-size: 1.35rem; }
+.weekly-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.weekly-section-head h2, .weekly-notes h2 { margin: 0; }
+.weekly-list { display: grid; gap: 8px; }
+.weekly-list article { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.weekly-list article > * { overflow-wrap: anywhere; }
+.weekly-notes { display: grid; gap: 12px; }
+.weekly-notes label { display: grid; gap: 6px; }
+.weekly-notes textarea { width: 100%; resize: vertical; }
+@media (max-width: 700px) { .weekly-list article { grid-template-columns: 1fr; } }
+.weekly-quick-plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.weekly-quick-plan h3, .weekly-quick-plan p, .weekly-quick-plan > div { grid-column: 1 / -1; margin: 0; }
+.weekly-quick-plan label { display: grid; gap: 6px; }
+.weekly-quick-plan > div { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 700px) { .weekly-quick-plan { grid-template-columns: 1fr; } }

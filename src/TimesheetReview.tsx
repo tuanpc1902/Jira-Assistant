@@ -2,9 +2,12 @@ import { useRef, useState } from 'react';
 import { Check, Download, Upload } from 'lucide-react';
 import { tr } from './i18n';
 import { day, fmt, type Log, type User } from './model';
+import { z } from 'zod';
 
 type ReviewPacket = { version: 1; site: string; submittedBy: string; period: { start: string; end: string }; exportedAt: string; entries: Pick<Log, 'key' | 'title' | 'start' | 'seconds' | 'note'>[] };
 type ReviewDecision = { packet: ReviewPacket; reviewedBy: string; reviewedAt: string; decision: 'approved' | 'changes'; note: string };
+const packetSchema = z.object({ version: z.literal(1), site: z.string(), submittedBy: z.string(), period: z.object({ start: z.string(), end: z.string() }), exportedAt: z.string(), entries: z.array(z.object({ key: z.string(), title: z.string(), start: z.number().int().safe(), seconds: z.number().int().safe().min(60), note: z.string() })).max(5000) });
+const decisionSchema = z.object({ packet: packetSchema, reviewedBy: z.string(), reviewedAt: z.string(), decision: z.enum(['approved', 'changes']), note: z.string() });
 
 function download(name: string, data: unknown) {
   const link = document.createElement('a');
@@ -37,12 +40,12 @@ export function TimesheetReview({ user, start, end, logs }: { user: User | null;
     setLoading(true);
     setError('');
     try {
-      const imported = JSON.parse(await file.text()) as ReviewPacket | ReviewDecision;
-      const candidate = 'packet' in imported ? imported.packet : imported;
-      if (candidate.version !== 1 || !Array.isArray(candidate.entries) || candidate.entries.length > 5000 || typeof candidate.submittedBy !== 'string' || !candidate.period?.start || !candidate.period?.end || candidate.entries.some((entry) => typeof entry.key !== 'string' || typeof entry.title !== 'string' || typeof entry.note !== 'string' || !Number.isSafeInteger(entry.start) || !Number.isSafeInteger(entry.seconds) || entry.seconds < 60)) throw new Error();
-      const previous = 'packet' in imported ? imported : null;
-      if (typeof candidate.site !== 'string' || typeof candidate.period.start !== 'string' || typeof candidate.period.end !== 'string') throw new Error();
-      if (previous && (typeof previous.reviewedBy !== 'string' || typeof previous.note !== 'string' || !['approved', 'changes'].includes(previous.decision))) throw new Error();
+      const raw: unknown = JSON.parse(await file.text());
+      const decisionResult = decisionSchema.safeParse(raw);
+      const packetResult = packetSchema.safeParse(raw);
+      const previous = decisionResult.success ? decisionResult.data : null;
+      const candidate = previous?.packet ?? (packetResult.success ? packetResult.data : null);
+      if (!candidate) throw new Error();
       setPacket(candidate);
       setPriorDecision(previous);
       setReviewer(previous?.reviewedBy ?? '');

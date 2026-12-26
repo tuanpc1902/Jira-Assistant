@@ -99,5 +99,9 @@
   "agingNone": "No issues match these attention flags.",
   "agingMore": "Showing the first 50 open issues. Narrow the project list to see fewer results.",
   "agingInvalidProjects": "Enter up to 12 valid project keys, separated by commas.",
-  "connectRequired": "Connect Jira to load this report."
+  "connectRequired": "Connect Jira to load this report.",
+  "sort": "Sort",
+  "previousPage": "Previous",
+  "nextPage": "Next",
+  "page": "Page"
 }

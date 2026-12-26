@@ -99,5 +99,9 @@
   "agingNone": "Không có ticket nào thuộc các nhóm cần chú ý này.",
   "agingMore": "Đang hiển thị 50 ticket đang mở đầu tiên. Thu hẹp danh sách project để giảm kết quả.",
   "agingInvalidProjects": "Nhập tối đa 12 mã project hợp lệ, phân tách bằng dấu phẩy.",
-  "connectRequired": "Kết nối Jira để tải báo cáo này."
+  "connectRequired": "Kết nối Jira để tải báo cáo này.",
+  "sort": "Sắp xếp",
+  "previousPage": "Trang trước",
+  "nextPage": "Trang sau",
+  "page": "Trang"
 }

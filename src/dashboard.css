@@ -299,6 +299,15 @@ body {
   line-height: 1.5;
   white-space: normal;
 }
+.welcome-tools .dashboard-page-info-popover { left: auto; right: 0; }
+.dashboard-breadcrumb .dashboard-guide-button { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; width: auto; min-height: 32px; padding: 5px 9px; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dashboard-guide-button svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.dashboard-guide-content { max-width: 620px; line-height: 1.6; }
+.dashboard-guide-content h3 { margin: 20px 0 8px; font-size: 1rem; }
+.dashboard-guide-content h3:first-child { margin-top: 0; }
+.dashboard-guide-content > p { margin: 0; color: var(--text-muted); }
+.dashboard-guide-content ol { margin: 0; padding-left: 24px; }
+.dashboard-guide-content li + li { margin-top: 12px; }
 .dashboard-header-actions { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .dashboard-header-actions button { min-height: 36px; gap: 7px; white-space: nowrap; }
 .dashboard-header-actions svg { width: 16px; height: 16px; }
@@ -897,7 +906,7 @@ html[data-ui-narrow='true'] .dashboard-main {
   flex: 1 1 auto;
   padding-inline: 14px;
 }
-html[data-ui-narrow='true'] .dashboard-breadcrumb > span,
+html[data-ui-narrow='true'] .dashboard-breadcrumb > span:first-child,
 html[data-ui-narrow='true'] .dashboard-breadcrumb > svg {
   display: none;
 }

@@ -1,19 +1,17 @@
-import { useId } from 'react';
 import { tr } from './i18n';
 import type { DevTeamFilter } from './jqlBuilder';
+import { FilterSelect } from './FilterSelect';
 
 export function DevTeamFields({ filter, change, teams = [] }: {
   filter: DevTeamFilter;
   change: (value: DevTeamFilter) => void;
   teams?: { value: string; label: string }[];
 }) {
-  const listId = useId();
   return <>
     <label>{tr('ticket:jqlDevTeam')}
-      <input value={filter.value} maxLength={255} list={teams.length ? listId : undefined} onChange={event => change({ ...filter, value: event.target.value })} />
+      <FilterSelect ariaLabel={tr('ticket:jqlDevTeam')} options={teams} value={filter.value} maxLength={255} onChange={value => change({ ...filter, value })} />
       <small className="muted">{tr('ticket:jqlDevTeamHint')}</small>
     </label>
-    {!!teams.length && <datalist id={listId}>{teams.map(team => <option key={team.value} value={team.value} label={team.label} />)}</datalist>}
     {filter.value.trim() && <>
       <label>{tr('ticket:jqlDevTeamMatch')}
         <select value={filter.operator} onChange={event => change({ ...filter, operator: event.target.value === '~' ? '~' : '=' })}>

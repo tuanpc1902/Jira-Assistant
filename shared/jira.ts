@@ -19,15 +19,6 @@ export interface JiraConnection {
 function api(s: JiraConnection, path: string, method?: string, data?: unknown) {
   return s.request(path, method, data);
 }
-export async function requireAssignedIssue(s: JiraConnection, key: string) {
-  requireValue(/^[A-Z][A-Z0-9_]*-\d+$/.test(key), 'errors:key');
-  const current = await s.request(`/issue/${key}?fields=assignee`).catch(() => {
-    throw new Problem(403, 'errors:assigneeUnavailable');
-  });
-  if (!s.user.id || current?.fields?.assignee?.accountId !== s.user.id) {
-    throw new Problem(403, 'errors:assigneeOnly');
-  }
-}
 function issue(x: any) {
   const f = x.fields;
   return {
@@ -270,7 +261,6 @@ export async function mutate(s: JiraConnection, b: any) {
     requireValue(old.author?.accountId === s.user.id, 'errors:author');
     requireValue(old.updated === updated, 'errors:stale');
     if (action === 'delete') {
-      await requireAssignedIssue(s, key);
       return api(s, path + '/' + id + '?adjustEstimate=leave', 'DELETE');
     }
     requireValue(!log(old, b).rich, 'errors:rich');
@@ -314,12 +304,11 @@ export async function mutate(s: JiraConnection, b: any) {
     }
     return log(r, b);
   };
-  const authorized = requireAssignedIssue(s, key);
-  if (!create) { await authorized; return submit(); }
-  const sending = authorized.then(() => submit().catch((error) => {
+  if (!create) return submit();
+  const sending = submit().catch((error) => {
     if (worklogCreateRejected(error)) throw error;
     return reconcileWorklog(s, path, b).catch(() => { throw new Problem(503, 'errors:worklogUnconfirmed'); });
-  }));
+  });
   s.sent.set(id, sending);
   try {
     return await sending;

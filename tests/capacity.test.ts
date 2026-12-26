@@ -6,8 +6,10 @@ import {
   dates,
   defaultWeek,
   fit,
+  issueInMemberScope,
   level,
   percent,
+  suggestSchedule,
   validPlan,
   validRemote,
   type Plan,
@@ -58,6 +60,16 @@ test('daily load preserves overbooking and zero-capacity allocations', () => {
   assert.equal(level(60, 0), 'over');
   assert.equal(level(0, 0), 'off');
 });
+test('member scope includes assigned and planned issues, with explicit unassigned inclusion', () => {
+  const person = new Set(['u1']);
+  const base = { key: 'TEST-2', title: 'Task', project: 'TEST', status: 'Open', category: 'new', parent: '', versions: [], due: '', start: '', estimate: 0, remaining: 60, updated: '' };
+  assert.equal(issueInMemberScope({ ...base, assignee: { id: 'u1', name: 'A' } }, person, [], true, false), true);
+  assert.equal(issueInMemberScope({ ...base, assignee: { id: 'u2', name: 'B' } }, person, [], true, false), false);
+  assert.equal(issueInMemberScope({ ...base, assignee: { id: 'u2', name: 'B' } }, person, [{ ...row, issue: 'TEST-2' }], true, false), true);
+  assert.equal(issueInMemberScope(base, person, [], true, false), false);
+  assert.equal(issueInMemberScope(base, person, [], true, true), true);
+  assert.equal(issueInMemberScope(base, person, [], false, false), true);
+});
 test('fit skips leave/weekends, considers half days and existing allocations', () => {
   const result = fit(plan(), 'u1', '2026-12-14', '2026-12-20', 780);
   assert.deepEqual(result.slots, [
@@ -67,6 +79,18 @@ test('fit skips leave/weekends, considers half days and existing allocations', (
   ]);
   assert.equal(result.left, 0);
   assert.equal(fit(plan(), 'u1', '2026-12-14', '2026-12-16', 300).left, 60);
+});
+test('schedule suggestions keep the Jira assignee unless reassignment is enabled', () => {
+  const value = plan();
+  value.allocations = [];
+  value.members.push({ ...value.members[0], id: 'u2', name: 'B', exceptions: {} });
+  const issue = [{ key: 'TEST-2', remaining: 120, assignee: { id: 'u1' } }];
+  const kept = suggestSchedule(value, issue, ['u1', 'u2'], '2026-12-17', '2026-12-17');
+  assert.equal(kept.suggestions.length, 1);
+  assert.equal(kept.suggestions[0].member, 'u1');
+  value.members[0].exceptions['2026-12-17'] = { minutes: 0, reason: 'Leave' };
+  assert.equal(suggestSchedule(value, issue, ['u1', 'u2'], '2026-12-17', '2026-12-17').unfilled[0].minutes, 120);
+  assert.equal(suggestSchedule(value, issue, ['u1', 'u2'], '2026-12-17', '2026-12-17', true).suggestions[0].member, 'u2');
 });
 test('dates remain calendar dates across leap days and DST boundaries', () => {
   assert.deepEqual(dates('2024-02-28', '2024-03-01'), [
@@ -97,7 +121,7 @@ const session = (request: JiraConnection['request']): JiraConnection => ({
   sent: new Map(),
   request,
 });
-test('finds Dev Team on the current user’s open tickets and never defaults to an ambiguous team', async () => {
+test('finds Dev Team on assigned tickets and never defaults to an ambiguous team', async () => {
   const field = { id: 'customfield_10001', name: 'Dev Team', searchable: true, schema: { type: 'option' } };
   let rows: unknown[] = [{ id: '42', value: 'Platform' }, { id: '42', value: 'Platform' }, null];
   let nextPageToken: string | undefined;
@@ -105,26 +129,44 @@ test('finds Dev Team on the current user’s open tickets and never defaults to 
     if (path === '/field') return [field];
     assert.equal(path, '/search/jql');
     assert.equal(method, 'POST');
-    assert.equal((payload as { jql: string }).jql, 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC');
+    assert.equal((payload as { jql: string }).jql, 'assignee = currentUser() ORDER BY updated DESC');
     return { issues: rows.map(value => ({ fields: { [field.id]: value } })), nextPageToken };
   });
   const lookup = () => capacityAction(s, { action: 'myDevTeams' });
-  assert.deepEqual(await lookup(), { fieldId: '10001', operator: '=', teams: [{ value: '42', label: 'Platform' }], defaultValue: '42' });
+  assert.deepEqual(await lookup(), { fieldId: '10001', operator: '=', teams: [{ value: '42', label: 'Platform' }], defaultValue: '42', fields: [{ fieldId: '10001', name: 'Dev Team', operator: '=', teams: [{ value: '42', label: 'Platform' }] }], truncated: false });
   nextPageToken = 'more';
   assert.equal((await lookup()).defaultValue, '');
   nextPageToken = undefined;
   rows = [...rows, { id: '43', value: 'Payments' }];
   assert.equal((await lookup()).defaultValue, '');
-  assert.equal(await capacityAction(session(async () => [field, { ...field, id: 'customfield_10002' }]), { action: 'myDevTeams' }), null);
+  const duplicate = await capacityAction(session(async (path) => path === '/field' ? [field, { ...field, id: 'customfield_10002' }] : { issues: [{ fields: { [field.id]: { id: '42', value: 'Platform' } } }] }), { action: 'myDevTeams' });
+  assert.equal(duplicate.fieldId, '10001');
+  assert.equal(duplicate.defaultValue, '42');
+  assert.equal(duplicate.fields.length, 2);
+});
+test('Dev Team detection scans completed assigned tickets across pages', async () => {
+  const field = { id: 'customfield_10001', name: 'Dev Team', schema: { type: 'option' } };
+  const s = session(async (path, method, body) => {
+    if (path === '/field') return [field];
+    assert.equal(method, 'POST');
+    const request = body as { jql: string; nextPageToken?: string };
+    assert.equal(request.jql, 'assignee = currentUser() ORDER BY updated DESC');
+    if (!request.nextPageToken) return { issues: [{ fields: { [field.id]: null } }], nextPageToken: 'next' };
+    return { issues: [{ fields: { [field.id]: { id: '42', value: 'Platform' } } }], isLast: true };
+  });
+  const result = await capacityAction(s, { action: 'myDevTeams' });
+  assert.equal(result.defaultValue, '42');
+  assert.equal(result.truncated, false);
 });
 
-test('only the current assignee can publish Capacity data to Jira', async () => {
-  const denied = session(async (path, method = 'GET') => {
-    assert.equal(method, 'GET');
-    return path.endsWith('?fields=assignee') ? { fields: { assignee: { accountId: 'other' } } } : null;
+test('Capacity sync uses Jira property permissions without an assignee check', async () => {
+  let remote: any = null;
+  const s = session(async (_path, method = 'GET', payload) => {
+    if (method === 'PUT') { remote = payload; return null; }
+    return remote ? { value: remote } : null;
   });
-  await assert.rejects(capacityAction(denied, { action: 'sync', key: 'TEST-1', expected: null, value: { version: 1, revision: 'new', allocations: [row] } }), /errors:assigneeOnly/);
-  await assert.rejects(capacityAction(denied, { action: 'calendar-sync', key: 'TEST-1', expected: null, value: { version: 1, revision: 'new', members: [], milestones: [], deliveredStatuses: [] } }), /errors:assigneeOnly/);
+  const value = { version: 1, revision: 'new', allocations: [row] };
+  assert.deepEqual(await capacityAction(s, { action: 'sync', key: 'TEST-1', expected: null, value }), value);
 });
 test('sync detects remote changes and never sends a PUT on conflict', async () => {
   const calls: string[] = [];
@@ -167,7 +209,7 @@ test('sync creates a property, verifies it and accepts idempotent retries', asyn
     }),
     value,
   );
-  assert.deepEqual(calls, ['GET', 'GET', 'PUT', 'GET']);
+  assert.deepEqual(calls, ['GET', 'PUT', 'GET']);
   calls.length = 0;
   await capacityAction(s, {
     action: 'sync',

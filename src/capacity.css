@@ -911,3 +911,27 @@
   .capacity-page .cp-person-footer { grid-column: 1; grid-row: 3; }
   .capacity-page .cp-person-days { grid-column: 1; grid-row: 4; }
 }
+.cp-scope-status { margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.cp-scope-status strong { color: var(--text); }
+.cp-work .cp-matrix { min-width: 900px; }
+.cp-work h2 { margin-top: 0; }
+.cp-jql { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cp-jql > label { grid-column: 1 / -1; }
+.cp-scope-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--warning, var(--accent)); border-radius: 9px; background: var(--surface); }
+.cp-scope-pending span { flex: 1 1 280px; }
+.cp-filter-heading { margin: 2px 0 -6px; font-size: 13px; font-weight: 700; }
+.cp-filter-grid-title { grid-column: 1 / -1; font-size: 13px; }
+.capacity-page[data-source-pending='true'] .cp-work,
+.capacity-page[data-source-pending='true'] .cp-unplanned,
+.capacity-page[data-source-pending='true'] .cp-reconciliation { border-style: dashed; }
+.cp-late-planned { margin-top: 12px; padding: 12px 14px; border-top: 1px solid var(--border); }
+.cp-late-planned h3 { margin: 0 0 8px; font-size: 14px; }
+.cp-late-planned ul { margin: 0; padding: 0; list-style: none; }
+.cp-late-planned li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+@media (min-width: 1200px) {
+  .capacity-page:has(> .cp-schedule) { grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); align-items: start; }
+  .capacity-page:has(> .cp-schedule) > :not(.cp-schedule):not(.cp-unplanned) { grid-column: 1 / -1; }
+  .capacity-page:has(> .cp-schedule) > .cp-schedule { grid-column: 1; }
+  .capacity-page:has(> .cp-schedule) > .cp-unplanned { grid-column: 2; }
+  .capacity-page:has(> .cp-schedule) .cp-unplanned-list { max-height: min(60dvh, 680px); overflow: auto; }
+}

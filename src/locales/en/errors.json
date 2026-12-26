@@ -1,6 +1,4 @@
 {
-  "assigneeOnly": "Read only: you can update Jira only for tickets assigned to you.",
-  "assigneeUnavailable": "Could not verify the current Jira assignee. No update was sent.",
   "worklogUnconfirmed": "Jira has not confirmed this worklog. Sending the same draft again only checks for the existing entry; it does not create another one.",
   "worklogStorage": "Some saved worklog data could not be read. Readable entries are still available. The original data is backed up before the next save.",
   "tab": "Access to the Jira tab was lost.",

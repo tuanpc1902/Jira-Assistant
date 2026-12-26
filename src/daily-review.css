@@ -1,0 +1,12 @@
+.daily-review { display: grid; gap: 16px; }
+.daily-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.daily-controls label { display: grid; gap: 6px; flex: 1 1 190px; }
+.daily-controls label:nth-child(2) { flex: 3 1 320px; }
+.daily-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+.daily-grid h2, .daily-notes h2 { margin-top: 0; }
+.daily-grid ul { list-style: none; padding: 0; margin: 0; }
+.daily-grid li { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--border, #7775); }
+.daily-grid li span { font-size: .88rem; color: var(--muted, #666); }
+.daily-notes { display: grid; gap: 12px; }
+.daily-notes label { display: grid; gap: 6px; }
+.daily-notes textarea { width: 100%; resize: vertical; }

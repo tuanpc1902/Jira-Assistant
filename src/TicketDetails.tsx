@@ -2,103 +2,17 @@ import { tr } from './i18n';
 import { useEffect, useId, useState } from 'react';
 import { Play } from 'lucide-react';
 import type { CommentPage, Options, Field } from '../shared/tickets';
-import { type Issue, type User, api, day, clock, fmt, errorText } from './model';
-import { LoadingStatus, Modal } from './components';
-import { CommentReview } from './AssistantReview';
+import { type Issue, type User, api, errorText } from './model';
+import { LoadingStatus, Modal } from './uiPrimitives';
 import { BugTriagePanel, fsComment } from './BugTriagePanel';
 import { bugRootCauseField, causeFromJiraOption, containsFsLink, fsLink, fsRequired, type CauseKey } from './bugTriage';
 import type { ReactNode } from 'react';
+import { initial, FieldInput } from './ticketFields';
+import type { Detail } from './ticketTypes';
+import { TicketOverview } from './TicketOverview';
+import { TicketComments } from './TicketComments';
+import { TicketFieldsSection } from './TicketFieldsSection';
 
-type Detail = Issue & {
-  assignee?: string;
-  reporter?: string;
-  parent?: string;
-  description?: unknown;
-  labels?: string[];
-  components?: string[];
-  versions?: string[];
-  remaining?: number;
-  updated?: string;
-  due?: string;
-  created?: string;
-  project?: string;
-};
-function initial(f: Field, v = '') {
-  if (f.kind !== 'datetime' || !v) return v;
-  const t = Date.parse(v);
-  return Number.isFinite(t) ? day(t) + 'T' + clock(t) : '';
-}
-
-function JiraContent({ value }: { value: unknown }) {
-  const render = (node: any, key: string): ReactNode => {
-    if (node == null || typeof node === 'boolean') return null;
-    if (typeof node === 'string' || typeof node === 'number') return String(node);
-    if (Array.isArray(node)) return node.map((item, index) => render(item, `${key}-${index}`));
-    if (node.type === 'text') {
-      let child: ReactNode = node.text || '';
-      for (const mark of node.marks || []) {
-        if (mark.type === 'strong') child = <strong key={key}>{child}</strong>;
-        else if (mark.type === 'em') child = <em key={key}>{child}</em>;
-        else if (mark.type === 'strike') child = <s key={key}>{child}</s>;
-        else if (mark.type === 'underline') child = <u key={key}>{child}</u>;
-        else if (mark.type === 'code') child = <code key={key}>{child}</code>;
-        else if (mark.type === 'link') {
-          const href = String(mark.attrs?.href || '');
-          if (/^https?:\/\//i.test(href)) child = <a key={key} href={href} target="_blank" rel="noreferrer">{child}</a>;
-        }
-      }
-      return child;
-    }
-    const children = (node.content || []).map((item: unknown, index: number) => render(item, `${key}-${index}`));
-    const Tag = ({ paragraph: 'p', heading: `h${Math.min(6, Math.max(1, Number(node.attrs?.level) || 3))}`, bulletList: 'ul', orderedList: 'ol', listItem: 'li', blockquote: 'blockquote', codeBlock: 'pre', panel: 'aside', table: 'table', tableRow: 'tr', tableCell: 'td', tableHeader: 'th' } as Record<string, any>)[node.type];
-    if (node.type === 'hardBreak') return <br key={key} />;
-    if (node.type === 'rule') return <hr key={key} />;
-    if (node.type === 'mention') return <span key={key} className="jira-mention">{node.attrs?.text || node.attrs?.user?.displayName || ''}</span>;
-    if (node.type === 'inlineCard' || node.type === 'blockCard') {
-      const href = String(node.attrs?.url || '');
-      return /^https?:\/\//i.test(href) ? <a key={key} href={href} target="_blank" rel="noreferrer">{href}</a> : null;
-    }
-    return Tag ? <Tag key={key}>{children}</Tag> : <span key={key}>{children}</span>;
-  };
-  if (typeof value === 'string') return <div className="jira-content">{value}</div>;
-  return <div className="jira-content">{render(value, 'jira')}</div>;
-}
-function FieldInput({
-  field: f,
-  value,
-  change,
-}: {
-  field: Field;
-  value: string;
-  change: (v: string) => void;
-}) {
-  return (
-    <label>
-      {f.name}
-      {f.required ? ' *' : ''}
-      {f.kind === 'option' ? (
-        <select required={f.required} value={value} onChange={(e) => change(e.target.value)}>
-          <option value="">-</option>
-          {f.options?.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-      ) : f.kind === 'textarea' ? (
-        <textarea required={f.required} maxLength={1000} value={value} onChange={(e) => change(e.target.value)} />
-      ) : (
-        <input
-          required={f.required}
-          type={f.kind === 'datetime' ? 'datetime-local' : f.kind === 'string' ? 'text' : f.kind}
-          step={f.kind === 'number' ? 'any' : undefined}
-          value={value}
-          onChange={(e) => change(e.target.value)}
-        />
-      )}
-    </label>
-  );
-}
 type Props = {
   user: User;
   ticket: string;
@@ -151,9 +65,8 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
       cancelled = true;
     };
   }, [ticket, user]);
-  const hours = (v?: number) => (v == null ? '-' : fmt(v));
   const move = options?.moves.find((m) => m.id === id);
-  const canUpdate = data?.assigneeInfo?.id === user.id;
+  const canUpdate = !!data && !!options;
   const rootCauseField = canUpdate && data ? bugRootCauseField(data, move) : undefined;
   const causeOptions = rootCauseField?.options ?? [];
   const optionForCause = (cause: CauseKey) => {
@@ -373,87 +286,11 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
             )}
           </div>
           {success && <p role="status">{success}</p>}
-          {section === 0 && (
-            <>
-              <dl className="ticket-info">
-                {[
-                  [tr('ticket:project'), data.project],
-                  [tr('ticket:type'), data.kind],
-                  [tr('ticket:assignee'), data.assignee],
-                  [tr('ticket:reporter'), data.reporter],
-                  [tr('ticket:parent'), data.parent],
-                  [tr('ticket:original'), hours(data.estimate)],
-                  [tr('ticket:spent'), hours(data.spent)],
-                  [tr('ticket:remaining'), hours(data.remaining)],
-                  [
-                    tr('ticket:created'),
-                    data.created &&
-                      new Date(data.created).toLocaleDateString(document.documentElement.lang),
-                  ],
-                  [tr('ticket:components'), data.components?.join(', ')],
-                  [tr('ticket:labels'), data.labels?.join(', ')],
-                  [tr('ticket:versions'), data.versions?.join(', ')],
-                  [
-                    tr('ticket:updated'),
-                    data.updated && new Date(data.updated).toLocaleString(document.documentElement.lang),
-                  ],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value || '-'}</dd>
-                  </div>
-                ))}
-              </dl>
-              {(field('priority') || field('duedate') || startField || devDueField) && (
-                <dl className="ticket-info">
-                  {[field('priority'), field('duedate'), startField, devDueField]
-                    .filter((f): f is Field => !!f)
-                    .map((f) => (
-                      <div key={f.id}>
-                        <dt>
-                          {f.id === 'priority'
-                            ? tr('ticket:priority')
-                            : f.id === 'duedate'
-                            ? tr('ticket:due')
-                            : f.id === startField?.id
-                              ? tr('ticket:startDate')
-                              : tr('ticket:devDueDate')}
-                        </dt>
-                        {inlineValue(f)}
-                      </div>
-                    ))}
-                </dl>
-              )}
-              <strong>{tr('ticket:description')}</strong>
-              {data.description ? <JiraContent value={data.description} /> : <p>{tr('ticket:empty')}</p>}
-            </>
-          )}
+          {section === 0 && <TicketOverview data={data} field={field} startField={startField} devDueField={devDueField} inlineValue={inlineValue} />}
           {options.unavailable.includes(['', 'fields', 'moves', 'comments'][section]) && (
             <p className="warn">{tr('ticket:unavailable')}</p>
           )}
-          {!canUpdate && <p className="muted">{tr('errors:assigneeOnly')}</p>}
-          {section === 1 &&
-            (options.fields.length ? (
-              <form
-                id={actionFormId}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void save('fields');
-                }}
-              >
-                {canUpdate && <p className="muted">{tr('ticket:editable')}</p>}
-                <fieldset disabled={!canUpdate} className="field-grid ticket-read-fields">{options.fields.map((f) => (
-                    <FieldInput
-                      key={f.id}
-                      field={{ ...f, required: f.required && !!original(f) }}
-                      value={edits[f.id] ?? original(f)}
-                      change={(v) => edit({ ...edits, [f.id]: v })}
-                    />
-                ))}</fieldset>
-              </form>
-            ) : (
-              <p>{tr('ticket:noFields')}</p>
-            ))}
+          {section === 1 && <TicketFieldsSection options={options} actionFormId={actionFormId} canUpdate={canUpdate} original={original} edits={edits} edit={edit} onSubmit={() => { void save('fields'); }} />}
           {section === 2 &&
             (canUpdate && options.moves.length ? (
               <form
@@ -519,69 +356,7 @@ export function TicketDetails({ user, ticket, close, logTime, start, changed }: 
             ) : (
               canUpdate && <p>{tr('ticket:noMoves')}</p>
             ))}
-          {section === 3 && (
-            <>
-              {canUpdate && <form
-                id={actionFormId}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void save('comment');
-                }}
-              >
-                <label>
-                  {tr('ticket:newComment')}
-                  <textarea
-                    value={body}
-                    required
-                    maxLength={10000}
-                    onChange={(e) => comment(e.target.value)}
-                    placeholder={tr('ticket:write')}
-                  />
-                </label>
-                <label>
-                  {tr('ticket:visibility')}
-                  <select
-                    value={visibilityType}
-                    onChange={(e) => setVisibilityType(e.target.value as '' | 'group' | 'role')}
-                  >
-                    <option value="">{tr('ticket:visibleToAll')}</option>
-                    <option value="group">{tr('ticket:limitToGroup')}</option>
-                    <option value="role">{tr('ticket:limitToRole')}</option>
-                  </select>
-                </label>
-                {visibilityType && (
-                  <label>
-                    {visibilityType === 'group' ? tr('ticket:groupName') : tr('ticket:roleName')}
-                    <input
-                      required
-                      maxLength={255}
-                      value={visibilityValue}
-                      onChange={(e) => setVisibilityValue(e.target.value)}
-                    />
-                  </label>
-                )}
-                <CommentReview draft={body} onApply={comment} />
-              </form>}
-              <small>{tr('ticket:recent')}: {options.comments.length}/{options.totalComments}</small>
-              {options.comments.map((c) => (
-                <article className="discussion" key={c.id}>
-                  <strong>{c.author}</strong>{' '}
-                  <small>{new Date(c.created).toLocaleString(document.documentElement.lang)}</small>
-                  {c.visibility && (
-                    <small className="comment-visibility">
-                      {' · '}{c.visibility.type === 'group' ? tr('ticket:restrictedGroup') : tr('ticket:restrictedRole')}: {c.visibility.value}
-                    </small>
-                  )}
-                  <JiraContent value={c.body} />
-                </article>
-              ))}
-              {options.comments.length < options.totalComments && (
-                <button type="button" disabled={loadingComments} onClick={() => void loadMoreComments()}>
-                  {loadingComments ? <LoadingStatus label={tr('ticket:loadingComments')} /> : tr('ticket:loadMoreComments')}
-                </button>
-              )}
-            </>
-          )}
+          {section === 3 && <TicketComments canUpdate={canUpdate} actionFormId={actionFormId} body={body} comment={comment} visibilityType={visibilityType} setVisibilityType={setVisibilityType} visibilityValue={visibilityValue} setVisibilityValue={setVisibilityValue} options={options} loadingComments={loadingComments} onSubmit={() => { void save('comment'); }} onLoadMore={() => { void loadMoreComments(); }} />}
         </>
       )}
       </div>

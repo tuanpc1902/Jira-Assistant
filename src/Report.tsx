@@ -10,6 +10,8 @@ import { WorklogPolicySettings } from './WorklogPolicySettings';
 import { readWorklogAudit, subscribeWorklogAudit, type WorklogAuditEntry } from './worklogAudit';
 import { TimesheetReview } from './TimesheetReview';
 import { ReportAdvanced, SprintHealthPanel, type SprintDetails } from './ReportAdvanced';
+import { FilterSelect } from './FilterSelect';
+import { ReportTicketTable } from './ReportTicketTable';
 
 type ReportData = { logs: Log[]; issues: Issue[] };
 const dateToday = day(Date.now());
@@ -236,12 +238,17 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
   function updateBudget(projects: Record<string, number>, issues: Record<string, number>) {
     setBudgets({ projects, issues });
   }
+  const reportIssueChoices = useMemo(() => {
+    const choices = new Map<string, { value: string; label: string }>();
+    [...data.issues, ...logs].forEach((issue) => choices.set(issue.key, { value: issue.key, label: issue.title }));
+    return [...choices.values()];
+  }, [data.issues, logs]);
 
   return <div className="report-page">
     <section className="workspace-card report-filters">
       <label>{tr('report:from')}<input type="date" value={start} max={end} onChange={(event) => setStart(event.target.value)} /></label>
       <label>{tr('report:to')}<input type="date" value={end} min={start} max={dateToday} onChange={(event) => setEnd(event.target.value)} /></label>
-      <label>{tr('report:issueFilter')}<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={tr('ticket:filter')} /></label>
+      <label>{tr('report:issueFilter')}<FilterSelect ariaLabel={tr('report:issueFilter')} options={reportIssueChoices} value={filter} onChange={setFilter} placeholder={tr('ticket:filter')} /></label>
       {user && <form className="report-sprint-filter" onSubmit={(event) => { event.preventDefault(); void loadSprint(); }}><label>{tr('report:sprintId')}<input inputMode="numeric" pattern="[0-9]*" value={sprintInput} onChange={(event) => setSprintInput(event.target.value)} placeholder="123" /></label><button disabled={sprintLoading || (!!sprintInput && !/^\d+$/.test(sprintInput))}>{sprintLoading ? tr('report:loading') : tr('report:applySprint')}</button>{(sprintId || sprintLoading) && <button type="button" onClick={resetSprint}>{tr('common:reset')}</button>}</form>}
       <button className="button button-secondary" onClick={exportCsv} disabled={!logs.length}><Download />{tr('csv:export')}</button>
       <button className="icon" onClick={() => { setStart(dateToday.slice(0, 8) + '01'); setEnd(dateToday); }} title={tr('report:thisMonth')}><RefreshCw /></button>
@@ -270,7 +277,7 @@ export function Report({ user, drafts, openIssue, recentIssues, createDraft }: {
     <div className="report-table-grid">
     <section className="workspace-card report-section">
       <h2>{tr('report:byTicket')}</h2>
-      <div className="report-table-scroll"><table><thead><tr><th>{tr('ticket:issues')}</th><th>{tr('report:periodTime')}</th><th>{tr('ticket:original')}</th><th>{tr('ticket:spent')}</th><th>{tr('report:estimateProgress')}</th></tr></thead><tbody>{byTicket.map((ticket) => <tr key={ticket.key}><td><strong>{ticket.key}</strong><br />{ticket.title}</td><td>{fmt(ticket.seconds)}</td><td>{ticket.estimate ? fmt(ticket.estimate) : '-'}</td><td>{ticket.spent ? fmt(ticket.spent) : '-'}</td><td>{ticket.estimate ? `${Math.round(ticket.spent / ticket.estimate * 100)}%` : '-'}</td></tr>)}</tbody></table></div>
+      <ReportTicketTable rows={byTicket} />
     </section>
     <section className="workspace-card report-section">
       <h2>{tr('report:entries')}</h2>

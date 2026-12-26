@@ -1,0 +1,46 @@
+.filter-select {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.filter-select > input {
+  width: 100%;
+  min-width: 0;
+}
+.filter-select-options {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+.filter-select-options li {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.filter-select-options li:hover,
+.filter-select-options [aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.filter-select-options small {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

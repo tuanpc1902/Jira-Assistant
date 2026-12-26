@@ -1,4 +1,4 @@
-import { Problem, requireAssignedIssue, requireValue, text, type JiraConnection } from './jira.ts';
+import { Problem, requireValue, text, type JiraConnection } from './jira.ts';
 import {
   capacityProperty,
   calendarProperty,
@@ -14,35 +14,53 @@ export type CapacityDevTeams = {
   operator: '=' | '~';
   teams: { value: string; label: string }[];
   defaultValue: string;
+  fields: { fieldId: string; name: string; operator: '=' | '~'; teams: { value: string; label: string }[] }[];
+  truncated: boolean;
 };
 
 async function findMyDevTeams(s: JiraConnection): Promise<CapacityDevTeams | null> {
   const fields = await s.request('/field');
   const matches = Array.isArray(fields) ? fields.filter(field =>
-    /^customfield_\d{1,20}$/.test(field?.id) && field.searchable !== false && /^dev team$/i.test(field.name?.trim()),
+    /^customfield_\d{1,20}$/.test(field?.id) && field.searchable !== false && /^dev\s+team$/i.test(field.name?.trim()),
   ) : [];
-  if (matches.length !== 1) return null;
-  const field = matches[0];
-  const operator = field.schema?.type === 'string' ? '~' : '=';
-  const page = await s.request('/search/jql', 'POST', {
-    jql: 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC',
-    maxResults: 100,
-    fields: [field.id],
-  });
-  const teams = new Map<string, string>();
-  for (const issue of page.issues ?? []) {
-    const raw = issue.fields?.[field.id];
-    for (const item of Array.isArray(raw) ? raw : [raw]) {
-      const value = item?.type === 'doc' ? text(item) : item?.id ?? item?.value ?? item?.name ?? item;
-      if (!['string', 'number'].includes(typeof value)) continue;
-      const key = String(value).trim();
-      if (key && key.length <= 255) teams.set(key, String(item?.value ?? item?.name ?? key).trim() || key);
+  if (!matches.length) return null;
+  const values = new Map<string, Map<string, string>>(matches.map(field => [field.id, new Map()]));
+  let nextPageToken: string | undefined;
+  let count = 0;
+  let truncated = false;
+  do {
+    const page = await s.request('/search/jql', 'POST', {
+      jql: 'assignee = currentUser() ORDER BY updated DESC',
+      maxResults: 100,
+      nextPageToken,
+      fields: matches.map(field => field.id),
+    });
+    const issues = Array.isArray(page.issues) ? page.issues : [];
+    count += issues.length;
+    for (const issue of issues) for (const field of matches) {
+      const raw = issue.fields?.[field.id];
+      for (const item of Array.isArray(raw) ? raw : [raw]) {
+        const value = item?.type === 'doc' ? text(item) : item?.id ?? item?.value ?? item?.name ?? item;
+        if (!['string', 'number'].includes(typeof value)) continue;
+        const key = String(value).trim();
+        if (key && key.length <= 255) values.get(field.id)!.set(key, String(item?.value ?? item?.name ?? key).trim() || key);
+      }
     }
-  }
+    nextPageToken = page.nextPageToken;
+    truncated = !!nextPageToken || page.isLast === false;
+    if (!issues.length) break;
+  } while (nextPageToken && count < 500);
+  const choices = matches.map(field => ({
+    fieldId: field.id.slice('customfield_'.length), name: field.name,
+    operator: (field.schema?.type === 'string' ? '~' : '=') as '=' | '~',
+    teams: Array.from(values.get(field.id)!, ([value, label]) => ({ value, label })),
+  }));
+  const populated = choices.filter(choice => choice.teams.length);
+  const selected = populated.length === 1 ? populated[0] : choices.length === 1 ? choices[0] : null;
   return {
-    fieldId: field.id.slice('customfield_'.length), operator,
-    teams: Array.from(teams, ([value, label]) => ({ value, label })),
-    defaultValue: teams.size === 1 && !page.nextPageToken && page.isLast !== false ? teams.keys().next().value ?? '' : '',
+    fieldId: selected?.fieldId || '', operator: selected?.operator || '=', teams: selected?.teams || [],
+    defaultValue: selected?.teams.length === 1 && !truncated ? selected.teams[0].value : '',
+    fields: choices, truncated,
   };
 }
 
@@ -134,7 +152,6 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
     const current = await read();
     if (current?.revision === b.value.revision) return current;
     requireValue((current?.revision ?? null) === b.expected, 'capacity:calendarConflict');
-    await requireAssignedIssue(s, b.key);
     await s.request(path, 'PUT', b.value);
     const saved = await read();
     requireValue(saved?.revision === b.value.revision, 'capacity:calendarConflict');
@@ -245,7 +262,6 @@ export async function capacityAction(s: JiraConnection, b: any): Promise<any> {
     (current?.revision ?? null) === b.expected,
     'capacity:remoteConflict',
   );
-  await requireAssignedIssue(s, b.key);
   await s.request(path, 'PUT', b.value);
   const saved = await read();
   requireValue(saved?.revision === b.value.revision, 'capacity:remoteConflict');

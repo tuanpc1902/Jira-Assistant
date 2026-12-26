@@ -834,6 +834,8 @@ aside {
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
+.issues form.row > button { min-height: 40px; white-space: nowrap; }
+.issues .ticket-search-field input { min-height: 40px; box-sizing: border-box; }
 .ticket-search-field {
   position: relative;
   display: grid;
@@ -880,6 +882,8 @@ aside {
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
+.issue-jql-toolbar > button,
+.issue-jql-save > button { min-height: 40px; }
 .issue-jql-toolbar label { display: grid; gap: 5px; min-width: 180px; margin: 0; }
 .issue-jql-builder { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
 .issues .issue-jql-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -999,7 +1003,10 @@ aside {
 .report-page { display: grid; gap: 12px; margin-top: 16px; min-width: 0; }
 .report-filters { display: grid; grid-template-columns: repeat(3, minmax(130px, 1fr)) minmax(240px, 1.5fr) auto auto; align-items: end; gap: 10px; padding: 14px; }
 .report-filters > label { min-width: 0; margin: 0; }
-.report-filters input { width: 100%; min-width: 0; }
+.report-filters input,
+.report-filters select { width: 100%; min-width: 0; min-height: 40px; box-sizing: border-box; }
+.report-filters > button,
+.report-sprint-filter > button { min-height: 40px; white-space: nowrap; }
 .report-sprint-filter { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; align-items: end; gap: 8px; min-width: 0; }
 .report-sprint-filter label { min-width: 0; margin: 0; }
 .report-sprint-filter button { min-width: 0; white-space: nowrap; }
